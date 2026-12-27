@@ -2,9 +2,35 @@
 
 "Aceito" é decisão já aprovada. "Proposto" aguarda aprovação.
 
+## Objetivo
+
+Registrar cada decisão de arquitetura com contexto, escolha e consequências, para que o motivo não se perca.
+
+## Tecnologias
+
+Markdown, versionado junto do código. Os diagramas usam Mermaid.
+
+## Como usar
+
+Não há nada para executar. Para uma decisão nova, crie `NNNN-titulo.md` com o próximo número, com Status, Data, Contexto, Decisão e Consequências, e acrescente a linha na tabela abaixo.
+
+## Arquitetura
+
+Visão resumida; o diagrama completo está no [README principal](../../README.md#arquitetura).
+
+```mermaid
+flowchart LR
+    web[Angular] --> gateway[Gateway]
+    gateway --> booking[Booking]
+    booking -- Kafka --> notification[Notification]
+    gateway -.-> assistant[Assistant, fase posterior]
+```
+
+## Principais decisões
+
 | ADR | Decisão | Status |
 |---|---|---|
-| [0001](0001-microsservicos.md) | API modular, Notification e Gateway | Aceito |
+| [0001](0001-microsservicos.md) | Microsserviços | Aceito |
 | [0002](0002-postgresql.md) | PostgreSQL como banco | Aceito |
 | [0003](0003-isolamento-por-tenant.md) | Isolamento por tenant | Aceito |
 | [0004](0004-kafka-e-wolverine.md) | Kafka com Wolverine | Aceito |
@@ -17,5 +43,5 @@
 | [0011](0011-idempotencia.md) | Idempotência | Aceito |
 | [0012](0012-sem-redis-e-pgbouncer.md) | Sem Redis e PgBouncer por enquanto | Aceito |
 | [0013](0013-orcamento-deterministico.md) | Orçamento determinístico | Aceito |
-| [0014](0014-dados-pessoais-fora-dos-eventos.md) | Dados pessoais fora dos eventos | Proposto |
-| [0015](0015-recusa-e-lembretes.md) | Horário durante a recusa e lembretes | Proposto |
+| [0014](0014-dados-pessoais-fora-dos-eventos.md) | Dados pessoais fora dos eventos | Aceito |
+| [0015](0015-recusa-e-lembretes.md) | Horário durante a recusa e lembretes | Aceito |

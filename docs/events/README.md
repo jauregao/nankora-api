@@ -1,11 +1,49 @@
 # Contratos de eventos
 
+## Objetivo
+
+Definir os eventos que o Booking publica e o Notification consome, para os dois evoluírem sem quebrar um ao outro.
+
+> **Estado atual:** há os contratos (schemas e exemplos). O código que publica e consome ainda não existe.
+
+## Tecnologias
+
+Apache Kafka 4.4, JSON e JSON Schema. Wolverine (planejado) cuidará de outbox, inbox, retry e dead-letter.
+
+## Como executar
+
+Para subir o Kafka local, na raiz do repositório (com o `.env` preenchido):
+
+```powershell
+docker compose up -d kafka
+```
+
+Os schemas e exemplos são arquivos estáticos; a validação no CI ainda não foi configurada.
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+    booking[Booking] --> outbox[(outbox)]
+    outbox --> topic[[booking.events<br/>chave bookingId]]
+    topic --> notification[Notification]
+    notification --> inbox[(inbox)]
+    notification -- consulta contato --> booking
+    notification --> email[Provedor de e-mail]
+```
+
+## Principais decisões
+
+- [Kafka com Wolverine](../adr/0004-kafka-e-wolverine.md)
+- [Versionamento de eventos e APIs](../adr/0005-versionamento-de-contratos.md)
+- [Dados pessoais fora dos eventos](../adr/0014-dados-pessoais-fora-dos-eventos.md)
+
 ## Tópico
 
 | Item | Valor |
 |---|---|
 | Tópico | `booking.events` |
-| Produtor | API (módulo Booking) |
+| Produtor | Booking |
 | Consumidor | Notification |
 | Chave | `bookingId` |
 | Partições | 3 |
