@@ -5,14 +5,13 @@
 
 ## Contexto
 
-O banco precisa servir agora a um ambiente simples e, na fase extra, a um laboratório de replicação leader-based.
+O banco precisa impedir double booking, isolar os tenants e guardar os vetores do RAG, num ambiente simples de operar.
 
 ## Decisão
 
-PostgreSQL no lugar do SQL Server, em uma única instância, com um banco por serviço. pgvector para o RAG. Na fase extra, CloudNativePG com 1 líder e 2 réplicas no k3d.
+PostgreSQL no lugar do SQL Server, em uma única instância, com um banco por serviço. Exclusion constraint para a agenda, Row-Level Security para os tenants e pgvector para o RAG.
 
 ## Consequências
 
-- A replicação fica para depois do case pronto.
+- Agenda, isolamento e RAG usam o mesmo banco, sem outra peça para operar.
 - Se a instância cair, orçamento e reserva param.
-- A mudança para réplicas vai exigir separar leituras que toleram atraso.

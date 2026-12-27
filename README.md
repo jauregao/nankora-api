@@ -90,6 +90,7 @@ Os bancos ficam na mesma instância PostgreSQL. Todos os serviços enviarão tra
 | Decisão | Motivo | ADR |
 |---|---|---|
 | Microsserviços, cada um com banco e deploy próprios | Requisito do projeto | [0001](docs/adr/0001-microsservicos.md) |
+| PostgreSQL em vez de SQL Server | Exclusion constraint para a agenda, Row-Level Security para os tenants e pgvector para o RAG no mesmo banco | [0002](docs/adr/0002-postgresql.md) |
 | Kafka com Wolverine | Outbox, inbox e retry sem código próprio | [0004](docs/adr/0004-kafka-e-wolverine.md) |
 | Isolamento por tenant com RLS | Um filtro esquecido não vaza dados | [0003](docs/adr/0003-isolamento-por-tenant.md) |
 | Exclusion constraint na agenda | Impede double booking no banco | [0006](docs/adr/0006-agenda-sem-double-booking.md) |

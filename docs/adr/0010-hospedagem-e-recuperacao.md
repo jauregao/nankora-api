@@ -17,4 +17,4 @@ Docker Compose em uma VPS, preparada por um script, com 1 réplica de cada peça
 - Se a VPS morrer, até 1 hora de reservas pode se perder.
 - Restauração testada antes do piloto e depois todo mês.
 - Após restaurar, um runbook lista comprovantes sem reserva.
-- Kubernetes, réplicas, WAL e deploy sem queda ficam na fase extra.
+- Kubernetes, WAL e deploy sem queda ficam na fase extra.
