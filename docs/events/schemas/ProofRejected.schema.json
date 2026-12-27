@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ProofRejected",
+  "description": "Tatuador recusou o comprovante; reserva em Recusada.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "occurredAt",
+    "tenantId",
+    "bookingId",
+    "reasonCode",
+    "resubmitUntil"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "const": "ProofRejected"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC, ISO 8601"
+    },
+    "tenantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "bookingId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "reasonCode": {
+      "type": "string",
+      "description": "payment_not_found, wrong_amount, unreadable ou other. Valor desconhecido é tratado como other"
+    },
+    "resubmitUntil": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC, ISO 8601"
+    }
+  },
+  "additionalProperties": true
+}

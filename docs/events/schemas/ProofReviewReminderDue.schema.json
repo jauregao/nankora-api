@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ProofReviewReminderDue",
+  "description": "Reserva parada em EmAnalise além do prazo de lembrete.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "occurredAt",
+    "tenantId",
+    "bookingId",
+    "waitingSince",
+    "reminderNumber"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "const": "ProofReviewReminderDue"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC, ISO 8601"
+    },
+    "tenantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "bookingId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "waitingSince": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC, ISO 8601"
+    },
+    "reminderNumber": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "additionalProperties": true
+}

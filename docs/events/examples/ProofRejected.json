@@ -1,0 +1,9 @@
+{
+  "eventId": "b3c2a1d0-0000-4000-8000-000000000004",
+  "type": "ProofRejected",
+  "occurredAt": "2027-02-01T20:00:00Z",
+  "tenantId": "0f8b6c1e-3a52-4d7e-9b0a-5c2f1e7d4a10",
+  "bookingId": "7a1d9e44-8c3b-4f26-a5d1-2b6e90c3f871",
+  "reasonCode": "unreadable",
+  "resubmitUntil": "2027-02-01T22:00:00Z"
+}

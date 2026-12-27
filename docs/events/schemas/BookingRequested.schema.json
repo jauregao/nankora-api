@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BookingRequested",
+  "description": "Reserva criada em AguardandoComprovante.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "occurredAt",
+    "tenantId",
+    "bookingId",
+    "startsAt",
+    "endsAt",
+    "timeZone",
+    "proofDeadline"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "const": "BookingRequested"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC, ISO 8601"
+    },
+    "tenantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "bookingId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "startsAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC, ISO 8601"
+    },
+    "endsAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC, ISO 8601"
+    },
+    "timeZone": {
+      "type": "string",
+      "description": "IANA, para exibir o horário"
+    },
+    "proofDeadline": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC, ISO 8601"
+    }
+  },
+  "additionalProperties": true
+}

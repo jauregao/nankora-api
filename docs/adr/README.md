@@ -1,0 +1,21 @@
+# Registros de decisão de arquitetura
+
+"Aceito" é decisão já aprovada. "Proposto" aguarda aprovação.
+
+| ADR | Decisão | Status |
+|---|---|---|
+| [0001](0001-microsservicos.md) | API modular, Notification e Gateway | Aceito |
+| [0002](0002-postgresql.md) | PostgreSQL como banco | Aceito |
+| [0003](0003-isolamento-por-tenant.md) | Isolamento por tenant | Aceito |
+| [0004](0004-kafka-e-wolverine.md) | Kafka com Wolverine | Aceito |
+| [0005](0005-versionamento-de-contratos.md) | Versionamento de eventos e APIs | Aceito |
+| [0006](0006-agenda-sem-double-booking.md) | Agenda sem double booking | Aceito |
+| [0007](0007-comprovante-sem-pagamento.md) | Comprovante em vez de pagamento | Aceito |
+| [0008](0008-autenticacao-com-keycloak-e-bff.md) | Keycloak e BFF | Aceito |
+| [0009](0009-observabilidade.md) | Observabilidade com OpenTelemetry | Aceito |
+| [0010](0010-hospedagem-e-recuperacao.md) | Hospedagem e recuperação | Aceito |
+| [0011](0011-idempotencia.md) | Idempotência | Aceito |
+| [0012](0012-sem-redis-e-pgbouncer.md) | Sem Redis e PgBouncer por enquanto | Aceito |
+| [0013](0013-orcamento-deterministico.md) | Orçamento determinístico | Aceito |
+| [0014](0014-dados-pessoais-fora-dos-eventos.md) | Dados pessoais fora dos eventos | Proposto |
+| [0015](0015-recusa-e-lembretes.md) | Horário durante a recusa e lembretes | Proposto |

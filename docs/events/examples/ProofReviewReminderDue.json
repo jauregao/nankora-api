@@ -1,0 +1,9 @@
+{
+  "eventId": "b3c2a1d0-0000-4000-8000-000000000003",
+  "type": "ProofReviewReminderDue",
+  "occurredAt": "2027-02-01T18:40:00Z",
+  "tenantId": "0f8b6c1e-3a52-4d7e-9b0a-5c2f1e7d4a10",
+  "bookingId": "7a1d9e44-8c3b-4f26-a5d1-2b6e90c3f871",
+  "waitingSince": "2027-02-01T12:40:00Z",
+  "reminderNumber": 1
+}
