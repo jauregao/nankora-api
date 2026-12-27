@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Validar o Compose
+        run: |
+          sed 's/=$/=somente-ci/' .env.example > .env
+          docker compose config --quiet
+
+      - run: dotnet restore Inkora.slnx
+
+      - run: dotnet build Inkora.slnx --no-restore -warnaserror
+
+      # Testes de integração sobem PostgreSQL e Kafka com Testcontainers; inclui os contratos de eventos.
+      - run: dotnet test --solution Inkora.slnx --no-build

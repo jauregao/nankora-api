@@ -1,0 +1,56 @@
+using System.Text.Json;
+using Inkora.Notification.Email;
+using Inkora.Notification.Events;
+
+namespace Inkora.Tests;
+
+public class NotificationTests
+{
+    [Fact]
+    public async Task Exemplo_do_contrato_vira_um_unico_email_mesmo_entregue_duas_vezes()
+    {
+        var message = JsonSerializer.Deserialize<BookingRequested>(
+            File.ReadAllText(Repository.File("docs/events/examples/BookingRequested.json")), JsonSerializerOptions.Web)!;
+        var sender = new FakeSender();
+        var sent = new FakeSentEmails();
+
+        for (var delivery = 0; delivery < 2; delivery++)
+            await BookingRequestedHandler.Handle(message, new FakeContacts(), sender, sent, TestContext.Current.CancellationToken);
+
+        var email = Assert.Single(sender.Sent);
+        Assert.Equal("cliente@inkora.test", email.To);
+        // 17:00 UTC no exemplo são 14:00 em São Paulo.
+        Assert.Contains("10/02/2027 às 14:00", email.Body);
+    }
+
+    private sealed class FakeContacts : IBookingContacts
+    {
+        public Task<BookingContact> GetAsync(Guid tenantId, Guid bookingId, CancellationToken ct) =>
+            Task.FromResult(new BookingContact("Cliente", "cliente@inkora.test", "Ana Tattoo", "ana@inkora.test"));
+    }
+
+    private sealed class FakeSender : IEmailSender
+    {
+        public List<Email> Sent { get; } = [];
+
+        public Task SendAsync(Email email, CancellationToken ct)
+        {
+            Sent.Add(email);
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FakeSentEmails : ISentEmails
+    {
+        private readonly HashSet<Guid> _ids = [];
+
+        public Task EnsureCreatedAsync() => Task.CompletedTask;
+        public Task<bool> ContainsAsync(Guid eventId, CancellationToken ct) => Task.FromResult(_ids.Contains(eventId));
+
+        public Task AddAsync(Guid eventId, CancellationToken ct)
+        {
+            _ids.Add(eventId);
+            return Task.CompletedTask;
+        }
+    }
+}

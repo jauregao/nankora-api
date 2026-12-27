@@ -1,0 +1,40 @@
+using System.Globalization;
+using Inkora.Notification.Email;
+
+namespace Inkora.Notification.Events;
+
+public class BookingRequestedHandler
+{
+    private static readonly CultureInfo Portuguese = CultureInfo.GetCultureInfo("pt-BR");
+
+    public static async Task Handle(
+        BookingRequested message,
+        IBookingContacts contacts,
+        IEmailSender sender,
+        ISentEmails sentEmails,
+        CancellationToken ct)
+    {
+        // O inbox descarta a mesma mensagem reentregue; isto cobre o mesmo evento publicado de novo (ADR 0011).
+        if (await sentEmails.ContainsAsync(message.EventId, ct))
+            return;
+
+        var contact = await contacts.GetAsync(message.TenantId, message.BookingId, ct);
+
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(message.TimeZone);
+        string Local(DateTimeOffset moment) =>
+            TimeZoneInfo.ConvertTime(moment, zone).ToString("dd/MM/yyyy 'às' HH:mm", Portuguese);
+
+        await sender.SendAsync(new Email.Email(
+            message.EventId,
+            contact.ClientEmail,
+            "Recebemos seu pedido de reserva",
+            $"""
+             Olá, {contact.ClientName}.
+
+             Seu pedido de reserva com {contact.TattooerName} para {Local(message.StartsAt)} foi registrado.
+             Envie o comprovante até {Local(message.ProofDeadline)}. O link de envio ainda será implementado.
+             """), ct);
+
+        await sentEmails.AddAsync(message.EventId, ct);
+    }
+}

@@ -1,41 +1,60 @@
-var builder = WebApplication.CreateBuilder(args);
+using Inkora.Booking.Data;
+using Inkora.Booking.Endpoints;
+using Inkora.Booking.Events;
+using Inkora.ServiceDefaults;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
+using Wolverine;
+using Wolverine.EntityFrameworkCore;
+using Wolverine.Kafka;
+using Wolverine.Postgresql;
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+var builder = WebApplication.CreateBuilder(args);
+builder.AddServiceDefaults("inkora-booking");
+var config = builder.Configuration;
+
+var appConnection = config.ConnectionString("Booking", "BOOKING_APP_PASSWORD");
+
+builder.Services.AddDbContextWithWolverineIntegration<BookingDbContext>(o => o.UseNpgsql(appConnection), "wolverine");
+
+builder.Host.UseWolverine(options =>
+{
+    options.ServiceName = "inkora-booking";
+    options.PersistMessagesWithPostgresql(appConnection, "wolverine");
+    options.UseEntityFrameworkCoreTransactions();
+    options.UseKafka(config["Kafka:BootstrapServers"]!);
+    options.PublishMessage<BookingRequested>().ToKafkaTopic("booking.events").UseDurableOutbox();
+});
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
+{
+    options.Authority = config["Auth:Authority"];
+    options.Audience = "booking-api";
+    options.MapInboundClaims = false;
+    options.TokenValidationParameters.RoleClaimType = "roles";
+    options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
+});
+
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(BookingEndpoints.TattooerPolicy, p => p.RequireAuthenticatedUser().RequireClaim("tenant_id"))
+    .AddPolicy(BookingEndpoints.InternalPolicy, p => p.RequireRole("booking-internal"));
+
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHealthChecks().AddDbContextCheck<BookingDbContext>();
+
+if (config.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    await DatabaseSetup.MigrateAsync(
+        config.ConnectionString("BookingOwner", "BOOKING_OWNER_PASSWORD"),
+        config.GetValue<bool>("Database:SeedDevelopmentTenants"));
+}
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-}
-
-app.UseHttpsRedirection();
-
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
-
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapHealthChecks("/health");
+app.MapBookingEndpoints();
 
 app.Run();
 
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
