@@ -9,7 +9,7 @@ O preço mostrado ao cliente precisa ser previsível e testável.
 
 ## Decisão
 
-O módulo Studio calcula o preço a partir de uma tabela de regras. O LLM, na fase do assistente, só coleta os dados e explica o resultado.
+O módulo Studio, no serviço Booking, calcula o preço a partir de uma tabela de regras. O LLM, na fase do assistente, só coleta os dados e explica o resultado.
 
 ## Consequências
 

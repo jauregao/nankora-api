@@ -1,6 +1,6 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/Inkora.Api/Inkora.Api.csproj" />
+    <Project Path="src/Inkora.Booking/Inkora.Booking.csproj" />
     <Project Path="src/Inkora.Gateway/Inkora.Gateway.csproj" />
     <Project Path="src/Inkora.Notification/Inkora.Notification.csproj" />
   </Folder>

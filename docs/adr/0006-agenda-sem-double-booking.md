@@ -13,6 +13,6 @@ Exclusion constraint do PostgreSQL (`btree_gist`) sobre tenant e intervalo `tstz
 
 ## Consequências
 
-- A garantia fica no banco, mesmo com mais de uma réplica da API.
+- A garantia fica no banco, mesmo com mais de uma réplica do serviço Booking.
 - O conflito vira erro tratado, respondido como horário indisponível.
 - Os buffers precisam entrar no intervalo gravado.

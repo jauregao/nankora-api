@@ -1,19 +1,20 @@
-# 0001. API modular, Notification e Gateway
+# 0001. Microsserviços
 
 - **Status:** Aceito
 - **Data:** 2026-12-27
 
 ## Contexto
 
-O projeto é principalmente para estudo e precisa mostrar conceitos de sistemas distribuídos sem repetir a mesma infraestrutura em muitos serviços.
+Microsserviços são requisito fundamental do case. A API única com módulos, considerada antes, não atende.
 
 ## Decisão
 
-Três peças próprias: Gateway (YARP), uma API com os módulos Studio, Booking e Assistant, e o Notification, que consome o Kafka. Cada módulo tem seu schema e não acessa as tabelas do outro. Keycloak é usado pronto.
+Três serviços de negócio atrás do Gateway (YARP): Booking (com Studio como módulo interno: perfil, preços e orçamento), Notification e, na fase dele, Assistant. Cada um tem seu banco e seu deploy, e não acessa o banco de outro. Keycloak é usado pronto.
 
 ## Consequências
 
-- Mantém mensageria, contratos e rastreamento distribuído.
-- Menos código de base, deploy e memória.
-- Os módulos podem virar serviços depois, se houver motivo.
-- Uma falha na API derruba orçamento, reserva e assistente juntos.
+- Demonstra chamadas entre serviços, mensageria, contratos e rastreamento distribuído.
+- Não há transação entre serviços.
+- Preço, duração e reserva ficam no mesmo serviço, sem chamada de rede entre eles.
+- Até o Assistant existir, rodam dois serviços de negócio.
+- Há mais base para manter, mais memória e autenticação entre serviços.

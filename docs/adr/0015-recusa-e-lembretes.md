@@ -1,6 +1,6 @@
 # 0015. Horário durante a recusa e lembretes
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-12-27
 
 ## Contexto
@@ -9,7 +9,7 @@ Falta definir se o horário continua bloqueado depois de uma recusa. E o lembret
 
 ## Decisão
 
-Em Recusada o horário continua bloqueado até `resubmitUntil`. O módulo Booking agenda os lembretes e publica `ProofReviewReminderDue`.
+Em Recusada o horário continua bloqueado até `resubmitUntil`. O Booking agenda os lembretes e publica `ProofReviewReminderDue`.
 
 ## Consequências
 

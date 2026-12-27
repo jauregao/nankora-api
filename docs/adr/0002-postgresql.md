@@ -9,7 +9,7 @@ O banco precisa servir agora a um ambiente simples e, na fase extra, a um labora
 
 ## Decisão
 
-PostgreSQL no lugar do SQL Server, em uma única instância. pgvector para o RAG. Na fase extra, CloudNativePG com 1 líder e 2 réplicas no k3d.
+PostgreSQL no lugar do SQL Server, em uma única instância, com um banco por serviço. pgvector para o RAG. Na fase extra, CloudNativePG com 1 líder e 2 réplicas no k3d.
 
 ## Consequências
 
