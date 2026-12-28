@@ -36,10 +36,11 @@ public class AssistantTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("O mínimo é R$ 250.", body!.Answer);
         Assert.Equal(12, body.InputTokens);
-        var span = Assert.Single(spans, s => s.TraceId.ToString() == body.TraceId);
+        var trace = spans.Where(s => s.TraceId.ToString() == body.TraceId).ToList();
+        var span = Assert.Single(trace, s => s.DisplayName.StartsWith("chat"));
         Assert.Equal("12", span.GetTagItem("gen_ai.usage.input_tokens")?.ToString());
-        Assert.DoesNotContain(span.TagObjects, tag => tag.Value?.ToString()?.Contains("pergunta-sigilosa") == true);
-        Assert.Empty(span.Events);
+        Assert.DoesNotContain(trace.SelectMany(s => s.TagObjects), tag => tag.Value?.ToString()?.Contains("pergunta-sigilosa") == true);
+        Assert.All(trace, s => Assert.Empty(s.Events));
     }
 
     [Fact]

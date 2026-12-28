@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Nankora.Assistant;
+using Nankora.Assistant.Conversation;
 using Nankora.Assistant.Knowledge;
 using Nankora.ServiceDefaults;
 using Npgsql;
@@ -30,7 +31,8 @@ if (AssistantModels.CreateEmbeddings(config) is { } embeddings)
     builder.Services.AddAssistantEmbeddings(_ => embeddings());
 builder.Services.AddSingleton<KnowledgeStore>();
 builder.Services.AddSingleton<KnowledgeIndex>();
-builder.Services.AddSingleton<IStudioContentSource, BookingKnowledge>();
+builder.Services.AddSingleton<BookingKnowledge>();
+builder.Services.AddSingleton<IStudioContentSource>(provider => provider.GetRequiredService<BookingKnowledge>());
 builder.Services.AddServiceClient(BookingKnowledge.ClientName,
     new Uri(config["Booking:BaseUrl"] ?? "http://localhost:5292/"), "nankora-assistant", "ASSISTANT_CLIENT_SECRET");
 
@@ -57,6 +59,7 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.MapHealthChecks("/health");
+app.MapConversation();
 
 // Pergunta de teste, só em desenvolvimento e só sobre estúdios fictícios. O chat do cliente chega na IA-3.
 if (app.Environment.IsDevelopment())

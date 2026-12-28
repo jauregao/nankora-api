@@ -2,7 +2,7 @@
 
 Back-end da Nankora. O front-end fica no repositório [nankora-web](https://github.com/jauregao/nankora-web).
 
-> **Estado atual:** a fundação, o orçamento e o formulário de liberação estão prontos: o tatuador novo preenche o estúdio, para quando quiser, e a página só vai ao ar no envio. O cliente vê a página pública do tatuador e recebe a faixa de preço. No fluxo de reserva, o cliente cria uma reserva pelo gateway, o Booking publica `BookingRequested` pelo outbox, o Notification envia o e-mail e o tatuador faz login e vê só as próprias reservas. A agenda recusa horários sobrepostos e o reenvio com `Idempotency-Key` não duplica a reserva. Sem comprovante no prazo (2 horas, configurável em `Bookings:ProofDeadline`), a reserva expira, o horário é liberado e o cliente é avisado. O cliente envia o comprovante por um link que recebe no e-mail, e o tatuador é avisado. O tatuador aprova ou recusa, e o cliente é avisado. Sem resposta, o tatuador recebe até 3 lembretes, um a cada 4 horas. Orçamento, envio do comprovante, validação e preços têm tela no nankora-web. O assistente já indexa o que cada estúdio publicou e busca os trechos de um estúdio por vez; o chat do cliente ainda não existe. O diagrama abaixo é a arquitetura alvo.
+> **Estado atual:** a fundação, o orçamento e o formulário de liberação estão prontos: o tatuador novo preenche o estúdio, para quando quiser, e a página só vai ao ar no envio. O cliente vê a página pública do tatuador e recebe a faixa de preço. No fluxo de reserva, o cliente cria uma reserva pelo gateway, o Booking publica `BookingRequested` pelo outbox, o Notification envia o e-mail e o tatuador faz login e vê só as próprias reservas. A agenda recusa horários sobrepostos e o reenvio com `Idempotency-Key` não duplica a reserva. Sem comprovante no prazo (2 horas, configurável em `Bookings:ProofDeadline`), a reserva expira, o horário é liberado e o cliente é avisado. O cliente envia o comprovante por um link que recebe no e-mail, e o tatuador é avisado. O tatuador aprova ou recusa, e o cliente é avisado. Sem resposta, o tatuador recebe até 3 lembretes, um a cada 4 horas. Orçamento, envio do comprovante, validação e preços têm tela no nankora-web. O assistente já indexa o que cada estúdio publicou e busca os trechos de um estúdio por vez; o cliente conversa com ele na página do tatuador, e a conversa termina num resumo da ideia. Criar o pedido pelo chat vem com a etapa de pedidos. O diagrama abaixo é a arquitetura alvo.
 
 ## Objetivo
 
@@ -17,7 +17,7 @@ Plataforma multi-tenant de orçamento e agenda para tatuadores: o cliente calcul
 | `src/Nankora.Gateway` | Gateway e BFF | 5253 |
 | `src/Nankora.Booking` | Perfil, preços e orçamento (módulo Studio), agenda, reserva e comprovante | 5292 |
 | `src/Nankora.Notification` | Consumidor dos eventos e envio de e-mails | sem HTTP |
-| `src/Nankora.Assistant` | Assistente com Gemini e base de conhecimento por estúdio; o chat chega depois | 5294 |
+| `src/Nankora.Assistant` | Chat do cliente, base de conhecimento por estúdio e Gemini | 5294 |
 
 ## Tecnologias
 
@@ -27,7 +27,7 @@ Plataforma multi-tenant de orçamento e agenda para tatuadores: o cliente calcul
 | Dados | PostgreSQL 18 com pgvector, EF Core 10, Row-Level Security | Exclusion constraint |
 | Mensageria | Kafka 4.4, outbox, inbox, retry e dead-letter | Runbook de reprocessamento |
 | Identidade | Keycloak 26.8, OIDC com PKCE e BFF, client credentials entre serviços | Renovação de sessão, link mágico |
-| IA | Gemini 3.5 Flash-Lite pelo SDK `Google.GenAI`, atrás de `IChatClient`; OpenRouter como segundo provedor; `gemini-embedding-2` e busca no pgvector | Chat em streaming |
+| IA | Gemini 3.5 Flash-Lite pelo SDK `Google.GenAI`, atrás de `IChatClient`; OpenRouter como segundo provedor; `gemini-embedding-2` e busca no pgvector | Limites e avaliações no CI |
 | Observabilidade | OpenTelemetry e Grafana (imagem `otel-lgtm`) | Alertas, Grafana Cloud |
 | Arquivos e e-mail | MailKit (SMTP) e Mailpit local | Cloudflare R2 (SeaweedFS local), Resend ou Brevo |
 | Testes e entrega | xUnit, Testcontainers, GitHub Actions (build e testes) | k6, deploy por serviço na VPS |
@@ -64,6 +64,10 @@ dotnet run --project src/Nankora.Gateway
 
 ```powershell
 dotnet run --project src/Nankora.Notification
+```
+
+```powershell
+dotnet run --project src/Nankora.Assistant
 ```
 
 4. Peça um orçamento à tatuadora de teste `ana`, que já vem com uma tabela de preços:
@@ -158,6 +162,7 @@ Para usar pelas telas, rode o [nankora-web](https://github.com/jauregao/nankora-
 | `GET /v1/public/{slug}` | Qualquer pessoa. Nome, apresentação, fuso e partes do corpo atendidas |
 | `POST /v1/public/{slug}/quotes` | Qualquer pessoa. `{ widthCm, heightCm, bodyPart, color, shading }` → `{ minPrice, maxPrice, estimatedMinutes }` |
 | `POST /v1/public/{slug}/bookings` | Qualquer pessoa. Horários com fuso. `Idempotency-Key` opcional, válida por 24 horas. `409` se o horário estiver ocupado, `422` se a chave já foi usada com outros dados |
+| `POST /v1/public/{slug}/chat` | Qualquer pessoa. Chat em streaming com o assistente ([contrato](docs/api/README.md)) |
 | `GET`, `POST /v1/public/proof` | Quem tem o link da reserva, no cabeçalho `X-Booking-Token`. Envio de JPEG, PNG ou PDF de até 5 MB, no campo `file` |
 | `POST /v1/bookings/{id}/approve`, `/reject` | Tatuador logado. `reject` pede `{ reasonCode }`: `payment_not_found`, `wrong_amount`, `unreadable` ou `other`. O cliente tem 24 horas para reenviar |
 | `GET /v1/bookings/{id}/proof` | Tatuador logado: baixa o comprovante de uma reserva sua |
@@ -191,7 +196,7 @@ flowchart TB
     web[Angular] --> gateway[Gateway YARP / BFF]
     gateway --> keycloak[Keycloak<br/>cadastro, e-mail e senha]
     gateway --> booking[Booking<br/>inclui o módulo Studio]
-    gateway -.-> assistant[Assistant]
+    gateway --> assistant[Assistant]
     booking -- StudioKnowledgeChanged --> studioEvents[[Kafka: studio.events]]
     studioEvents --> assistant
     assistant -- conteúdo publicado --> booking
@@ -225,6 +230,7 @@ Os bancos ficam na mesma instância PostgreSQL. Todos os serviços enviarão tra
 | Rascunho solto, publicação conferida | Parar no meio sem pôr dado incompleto no ar | [0019](docs/adr/0019-rascunho-e-publicacao-do-estudio.md) |
 | Cadastro e senha no Keycloak | Nenhuma senha passa pelo nosso código | [0017](docs/adr/0017-cadastro-no-keycloak.md) |
 | Modelo atrás de `IChatClient` | Trocar de provedor sem mexer nas regras; telemetria sem o texto | [0018](docs/adr/0018-assistente-com-gemini.md) |
+| Chat sem conversa no servidor, com o resumo por ferramenta e sem preço | O preço sai do tatuador no orçamento; nada do cliente é guardado antes do pedido | [0021](docs/adr/0021-conversa-do-cliente.md) |
 | Conteúdo do estúdio buscado pela API, indexado com o tenant em cada trecho | Nada de texto no Kafka, chave Pix fora do modelo e um estúdio nunca vê o de outro | [0020](docs/adr/0020-base-de-conhecimento.md) |
 | Docker Compose numa VPS | Menos operação; Kubernetes fica para depois | [0010](docs/adr/0010-hospedagem-e-recuperacao.md) |
 
