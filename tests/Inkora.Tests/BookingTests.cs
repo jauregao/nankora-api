@@ -43,13 +43,63 @@ public class BookingTests(BookingApp app) : IClassFixture<BookingApp>
     [Fact]
     public async Task Um_tatuador_nao_ve_a_reserva_de_outro()
     {
-        var booking = await CreateAsync("ana", daysAhead: 11);
+        var booking = await CreateAsync("ana", daysAhead: 3000);
 
-        var ana = await app.ClientFor(BookingApp.Ana).GetFromJsonAsync<List<BookingResponse>>("/v1/bookings", Ct);
-        var bruno = await app.ClientFor(BookingApp.Bruno).GetFromJsonAsync<List<BookingResponse>>("/v1/bookings", Ct);
+        var ana = await app.ClientFor(BookingApp.Ana).GetFromJsonAsync<BookingPage>("/v1/bookings", Ct);
+        var bruno = await app.ClientFor(BookingApp.Bruno).GetFromJsonAsync<BookingPage>("/v1/bookings", Ct);
 
-        Assert.Contains(ana!, b => b.Id == booking.Id);
-        Assert.DoesNotContain(bruno!, b => b.Id == booking.Id);
+        Assert.Contains(ana!.Items, b => b.Id == booking.Id);
+        Assert.DoesNotContain(bruno!.Items, b => b.Id == booking.Id);
+    }
+
+    [Fact]
+    public async Task A_lista_e_paginada_sem_repetir_nem_perder_reservas()
+    {
+        var created = new List<Guid>();
+        for (var i = 0; i < 25; i++)
+            created.Add((await CreateAsync("ana", daysAhead: 2000)).Id);
+        var client = app.ClientFor(BookingApp.Ana);
+
+        var all = new List<BookingResponse>();
+        BookingPage page;
+        var number = 1;
+        do
+        {
+            page = (await client.GetFromJsonAsync<BookingPage>($"/v1/bookings?page={number++}", Ct))!;
+            Assert.True(page.Items.Count <= 20);
+            all.AddRange(page.Items);
+        } while (page.HasNext);
+
+        Assert.Equal(all.Count, all.Select(b => b.Id).Distinct().Count());
+        Assert.Subset(all.Select(b => b.Id).ToHashSet(), created.ToHashSet());
+        Assert.Equal(all.Select(b => b.StartsAt).OrderByDescending(s => s), all.Select(b => b.StartsAt));
+        var zero = await client.GetFromJsonAsync<BookingPage>("/v1/bookings?page=0", Ct);
+        Assert.Equal(1, zero!.Page);
+    }
+
+    [Fact]
+    public async Task Com_a_ultima_pagina_cheia_nao_ha_proxima()
+    {
+        var client = app.ClientFor(BookingApp.Bruno);
+        async Task<BookingPage> Get(int page) =>
+            (await client.GetFromJsonAsync<BookingPage>($"/v1/bookings?page={page}", Ct))!;
+        async Task<(int Number, BookingPage Page)> Last()
+        {
+            var number = 1;
+            var page = await Get(number);
+            while (page.HasNext) page = await Get(++number);
+            return (number, page);
+        }
+
+        var before = (await Last()).Page.Items.Count;
+        for (var i = before == 0 ? 0 : before % 20; i < 20; i++) // completa um múltiplo exato de 20
+            await CreateAsync("bruno", daysAhead: 15);
+
+        var last = await Last();
+        Assert.Equal(20, last.Page.Items.Count);
+        var beyond = await Get(last.Number + 1);
+        Assert.Empty(beyond.Items);
+        Assert.False(beyond.HasNext);
     }
 
     [Fact]
