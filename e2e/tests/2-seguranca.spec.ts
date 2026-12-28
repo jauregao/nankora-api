@@ -28,7 +28,7 @@ test.describe('Segurança', () => {
   test('token ou cookie forjados não abrem a API', async ({ request }) => {
     const forged = await request.get('/v1/bookings', { headers: { Authorization: 'Bearer forjado' } });
     expect(forged.status()).toBe(401);
-    const cookie = await request.get('/v1/bookings', { headers: { Cookie: 'inkora.session=forjado' } });
+    const cookie = await request.get('/v1/bookings', { headers: { Cookie: 'nankora.session=forjado' } });
     expect(cookie.status()).toBe(401);
   });
 

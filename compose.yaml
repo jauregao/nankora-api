@@ -1,13 +1,13 @@
-name: inkora
+name: nankora
 
 # Infraestrutura para desenvolvimento local. As portas só aceitam conexões da própria máquina.
 services:
   postgres:
     image: pgvector/pgvector:1.0.0-pg18
     environment:
-      POSTGRES_USER: inkora
+      POSTGRES_USER: nankora
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
-      POSTGRES_DB: inkora
+      POSTGRES_DB: nankora
       BOOKING_OWNER_PASSWORD: ${BOOKING_OWNER_PASSWORD:?defina BOOKING_OWNER_PASSWORD no .env}
       BOOKING_APP_PASSWORD: ${BOOKING_APP_PASSWORD:?defina BOOKING_APP_PASSWORD no .env}
       NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?defina NOTIFICATION_DB_PASSWORD no .env}
@@ -18,7 +18,7 @@ services:
       - postgres-data:/var/lib/postgresql
       - ./infra/postgres:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U inkora -d inkora"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U nankora -d nankora"]
       interval: 5s
       timeout: 5s
       retries: 20

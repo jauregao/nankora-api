@@ -35,7 +35,7 @@ const id = String(execution.databaseId);
 const passed = spawnSync('gh', ['run', 'watch', id, '--exit-status', '--interval', '30'], { stdio: 'ignore' }).status === 0;
 
 // As evidências são publicadas mesmo quando os testes falham.
-const folder = mkdtempSync(join(tmpdir(), 'inkora-evidencias-'));
+const folder = mkdtempSync(join(tmpdir(), 'nankora-evidencias-'));
 const download = spawnSync('gh', ['run', 'download', id, '--name', ARTIFACT, '--dir', folder], { stdio: 'inherit' });
 if (download.status !== 0) fail(`Não há artifact "${ARTIFACT}": o CI parou antes dos testes. Veja: gh run view ${id} --log-failed`);
 

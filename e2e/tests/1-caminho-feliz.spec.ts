@@ -29,10 +29,10 @@ test.describe('Caminho feliz', () => {
   test('sessão fica em cookie HttpOnly, sem token visível para o JavaScript', async ({ page, context }) => {
     await login(page, 'ana');
 
-    const session = (await context.cookies()).filter((c) => c.name.startsWith('inkora.session'));
+    const session = (await context.cookies()).filter((c) => c.name.startsWith('nankora.session'));
     expect(session.length).toBeGreaterThan(0);
     expect(session.every((c) => c.httpOnly)).toBe(true);
-    expect(await page.evaluate(() => document.cookie + JSON.stringify(localStorage))).not.toContain('inkora.session');
+    expect(await page.evaluate(() => document.cookie + JSON.stringify(localStorage))).not.toContain('nankora.session');
     expect(await page.locator('body').innerText()).not.toContain('access_token');
   });
 

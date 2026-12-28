@@ -11,12 +11,12 @@ CREATE ROLE booking_owner LOGIN PASSWORD :'booking_owner_pw';
 CREATE ROLE booking_app LOGIN PASSWORD :'booking_app_pw';
 CREATE ROLE notification_app LOGIN PASSWORD :'notification_pw';
 
-CREATE DATABASE inkora_booking OWNER booking_owner;
-CREATE DATABASE inkora_notification OWNER notification_app;
-REVOKE CONNECT ON DATABASE inkora_booking, inkora_notification FROM PUBLIC;
-GRANT CONNECT ON DATABASE inkora_booking TO booking_app;
+CREATE DATABASE nankora_booking OWNER booking_owner;
+CREATE DATABASE nankora_notification OWNER notification_app;
+REVOKE CONNECT ON DATABASE nankora_booking, nankora_notification FROM PUBLIC;
+GRANT CONNECT ON DATABASE nankora_booking TO booking_app;
 
-\connect inkora_booking
+\connect nankora_booking
 -- Tabelas do outbox do Wolverine, fora do schema de negócio.
 CREATE SCHEMA wolverine AUTHORIZATION booking_app;
 GRANT USAGE ON SCHEMA public TO booking_app;
