@@ -112,6 +112,29 @@ test.describe('Validação: caminho feliz', () => {
   });
 });
 
+test.describe('Validação: lembrete', () => {
+  // Intervalo de segundos em vez de 4 horas, só enquanto este teste roda.
+  test.beforeAll(async ({ stack }) => {
+    process.env.Bookings__ReminderInterval = '00:00:05';
+    process.env.Bookings__ExpirationInterval = '00:00:01';
+    await stack.restart('Booking');
+  });
+  test.afterAll(async ({ stack }) => {
+    delete process.env.Bookings__ReminderInterval;
+    delete process.env.Bookings__ExpirationInterval;
+    await stack.restart('Booking');
+  });
+
+  test('sem resposta, o tatuador recebe um lembrete por e-mail', async ({ request }) => {
+    const { token } = await book(request);
+    expect((await send(request, token)).status()).toBe(200);
+
+    await expect
+      .poll(async () => (await emailsTo(request, 'ana@nankora.test')).map((m) => m.Subject), { timeout: 90_000 })
+      .toContain('Lembrete: comprovante esperando sua resposta');
+  });
+});
+
 test.describe('Validação: segurança', () => {
   test('sem sessão, sem X-CSRF ou sendo outro tatuador, ninguém aprova', async ({ page, request }) => {
     const { id, token } = await book(request);

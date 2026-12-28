@@ -72,6 +72,19 @@ public class NotificationTests
         Assert.Contains("01/02/2027 às 19:00", sender.Sent[1].Body);
     }
 
+    [Fact]
+    public async Task Lembrete_vai_para_o_tatuador_no_horario_dele()
+    {
+        var message = JsonSerializer.Deserialize<ProofReviewReminderDue>(
+            File.ReadAllText(Repository.File("docs/events/examples/ProofReviewReminderDue.json")), JsonSerializerOptions.Web)!;
+        var sender = new FakeSender();
+
+        await ProofReviewReminderDueHandler.Handle(message, new FakeContacts(), sender, new FakeSentEmails(),
+            new ConfigurationBuilder().Build(), TestContext.Current.CancellationToken);
+
+        Assert.Equal("ana@nankora.test", Assert.Single(sender.Sent).To);
+    }
+
     private sealed class FakeContacts : IBookingContacts
     {
         public Task<BookingContact> GetAsync(Guid tenantId, Guid bookingId, CancellationToken ct) =>
