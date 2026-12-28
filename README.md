@@ -115,7 +115,7 @@ Para usar pelas telas, rode o [inkora-web](https://github.com/jauregao/inkora-we
 | Rota no gateway | Quem acessa |
 |---|---|
 | `POST /v1/public/{slug}/bookings` | Qualquer pessoa, com limite de 30 por minuto por IP |
-| `GET /v1/bookings` | Tatuador logado |
+| `GET /v1/bookings?page=1` | Tatuador logado. 20 por página, datas mais à frente primeiro: `{ items, page, hasNext }` |
 | `GET /bff/login`, `/bff/user`, `/bff/logout` | Sessão. `login?returnUrl=/caminho` volta para uma tela do front |
 
 Requisições que alteram dados com sessão aberta precisam do cabeçalho `X-CSRF`. O Booking tem ainda `/internal/...`, só para outros serviços, que o gateway não encaminha. O slug é resolvido no Booking; o gateway só repassa.

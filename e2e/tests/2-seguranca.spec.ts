@@ -5,7 +5,7 @@ test.describe('Segurança', () => {
   test.beforeAll(async ({ stack }) => stack.restart('Gateway'));
 
   test('um tatuador não vê a reserva de outro', async ({ browser, request }, info) => {
-    const created = await post(request, info, '/v1/public/ana/bookings', payload());
+    const created = await post(request, info, '/v1/public/ana/bookings', payload({}, 30_000)); // na primeira página
     expect(created.status).toBe(201);
 
     for (const user of ['ana', 'bruno'] as const) {
@@ -13,8 +13,8 @@ test.describe('Segurança', () => {
       const page = await context.newPage();
       await login(page, user);
       await page.goto('/v1/bookings');
-      const bookings: { id: string }[] = JSON.parse(await page.locator('body').innerText());
-      expect(bookings.some((b) => b.id === created.body.id)).toBe(user === 'ana');
+      const { items }: { items: { id: string }[] } = JSON.parse(await page.locator('body').innerText());
+      expect(items.some((b) => b.id === created.body.id)).toBe(user === 'ana');
       await info.attach(`lista vista por ${user}`, { body: await page.screenshot(), contentType: 'image/png' });
       await context.close();
     }

@@ -5,7 +5,7 @@ test.describe('Caminho feliz', () => {
   test.beforeAll(async ({ stack }) => stack.restart('Gateway'));
 
   test('cliente reserva, recebe o e-mail e o tatuador vê a reserva depois do login', async ({ page, request }, info) => {
-    const data = payload({ clientName: 'João Conceição' });
+    const data = payload({ clientName: 'João Conceição' }, 30_000); // bem à frente: fica na primeira página
 
     const created = await post(request, info, '/v1/public/ana/bookings', data);
     expect(created.status).toBe(201);
