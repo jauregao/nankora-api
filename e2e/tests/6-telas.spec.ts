@@ -1,5 +1,5 @@
 import type { APIRequestContext, Page } from '@playwright/test';
-import { emailsTo, mailpit, payload, uniqueEmail, waitForEmail } from '../support/api.ts';
+import { emailsTo, mailpit, nextSlot, payload, uniqueEmail, waitForEmail } from '../support/api.ts';
 import { env, expect, test } from '../support/stack.ts';
 
 // Pelas telas do nankora-web, servidas pelo Angular com o proxy para o gateway.
@@ -10,7 +10,7 @@ const submit = (page: Page) => page.getByRole('button', { name: 'Reservar' }).cl
 async function fill(page: Page, fields: { name?: string; email?: string; start?: string; hours?: string }) {
   await page.getByLabel('Nome').fill(fields.name ?? 'Cliente Tela');
   await page.getByLabel('E-mail').fill(fields.email ?? uniqueEmail());
-  await page.getByLabel('Início').fill(fields.start ?? '2099-05-10T14:00');
+  await page.getByLabel('Início').fill(fields.start ?? new Date(Date.UTC(2100, 0, nextSlot(), 14)).toISOString().slice(0, 16));
   if (fields.hours !== undefined) await page.getByLabel('Duração em horas').fill(fields.hours);
 }
 

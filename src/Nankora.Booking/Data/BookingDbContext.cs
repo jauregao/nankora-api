@@ -18,6 +18,16 @@ public class Tenant
     public string? Bio { get; set; }
 }
 
+/// <summary>Chave de um pedido já atendido, para o reenvio devolver o mesmo resultado (ADR 0011).</summary>
+public class IdempotencyKey
+{
+    public Guid TenantId { get; set; }
+    public required string Key { get; set; }
+    public required string RequestHash { get; set; }
+    public Guid BookingId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
 /// <summary>Regras de preço de um tatuador, uma linha por tenant.</summary>
 public class PriceTable
 {
@@ -50,6 +60,23 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<PriceTable> PriceTables => Set<PriceTable>();
+    public DbSet<IdempotencyKey> IdempotencyKeys => Set<IdempotencyKey>();
+
+    /// <summary>
+    /// Toma a chave para este pedido, dentro da transação dele. Falso se outro pedido já a tem; se o outro ainda
+    /// está gravando, o banco espera ele terminar antes de responder. A chave vale por 24 horas.
+    /// </summary>
+    public async Task<bool> TryClaimKeyAsync(Guid tenantId, string key, string requestHash, Guid bookingId,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        var expired = now.AddHours(-24);
+        await Database.ExecuteSqlAsync($"DELETE FROM idempotency_keys WHERE key = {key} AND created_at < {expired}", ct);
+        return await Database.ExecuteSqlAsync($"""
+            INSERT INTO idempotency_keys (tenant_id, key, request_hash, booking_id, created_at)
+            VALUES ({tenantId}, {key}, {requestHash}, {bookingId}, {now})
+            ON CONFLICT DO NOTHING
+            """, ct) == 1;
+    }
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -102,6 +129,18 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
                         parts => new Dictionary<string, decimal>(parts)));
             table.Property(t => t.UpdatedAt).HasColumnName("updated_at");
             table.HasOne<Tenant>().WithOne().HasForeignKey<PriceTable>(t => t.TenantId);
+        });
+
+        model.Entity<IdempotencyKey>(idempotency =>
+        {
+            idempotency.ToTable("idempotency_keys");
+            idempotency.HasKey(k => new { k.TenantId, k.Key });
+            idempotency.Property(k => k.TenantId).HasColumnName("tenant_id");
+            idempotency.Property(k => k.Key).HasColumnName("key").HasMaxLength(100);
+            idempotency.Property(k => k.RequestHash).HasColumnName("request_hash").HasMaxLength(64);
+            idempotency.Property(k => k.BookingId).HasColumnName("booking_id");
+            idempotency.Property(k => k.CreatedAt).HasColumnName("created_at");
+            idempotency.HasOne<Tenant>().WithMany().HasForeignKey(k => k.TenantId);
         });
 
         // As tabelas do outbox ficam no schema do Wolverine e são criadas por ele, não pelas migrações.
