@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 
 namespace Nankora.Notification.Email;
 
-public record BookingContact(string ClientName, string ClientEmail, string TattooerName, string TattooerEmail, string ProofLink);
+public record BookingContact(string ClientName, string ClientEmail, string TattooerName, string TattooerEmail, string ProofLink, string TimeZone);
 
 public interface IBookingContacts
 {

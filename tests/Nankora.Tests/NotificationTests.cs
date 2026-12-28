@@ -54,10 +54,28 @@ public class NotificationTests
         Assert.Equal("ana@nankora.test", Assert.Single(sender.Sent).To);
     }
 
+    [Fact]
+    public async Task Aprovacao_e_recusa_avisam_o_cliente()
+    {
+        T Example<T>(string name) => JsonSerializer.Deserialize<T>(
+            File.ReadAllText(Repository.File($"docs/events/examples/{name}.json")), JsonSerializerOptions.Web)!;
+        var sender = new FakeSender();
+        var ct = TestContext.Current.CancellationToken;
+
+        await BookingConfirmedHandler.Handle(Example<BookingConfirmed>("BookingConfirmed"), new FakeContacts(), sender, new FakeSentEmails(), ct);
+        await ProofRejectedHandler.Handle(Example<ProofRejected>("ProofRejected"), new FakeContacts(), sender, new FakeSentEmails(), ct);
+
+        Assert.All(sender.Sent, email => Assert.Equal("cliente@nankora.test", email.To));
+        Assert.Contains("confirmou", sender.Sent[0].Body);
+        // 22:00 UTC no exemplo são 19:00 em São Paulo.
+        Assert.Contains("não foi possível ler o arquivo", sender.Sent[1].Body);
+        Assert.Contains("01/02/2027 às 19:00", sender.Sent[1].Body);
+    }
+
     private sealed class FakeContacts : IBookingContacts
     {
         public Task<BookingContact> GetAsync(Guid tenantId, Guid bookingId, CancellationToken ct) =>
-            Task.FromResult(new BookingContact("Cliente", "cliente@nankora.test", "Ana Tattoo", "ana@nankora.test", "http://web.test/comprovante#token"));
+            Task.FromResult(new BookingContact("Cliente", "cliente@nankora.test", "Ana Tattoo", "ana@nankora.test", "http://web.test/comprovante#token", "America/Sao_Paulo"));
     }
 
     private sealed class FakeSender : IEmailSender

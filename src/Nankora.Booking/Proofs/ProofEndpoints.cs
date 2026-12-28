@@ -88,7 +88,7 @@ public static class ProofEndpoints
             }
         }
 
-        if (booking.Status != "AguardandoComprovante" || booking.ProofDeadline <= now)
+        if (booking.Status is not ("AguardandoComprovante" or "Recusada") || booking.ProofDeadline <= now)
             return Results.Problem("Esta reserva não está mais esperando comprovante.",
                 statusCode: StatusCodes.Status409Conflict);
 
