@@ -81,7 +81,7 @@ test.describe('Agenda: telas', () => {
     await stack.start('Web');
     const start = new Date(Date.UTC(2200, 0, 1 + Math.floor(Math.random() * 300), 14)).toISOString().slice(0, 16);
     const reserve = async () => {
-      await page.goto('http://localhost:4200/ana');
+      await page.goto('http://ana.localhost:4200');
       await page.getByLabel('Nome').fill('Cliente Agenda');
       await page.getByLabel('E-mail').fill('agenda@nankora.test');
       await page.getByLabel('Início').fill(start);

@@ -3,7 +3,7 @@ import { payload, uniqueEmail } from '../support/api.ts';
 import { expect, test } from '../support/stack.ts';
 
 // Página pública com a identidade visual: orçamento e reserva, pelo nankora-web.
-test.use({ baseURL: 'http://localhost:4200', timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
+test.use({ baseURL: 'http://ana.localhost:4200', timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
 
 test.beforeEach(async ({ stack }) => {
   await stack.start('Web');
@@ -21,7 +21,7 @@ const price = (page: Page) => page.getByRole('status').filter({ hasText: 'Tempo 
 
 test.describe('Página pública: caminho feliz', () => {
   test('o cliente calcula o orçamento e reserva com a duração estimada', async ({ page }, info) => {
-    await page.goto('/ana');
+    await page.goto('/');
     await quote(page, '10', '15');
 
     await expect(price(page)).toContainText(/R\$\s?[\d.]+,\d{2} a R\$\s?[\d.]+,\d{2}/);
@@ -38,10 +38,10 @@ test.describe('Página pública: caminho feliz', () => {
   test('no celular a página cabe na largura, com as fontes servidas pelo próprio site', async ({ page }, info) => {
     const external: string[] = [];
     page.on('request', (request) => {
-      if (!request.url().startsWith('http://localhost')) external.push(request.url());
+      if (!new URL(request.url()).hostname.endsWith('localhost')) external.push(request.url());
     });
     await page.setViewportSize({ width: 360, height: 740 });
-    await page.goto('/ana');
+    await page.goto('/');
     await expect(page.getByRole('button', { name: 'Calcular orçamento' })).toBeVisible();
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
@@ -53,7 +53,7 @@ test.describe('Página pública: caminho feliz', () => {
 
 test.describe('Página pública: casos de borda', () => {
   test('medidas fora do limite mostram o erro, e mudar um campo apaga o preço antigo', async ({ page }, info) => {
-    await page.goto('/ana');
+    await page.goto('/');
     await quote(page, '500', '10');
     await expect(page.getByRole('alert')).toContainText('Informe a largura');
     await info.attach('largura inválida', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
@@ -67,7 +67,7 @@ test.describe('Página pública: casos de borda', () => {
 
 test.describe('Página pública: falhas', () => {
   test('com o Booking fora do ar, o orçamento avisa e mantém as medidas', async ({ page, stack }) => {
-    await page.goto('/ana');
+    await page.goto('/');
     await expect(page.getByLabel('Largura (cm)')).toBeVisible();
     await stack.stop('Booking');
     try {

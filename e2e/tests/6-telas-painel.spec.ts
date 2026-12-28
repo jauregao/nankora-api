@@ -94,14 +94,14 @@ test.describe('Painel: caminho feliz', () => {
     await expect(page.getByRole('status')).toContainText('Preços salvos');
     await info.attach('preços salvos', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
 
-    await page.goto('/bruno');
+    await page.goto('http://bruno.localhost:4200');
     await page.getByLabel('Largura (cm)').fill('10');
     await page.getByLabel('Altura (cm)').fill('10');
     await page.getByLabel('Parte do corpo').selectOption('braco');
     await page.getByRole('button', { name: 'Calcular orçamento' }).click();
     await expect(page.getByRole('status')).toContainText(/1\.000,00 a R\$\s?1\.000,00/);
 
-    // Ainda com a sessão aberta: a página pública continua reservando.
+    // A sessão é do site principal; na página do tatuador o cliente reserva sem ela.
     await page.getByLabel('Nome').fill('Cliente do Bruno');
     await page.getByLabel('E-mail').fill(uniqueEmail());
     await page.getByLabel('Início').fill(payload().startsAt.slice(0, 16));

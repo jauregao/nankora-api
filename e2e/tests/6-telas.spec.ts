@@ -5,6 +5,9 @@ import { env, expect, test } from '../support/stack.ts';
 // Pelas telas do nankora-web, servidas pelo Angular com o proxy para o gateway.
 test.use({ baseURL: 'http://localhost:4200', timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
 
+/** A página de cada tatuador mora no próprio subdomínio. */
+const ana = 'http://ana.localhost:4200';
+
 const submit = (page: Page) => page.getByRole('button', { name: 'Reservar' }).click();
 
 async function fill(page: Page, fields: { name?: string; email?: string; start?: string; hours?: string }) {
@@ -21,7 +24,7 @@ async function signIn(page: Page, user: 'ana' | 'bruno') {
   await page.locator('#password').fill(env.DEV_USER_PASSWORD);
   await page.locator('#kc-login').click();
   await page.waitForURL('http://localhost:4200/painel');
-  await expect(page.getByText(`Logado como ${user}.`)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sair' })).toBeVisible();
 }
 
 /** Guarda os erros de JavaScript da página para conferir no fim. */
@@ -42,7 +45,7 @@ test.describe('Telas: caminho feliz', () => {
     const email = uniqueEmail();
     const name = `Maria Antônia ${email.slice(8, 16)}`;
 
-    await page.goto('/');
+    await page.goto(ana);
     await expect(page.getByRole('heading', { name: 'Reservar com ana' })).toBeVisible();
     await fill(page, { name, email, start: '2099-05-10T14:00', hours: '3' });
     await submit(page);
@@ -61,7 +64,7 @@ test.describe('Telas: caminho feliz', () => {
     await info.attach('painel da ana', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
 
     await page.getByRole('link', { name: 'Sair' }).click();
-    await expect(page.getByRole('heading', { name: 'Reservar com ana' })).toBeVisible();
+    await page.waitForURL('http://localhost:4200/');
     await page.goto('/painel');
     await expect(page.getByRole('link', { name: 'Entrar' })).toBeVisible();
     expect(errors).toEqual([]);
@@ -71,7 +74,7 @@ test.describe('Telas: caminho feliz', () => {
 test.describe('Telas: segurança', () => {
   test('um tatuador não vê no painel a reserva de outro', async ({ page }, info) => {
     const name = `Só da Ana ${uniqueEmail().slice(8, 16)}`;
-    await page.goto('/ana');
+    await page.goto(ana);
     await fill(page, { name });
     await submit(page);
     await expect(page.getByRole('status')).toBeVisible();
@@ -94,7 +97,7 @@ test.describe('Telas: segurança', () => {
     page.on('dialog', (dialog) => { dialogs++; void dialog.dismiss(); });
     const name = `<img src=x onerror=alert(1)> ${uniqueEmail().slice(8, 16)}`;
 
-    await page.goto('/ana');
+    await page.goto(ana);
     await fill(page, { name });
     await submit(page);
     await expect(page.getByRole('status')).toBeVisible();
@@ -131,7 +134,7 @@ test.describe('Telas: casos de borda', () => {
   for (const [name, fields, message] of invalid) {
     test(`mostra o erro para ${name}`, async ({ page }, info) => {
       const errors = javascriptErrors(page);
-      await page.goto('/ana');
+      await page.goto(ana);
       await fill(page, fields);
       await submit(page);
 
@@ -143,7 +146,7 @@ test.describe('Telas: casos de borda', () => {
   }
 
   test('tatuador inexistente mostra "não encontrado"', async ({ page }) => {
-    await page.goto('/ninguem');
+    await page.goto('http://ninguem.localhost:4200');
 
     await expect(page.getByRole('alert')).toContainText('Tatuador não encontrado.');
     await expect(page.getByRole('button', { name: 'Reservar' })).toHaveCount(0);
@@ -151,7 +154,7 @@ test.describe('Telas: casos de borda', () => {
 
   test('endereço que não existe leva à página de reserva', async ({ page }) => {
     const errors = javascriptErrors(page);
-    await page.goto('/ana/nada/aqui');
+    await page.goto(`${ana}/nada/aqui`);
 
     await expect(page.getByRole('heading', { name: 'Reservar com ana' })).toBeVisible();
     expect(errors).toEqual([]);
@@ -165,7 +168,7 @@ test.describe('Telas: casos de borda', () => {
       await route.continue();
     });
     const email = uniqueEmail();
-    await page.goto('/ana');
+    await page.goto(ana);
     await fill(page, { email });
 
     await page.getByRole('button', { name: 'Reservar' }).dblclick();
@@ -210,7 +213,7 @@ test.describe('Telas: casos de borda', () => {
 
 test.describe('Telas: falhas', () => {
   test('com o Booking fora do ar, o formulário avisa e mantém o que foi digitado', async ({ page, stack }, info) => {
-    await page.goto('/ana');
+    await page.goto(ana);
     await fill(page, { name: 'Não perder' });
     await stack.stop('Booking');
     try {
@@ -249,7 +252,7 @@ test.describe('Telas: falhas', () => {
     for (let i = 0; i < 30; i++) {
       await request.post('http://localhost:4200/v1/public/nao-existe/bookings', { data: payload() });
     }
-    await page.goto('/ana');
+    await page.goto(ana);
     await fill(page, {});
     await submit(page);
 
