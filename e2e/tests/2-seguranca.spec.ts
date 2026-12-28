@@ -56,6 +56,16 @@ test.describe('Segurança', () => {
     expect((await page.request.post('/v1/bookings', { headers: { 'X-CSRF': '1' } })).status()).toBe(405);
   });
 
+  test('o login não redireciona para outro site', async ({ page }) => {
+    await page.goto('/bff/login?returnUrl=//example.com');
+    await page.locator('#username').fill('ana');
+    await page.locator('#password').fill(env.DEV_USER_PASSWORD);
+    await page.locator('#kc-login').click();
+
+    await page.waitForURL('**/bff/user');
+    expect(new URL(page.url()).host).toBe('localhost:5253');
+  });
+
   test('logout com sid de outra pessoa é recusado', async ({ page }) => {
     await login(page, 'ana');
 

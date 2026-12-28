@@ -45,11 +45,37 @@ jobs:
         with:
           global-json-file: global.json
 
+      # O front é privado: a chave é uma deploy key só de leitura do inkora-web.
+      - name: Baixar o front (inkora-web)
+        uses: actions/checkout@v7
+        with:
+          repository: jauregao/inkora-web
+          ssh-key: ${{ secrets.WEB_DEPLOY_KEY }}
+          path: inkora-web
+
+      # Mudança que atravessa os dois repositórios usa o mesmo nome de branch; sem ele, vale o main do web.
+      - name: Usar o branch correspondente do front
+        working-directory: inkora-web
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          if [ -n "$BRANCH" ] && git fetch --depth 1 origin "$BRANCH"; then git checkout FETCH_HEAD; fi
+          echo "WEB_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: e2e/package-lock.json
+          cache-dependency-path: |
+            e2e/package-lock.json
+            inkora-web/package-lock.json
+
+      - name: Testes e build do front
+        working-directory: inkora-web
+        run: |
+          npm ci
+          npm test -- --watch=false
+          npm run build
 
       # Senhas novas a cada execução: elas aparecem nos traces do relatório e morrem com o ambiente.
       - name: Criar o .env
@@ -71,6 +97,8 @@ jobs:
 
       - name: Testes de comportamento (Playwright)
         working-directory: e2e
+        env:
+          WEB_DIR: ${{ github.workspace }}/inkora-web
         run: |
           npm ci
           npx playwright install --with-deps chromium
@@ -102,7 +130,7 @@ jobs:
           {
             cat e2e/summary.md
             echo
-            echo "Commit testado: $COMMIT"
+            echo "Commit testado: $COMMIT · front (inkora-web): $WEB_COMMIT"
             echo
             echo "**Evidências:** [baixar o relatório]($ARTIFACT) · [execução no Actions]($RUN)"
             echo

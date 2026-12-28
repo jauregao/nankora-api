@@ -12,12 +12,16 @@ export const env = Object.fromEntries(
     .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]),
 );
 
-type Name = 'Booking' | 'Notification' | 'Gateway';
+type Name = 'Booking' | 'Notification' | 'Gateway' | 'Web';
+
+/** O front fica no outro repositório: ao lado deste na máquina; no CI, onde WEB_DIR apontar. */
+const webDir = process.env.WEB_DIR ?? `${root}../inkora-web`;
 
 const services: Record<Name, { url?: string; ready: RegExp }> = {
   Booking: { url: 'http://localhost:5292', ready: /Application started/ },
   Notification: { ready: /Application started/ },
   Gateway: { url: 'http://localhost:5253', ready: /Application started/ },
+  Web: { ready: /Application bundle generation complete/ },
 };
 
 /** Liga e desliga os serviços .NET já compilados. A infraestrutura é a do Docker Compose. */
@@ -28,15 +32,21 @@ export class Stack {
     if (this.running.has(name)) return;
     mkdirSync(`${root}e2e/logs`, { recursive: true });
     const log = createWriteStream(`${root}e2e/logs/${name}.log`, { flags: 'a' });
-    const child = spawn('dotnet', [`bin/Debug/net10.0/Inkora.${name}.dll`], {
-      cwd: `${root}src/Inkora.${name}`,
-      env: {
-        ...process.env,
-        ASPNETCORE_ENVIRONMENT: 'Development',
-        DOTNET_ENVIRONMENT: 'Development',
-        ...(services[name].url ? { ASPNETCORE_URLS: services[name].url } : {}),
-      },
-    });
+    const child =
+      name === 'Web'
+        ? spawn(process.execPath, ['node_modules/@angular/cli/bin/ng.js', 'serve', '--port', '4200'], {
+            cwd: webDir,
+            env: { ...process.env, NG_CLI_ANALYTICS: 'false' },
+          })
+        : spawn('dotnet', [`bin/Debug/net10.0/Inkora.${name}.dll`], {
+            cwd: `${root}src/Inkora.${name}`,
+            env: {
+              ...process.env,
+              ASPNETCORE_ENVIRONMENT: 'Development',
+              DOTNET_ENVIRONMENT: 'Development',
+              ...(services[name].url ? { ASPNETCORE_URLS: services[name].url } : {}),
+            },
+          });
     this.running.set(name, child);
 
     await new Promise<void>((resolve, reject) => {
