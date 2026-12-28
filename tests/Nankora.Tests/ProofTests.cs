@@ -137,6 +137,20 @@ public class ProofTests(BookingApp app) : IClassFixture<BookingApp>
     }
 
     [Fact]
+    public async Task O_painel_filtra_pela_situacao()
+    {
+        var (waiting, _) = await Book();
+        var (sent, token) = await Book();
+        await Send(token, Pdf);
+
+        var page = await app.ClientFor(BookingApp.Ana).GetFromJsonAsync<BookingPage>("/v1/bookings?status=EmAnalise", Ct);
+
+        Assert.Contains(page!.Items, b => b.Id == sent);
+        Assert.DoesNotContain(page.Items, b => b.Id == waiting);
+        Assert.All(page.Items, b => Assert.Equal("EmAnalise", b.Status));
+    }
+
+    [Fact]
     public async Task O_reenvio_com_a_mesma_chave_responde_como_da_primeira_vez()
     {
         var (_, token) = await Book();
