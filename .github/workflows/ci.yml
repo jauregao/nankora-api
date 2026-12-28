@@ -104,6 +104,9 @@ jobs:
         working-directory: e2e
         env:
           WEB_DIR: ${{ github.workspace }}/nankora-web
+          # Divide pelo tempo, não pela quantidade: os testes de tela são mais lentos e ficam no fim.
+          # Variável interna do Playwright; conferir ao atualizar a versão.
+          PWTEST_SHARD_WEIGHTS: '40:60'
         run: |
           npm ci
           npx playwright install --with-deps chromium
