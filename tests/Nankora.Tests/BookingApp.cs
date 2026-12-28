@@ -34,6 +34,7 @@ public class BookingApp : WebApplicationFactory<BookingDbContext>, IAsyncLifetim
         .WithEnvironment("BOOKING_OWNER_PASSWORD", Password)
         .WithEnvironment("BOOKING_APP_PASSWORD", Password)
         .WithEnvironment("NOTIFICATION_DB_PASSWORD", Password)
+        .WithEnvironment("ASSISTANT_DB_PASSWORD", Password)
         .WithResourceMapping(FilePath.Of(Repository.File("infra/postgres/init.sh")), DirectoryPath.Of("/docker-entrypoint-initdb.d/"))
         .Build();
 

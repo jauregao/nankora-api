@@ -23,7 +23,7 @@ flowchart LR
     web[Angular] --> gateway[Gateway]
     gateway --> booking[Booking]
     booking -- Kafka --> notification[Notification]
-    gateway -.-> assistant[Assistant, fase posterior]
+    gateway -.-> assistant[Assistant]
 ```
 
 ## Principais decisões
@@ -47,3 +47,4 @@ flowchart LR
 | [0015](0015-recusa-e-lembretes.md) | Horário durante a recusa e lembretes | Aceito |
 | [0016](0016-estudio-pelo-usuario.md) | Estúdio pelo usuário logado | Aceito |
 | [0017](0017-cadastro-no-keycloak.md) | Cadastro e senha no Keycloak | Aceito |
+| [0018](0018-assistente-com-gemini.md) | Assistente com Gemini atrás de `IChatClient` | Aceito |
