@@ -13,7 +13,9 @@ public class OnboardingTests(BookingApp app) : IClassFixture<BookingApp>
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private async Task<(HttpClient Client, string Slug)> NewStudioAsync()
+    private Task<(HttpClient Client, string Slug)> NewStudioAsync() => NewStudioAsync(app);
+
+    internal static async Task<(HttpClient Client, string Slug)> NewStudioAsync(BookingApp app)
     {
         var name = $"novo{Guid.NewGuid():N}"[..20];
         var client = app.ClientWith(
@@ -25,7 +27,7 @@ public class OnboardingTests(BookingApp app) : IClassFixture<BookingApp>
         return (client, name);
     }
 
-    private static JsonObject Complete(string slug) => JsonNode.Parse($$"""
+    internal static JsonObject Complete(string slug) => JsonNode.Parse($$"""
         {
           "displayName": "Corvo Tattoo", "city": "Recife", "slug": "{{slug}}", "instagram": "@corvo", "minimumAge": 18,
           "prices": { "minimumPrice": 200, "pricePerCm2": 4, "colorExtraPercent": 30, "shadingExtraPercent": 20,

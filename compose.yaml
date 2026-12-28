@@ -53,9 +53,14 @@ services:
       kafka:
         condition: service_healthy
     # 3 partições e retenção de 7 dias, como em docs/events.
-    command: >
-      /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists
-      --topic booking.events --partitions 3 --replication-factor 1 --config retention.ms=604800000
+    command:
+      - bash
+      - -c
+      - |
+        for topic in booking.events studio.events; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
+            --topic "$$topic" --partitions 3 --replication-factor 1 --config retention.ms=604800000 || exit 1
+        done
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.4
@@ -65,6 +70,7 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env}
       GATEWAY_CLIENT_SECRET: ${GATEWAY_CLIENT_SECRET:?defina GATEWAY_CLIENT_SECRET no .env}
       NOTIFICATION_CLIENT_SECRET: ${NOTIFICATION_CLIENT_SECRET:?defina NOTIFICATION_CLIENT_SECRET no .env}
+      ASSISTANT_CLIENT_SECRET: ${ASSISTANT_CLIENT_SECRET:?defina ASSISTANT_CLIENT_SECRET no .env}
       DEV_USER_PASSWORD: ${DEV_USER_PASSWORD:?defina DEV_USER_PASSWORD no .env}
       # Login com Google: fica desligado enquanto não houver credencial no .env.
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-sem-credencial}

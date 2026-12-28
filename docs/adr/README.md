@@ -49,3 +49,4 @@ flowchart LR
 | [0017](0017-cadastro-no-keycloak.md) | Cadastro e senha no Keycloak | Aceito |
 | [0018](0018-assistente-com-gemini.md) | Assistente com Gemini atrás de `IChatClient` | Aceito |
 | [0019](0019-rascunho-e-publicacao-do-estudio.md) | Rascunho solto, publicação conferida | Aceito |
+| [0020](0020-base-de-conhecimento.md) | Base de conhecimento do assistente | Proposto |

@@ -10,6 +10,15 @@ public static class AssistantModels
 {
     private static readonly Uri OpenRouter = new("https://openrouter.ai/api/v1");
 
+    /// <summary>Embeddings só pelo Gemini. Devolve <c>null</c> sem a chave.</summary>
+    public static Func<IEmbeddingGenerator<string, Embedding<float>>>? CreateEmbeddings(IConfiguration config)
+    {
+        if (config["GEMINI_API_KEY"] is not { Length: > 0 } key)
+            return null;
+        var model = config["Assistant:EmbeddingModel"] ?? "gemini-embedding-2";
+        return () => new Client(apiKey: key).AsIEmbeddingGenerator(model, Knowledge.KnowledgeIndex.Dimensions);
+    }
+
     /// <summary>Devolve <c>null</c> se falta a chave do provedor escolhido. Nunca troca de provedor sozinho.</summary>
     public static Func<IChatClient>? Create(IConfiguration config)
     {

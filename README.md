@@ -2,7 +2,7 @@
 
 Back-end da Nankora. O front-end fica no repositório [nankora-web](https://github.com/jauregao/nankora-web).
 
-> **Estado atual:** a fundação, o orçamento e o formulário de liberação estão prontos: o tatuador novo preenche o estúdio, para quando quiser, e a página só vai ao ar no envio. O cliente vê a página pública do tatuador e recebe a faixa de preço. No fluxo de reserva, o cliente cria uma reserva pelo gateway, o Booking publica `BookingRequested` pelo outbox, o Notification envia o e-mail e o tatuador faz login e vê só as próprias reservas. A agenda recusa horários sobrepostos e o reenvio com `Idempotency-Key` não duplica a reserva. Sem comprovante no prazo (2 horas, configurável em `Bookings:ProofDeadline`), a reserva expira, o horário é liberado e o cliente é avisado. O cliente envia o comprovante por um link que recebe no e-mail, e o tatuador é avisado. O tatuador aprova ou recusa, e o cliente é avisado. Sem resposta, o tatuador recebe até 3 lembretes, um a cada 4 horas. Orçamento, envio do comprovante, validação e preços têm tela no nankora-web. O assistente está no começo: o serviço responde uma pergunta de teste sobre estúdios fictícios, ainda sem chat nem base de conhecimento. O diagrama abaixo é a arquitetura alvo.
+> **Estado atual:** a fundação, o orçamento e o formulário de liberação estão prontos: o tatuador novo preenche o estúdio, para quando quiser, e a página só vai ao ar no envio. O cliente vê a página pública do tatuador e recebe a faixa de preço. No fluxo de reserva, o cliente cria uma reserva pelo gateway, o Booking publica `BookingRequested` pelo outbox, o Notification envia o e-mail e o tatuador faz login e vê só as próprias reservas. A agenda recusa horários sobrepostos e o reenvio com `Idempotency-Key` não duplica a reserva. Sem comprovante no prazo (2 horas, configurável em `Bookings:ProofDeadline`), a reserva expira, o horário é liberado e o cliente é avisado. O cliente envia o comprovante por um link que recebe no e-mail, e o tatuador é avisado. O tatuador aprova ou recusa, e o cliente é avisado. Sem resposta, o tatuador recebe até 3 lembretes, um a cada 4 horas. Orçamento, envio do comprovante, validação e preços têm tela no nankora-web. O assistente já indexa o que cada estúdio publicou e busca os trechos de um estúdio por vez; o chat do cliente ainda não existe. O diagrama abaixo é a arquitetura alvo.
 
 ## Objetivo
 
@@ -17,7 +17,7 @@ Plataforma multi-tenant de orçamento e agenda para tatuadores: o cliente calcul
 | `src/Nankora.Gateway` | Gateway e BFF | 5253 |
 | `src/Nankora.Booking` | Perfil, preços e orçamento (módulo Studio), agenda, reserva e comprovante | 5292 |
 | `src/Nankora.Notification` | Consumidor dos eventos e envio de e-mails | sem HTTP |
-| `src/Nankora.Assistant` | Assistente com Gemini; chat e RAG chegam depois | 5294 |
+| `src/Nankora.Assistant` | Assistente com Gemini e base de conhecimento por estúdio; o chat chega depois | 5294 |
 
 ## Tecnologias
 
@@ -27,7 +27,7 @@ Plataforma multi-tenant de orçamento e agenda para tatuadores: o cliente calcul
 | Dados | PostgreSQL 18 com pgvector, EF Core 10, Row-Level Security | Exclusion constraint |
 | Mensageria | Kafka 4.4, outbox, inbox, retry e dead-letter | Runbook de reprocessamento |
 | Identidade | Keycloak 26.8, OIDC com PKCE e BFF, client credentials entre serviços | Renovação de sessão, link mágico |
-| IA | Gemini 3.5 Flash-Lite pelo SDK `Google.GenAI`, atrás de `IChatClient`; OpenRouter como segundo provedor | Embeddings com pgvector, chat em streaming |
+| IA | Gemini 3.5 Flash-Lite pelo SDK `Google.GenAI`, atrás de `IChatClient`; OpenRouter como segundo provedor; `gemini-embedding-2` e busca no pgvector | Chat em streaming |
 | Observabilidade | OpenTelemetry e Grafana (imagem `otel-lgtm`) | Alertas, Grafana Cloud |
 | Arquivos e e-mail | MailKit (SMTP) e Mailpit local | Cloudflare R2 (SeaweedFS local), Resend ou Brevo |
 | Testes e entrega | xUnit, Testcontainers, GitHub Actions (build e testes) | k6, deploy por serviço na VPS |
@@ -101,7 +101,15 @@ Invoke-RestMethod -Method Post -Uri http://localhost:5294/v1/dev/assistant/ask -
 
 Para usar o [OpenRouter](https://openrouter.ai/keys) no lugar do Gemini, preencha `OPENROUTER_API_KEY` e mude `ASSISTANT_PROVIDER` para `openrouter`. Ele é pago; o serviço nunca troca de provedor sozinho.
 
-A rota só existe em desenvolvimento e só conhece os estúdios fictícios `corvo` e `maresia`. A resposta traz o `traceId`, para abrir no Grafana: o trace mostra modelo, tokens e duração, sem o texto.
+Para ver a base de conhecimento, deixe o Booking no ar e busque num estúdio publicado. O Assistant indexa pelo evento `StudioKnowledgeChanged`, ou na primeira busca de um estúdio ainda sem índice. `ana` tem o id abaixo:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:5294/v1/dev/assistant/search -ContentType application/json -Body (@{ tenantId = '0f8b6c1e-3a52-4d7e-9b0a-5c2f1e7d4a10'; question = 'Qual o valor minimo?' } | ConvertTo-Json)
+```
+
+Se o `.env` é anterior a esta rota, acrescente `ASSISTANT_CLIENT_SECRET` e recrie o Keycloak e os tópicos com `docker compose up -d --force-recreate keycloak kafka-topics` (os usuários cadastrados no Keycloak local se perdem).
+
+A rota de pergunta só existe em desenvolvimento e só conhece os estúdios fictícios `corvo` e `maresia`. A resposta traz o `traceId`, para abrir no Grafana: o trace mostra modelo, tokens e duração, sem o texto.
 
 Na camada gratuita o Google pode usar o que é enviado para melhorar produtos: não escreva dado de pessoa real na pergunta.
 
@@ -184,7 +192,9 @@ flowchart TB
     gateway --> keycloak[Keycloak<br/>cadastro, e-mail e senha]
     gateway --> booking[Booking<br/>inclui o módulo Studio]
     gateway -.-> assistant[Assistant]
-    assistant -.-> booking
+    booking -- StudioKnowledgeChanged --> studioEvents[[Kafka: studio.events]]
+    studioEvents --> assistant
+    assistant -- conteúdo publicado --> booking
     assistant --> gemini[Gemini]
     assistant --> dbAssistant[(banco do Assistant<br/>pgvector)]
     booking --> dbBooking[(banco do Booking)]
@@ -215,6 +225,7 @@ Os bancos ficam na mesma instância PostgreSQL. Todos os serviços enviarão tra
 | Rascunho solto, publicação conferida | Parar no meio sem pôr dado incompleto no ar | [0019](docs/adr/0019-rascunho-e-publicacao-do-estudio.md) |
 | Cadastro e senha no Keycloak | Nenhuma senha passa pelo nosso código | [0017](docs/adr/0017-cadastro-no-keycloak.md) |
 | Modelo atrás de `IChatClient` | Trocar de provedor sem mexer nas regras; telemetria sem o texto | [0018](docs/adr/0018-assistente-com-gemini.md) |
+| Conteúdo do estúdio buscado pela API, indexado com o tenant em cada trecho | Nada de texto no Kafka, chave Pix fora do modelo e um estúdio nunca vê o de outro | [0020](docs/adr/0020-base-de-conhecimento.md) |
 | Docker Compose numa VPS | Menos operação; Kubernetes fica para depois | [0010](docs/adr/0010-hospedagem-e-recuperacao.md) |
 
 ## Documentação

@@ -56,13 +56,17 @@ public class BookingApp : WebApplicationFactory<BookingDbContext>, IAsyncLifetim
 
     public string OwnerConnectionString => ConnectionString("booking_owner");
 
+    public string AssistantConnectionString =>
+        $"Host={_postgres.Hostname};Port={_postgres.GetMappedPublicPort(5432)};Database=nankora_assistant;Username=assistant_app;Password={Password}";
+
     public async ValueTask InitializeAsync()
     {
         await Task.WhenAll(_postgres.StartAsync(), _kafka.StartAsync(), _storage.StartAsync());
         await WaitForBucketAsync();
 
         using var admin = new AdminClientBuilder(new AdminClientConfig { BootstrapServers = KafkaServers }).Build();
-        await admin.CreateTopicsAsync([new TopicSpecification { Name = "booking.events", NumPartitions = 3, ReplicationFactor = 1 }]);
+        await admin.CreateTopicsAsync([new TopicSpecification { Name = "booking.events", NumPartitions = 3, ReplicationFactor = 1 },
+            new TopicSpecification { Name = "studio.events", NumPartitions = 3, ReplicationFactor = 1 }]);
     }
 
     /// <summary>Cliente logado como o tatuador daquele estúdio.</summary>
