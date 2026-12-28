@@ -53,6 +53,9 @@ public class Booking
     public required string Status { get; set; }
     public DateTimeOffset ProofDeadline { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    public string? ProofKey { get; set; }
+    public string? ProofContentType { get; set; }
+    public int ProofAttempts { get; set; }
 }
 
 public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbContext(options)
@@ -104,6 +107,9 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
             booking.Property(b => b.Status).HasColumnName("status").HasMaxLength(40);
             booking.Property(b => b.ProofDeadline).HasColumnName("proof_deadline");
             booking.Property(b => b.CreatedAt).HasColumnName("created_at");
+            booking.Property(b => b.ProofKey).HasColumnName("proof_key").HasMaxLength(120);
+            booking.Property(b => b.ProofContentType).HasColumnName("proof_content_type").HasMaxLength(40);
+            booking.Property(b => b.ProofAttempts).HasColumnName("proof_attempts");
             booking.HasOne<Tenant>().WithMany().HasForeignKey(b => b.TenantId);
             booking.HasIndex(b => new { b.TenantId, b.StartsAt });
         });

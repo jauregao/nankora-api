@@ -77,6 +77,20 @@ services:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
 
+  # Comprovantes (ADR 0007): API S3 local; em produção, Cloudflare R2.
+  storage:
+    image: chrislusf/seaweedfs:4.59
+    # Volumes de 64 MB: no padrão (até 1 GB cada), num disco com pouco espaço livre não sobra volume para gravar.
+    command: ["mini", "-dir=/data", "-master.volumeSizeLimitMB=64"]
+    environment:
+      AWS_ACCESS_KEY_ID: nankora
+      AWS_SECRET_ACCESS_KEY: ${STORAGE_SECRET_KEY:?defina STORAGE_SECRET_KEY no .env}
+      S3_BUCKET: comprovantes
+    ports:
+      - "127.0.0.1:8333:8333"
+    volumes:
+      - storage-data:/data
+
   # OTel Collector, Prometheus, Tempo, Loki e Grafana numa imagem só. Grafana em http://localhost:3000.
   observability:
     image: grafana/otel-lgtm:0.44.0
@@ -88,3 +102,4 @@ services:
 
 volumes:
   postgres-data:
+  storage-data:

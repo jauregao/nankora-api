@@ -50,9 +50,23 @@ namespace Nankora.Booking.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ends_at");
 
+                    b.Property<int>("ProofAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("proof_attempts");
+
+                    b.Property<string>("ProofContentType")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("proof_content_type");
+
                     b.Property<DateTimeOffset>("ProofDeadline")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("proof_deadline");
+
+                    b.Property<string>("ProofKey")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("proof_key");
 
                     b.Property<DateTimeOffset>("StartsAt")
                         .HasColumnType("timestamp with time zone")

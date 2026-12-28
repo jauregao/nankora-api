@@ -13,6 +13,8 @@ O cliente paga fora e envia o comprovante; o tatuador confere no próprio banco 
 
 ## Consequências
 
+- O download passa pela API, com o login do tatuador, em vez de uma URL assinada: o bucket não precisa ser alcançável pelo navegador.
+
 - Sem integração financeira.
 - A confirmação depende do tatuador; em EmAnalise a reserva não expira sozinha.
 - O arquivo é dado pessoal e precisa de prazo de retenção, ainda a definir.

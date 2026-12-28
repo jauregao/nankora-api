@@ -1,9 +1,12 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Headers;
 using System.Security.Claims;
+using Amazon.Runtime;
+using Amazon.S3;
 using Confluent.Kafka;
 using Confluent.Kafka.Admin;
 using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Containers;
 using Nankora.Booking.Data;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
@@ -36,6 +39,16 @@ public class BookingApp : WebApplicationFactory<BookingDbContext>, IAsyncLifetim
 
     private readonly KafkaContainer _kafka = new KafkaBuilder("apache/kafka:4.4.0").Build();
 
+    private readonly IContainer _storage = new ContainerBuilder("chrislusf/seaweedfs:4.59")
+        .WithEnvironment("AWS_ACCESS_KEY_ID", "nankora")
+        .WithEnvironment("AWS_SECRET_ACCESS_KEY", Password)
+        .WithEnvironment("S3_BUCKET", "comprovantes")
+        .WithCommand("mini", "-dir=/data", "-master.volumeSizeLimitMB=64")
+        .WithPortBinding(8333, true)
+        .Build();
+
+    private string StorageUrl => $"http://{_storage.Hostname}:{_storage.GetMappedPublicPort(8333)}";
+
     public string KafkaServers => _kafka.GetBootstrapAddress();
 
     public string AppConnectionString => ConnectionString("booking_app");
@@ -44,7 +57,8 @@ public class BookingApp : WebApplicationFactory<BookingDbContext>, IAsyncLifetim
 
     public async ValueTask InitializeAsync()
     {
-        await Task.WhenAll(_postgres.StartAsync(), _kafka.StartAsync());
+        await Task.WhenAll(_postgres.StartAsync(), _kafka.StartAsync(), _storage.StartAsync());
+        await WaitForBucketAsync();
 
         using var admin = new AdminClientBuilder(new AdminClientConfig { BootstrapServers = KafkaServers }).Build();
         await admin.CreateTopicsAsync([new TopicSpecification { Name = "booking.events", NumPartitions = 3, ReplicationFactor = 1 }]);
@@ -73,6 +87,12 @@ public class BookingApp : WebApplicationFactory<BookingDbContext>, IAsyncLifetim
         builder.UseSetting("Database:MigrateOnStartup", "true");
         builder.UseSetting("Database:SeedDevelopmentTenants", "true");
         builder.UseSetting("Kafka:BootstrapServers", KafkaServers);
+        builder.UseSetting("Storage:ServiceUrl", StorageUrl);
+        builder.UseSetting("Storage:AccessKey", "nankora");
+        builder.UseSetting("Storage:Bucket", "comprovantes");
+        builder.UseSetting("STORAGE_SECRET_KEY", Password);
+        builder.UseSetting("MAGIC_LINK_KEY", new string('k', 32));
+        builder.UseSetting("Web:BaseUrl", "http://web.test");
         builder.ConfigureTestServices(services => services.PostConfigure<JwtBearerOptions>(
             JwtBearerDefaults.AuthenticationScheme, options =>
             {
@@ -88,6 +108,29 @@ public class BookingApp : WebApplicationFactory<BookingDbContext>, IAsyncLifetim
         await base.DisposeAsync();
         await _postgres.DisposeAsync();
         await _kafka.DisposeAsync();
+        await _storage.DisposeAsync();
+    }
+
+    /// <summary>O bucket é criado alguns segundos depois de o contêiner ligar.</summary>
+    private async Task WaitForBucketAsync()
+    {
+        using var s3 = new AmazonS3Client(new BasicAWSCredentials("nankora", Password),
+            new AmazonS3Config { ServiceURL = StorageUrl, ForcePathStyle = true, MaxErrorRetry = 0 });
+        var deadline = DateTime.UtcNow.AddSeconds(90);
+        while (true)
+        {
+            try
+            {
+                if ((await s3.ListBucketsAsync()).Buckets?.Any(b => b.BucketName == "comprovantes") == true)
+                    return;
+            }
+            catch (Exception e) when (e is AmazonServiceException or HttpRequestException or IOException && DateTime.UtcNow < deadline)
+            {
+            }
+            if (DateTime.UtcNow >= deadline)
+                throw new TimeoutException("O armazenamento de teste não ficou pronto.");
+            await Task.Delay(500);
+        }
     }
 
     private string ConnectionString(string user) =>

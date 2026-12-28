@@ -2,7 +2,7 @@
 
 Back-end da Nankora. O front-end fica no repositório [nankora-web](https://github.com/jauregao/nankora-web).
 
-> **Estado atual:** a fundação e o orçamento estão prontos. O cliente vê a página pública do tatuador e recebe a faixa de preço (só pela API, ainda sem tela). No fluxo de reserva, o cliente cria uma reserva pelo gateway, o Booking publica `BookingRequested` pelo outbox, o Notification envia o e-mail e o tatuador faz login e vê só as próprias reservas. A agenda recusa horários sobrepostos e o reenvio com `Idempotency-Key` não duplica a reserva. Sem comprovante no prazo (2 horas, configurável em `Bookings:ProofDeadline`), a reserva expira, o horário é liberado e o cliente é avisado. O envio do comprovante e o assistente ainda não existem. O diagrama abaixo é a arquitetura alvo.
+> **Estado atual:** a fundação e o orçamento estão prontos. O cliente vê a página pública do tatuador e recebe a faixa de preço (só pela API, ainda sem tela). No fluxo de reserva, o cliente cria uma reserva pelo gateway, o Booking publica `BookingRequested` pelo outbox, o Notification envia o e-mail e o tatuador faz login e vê só as próprias reservas. A agenda recusa horários sobrepostos e o reenvio com `Idempotency-Key` não duplica a reserva. Sem comprovante no prazo (2 horas, configurável em `Bookings:ProofDeadline`), a reserva expira, o horário é liberado e o cliente é avisado. O cliente envia o comprovante por um link que recebe no e-mail, e o tatuador é avisado. Aprovar, recusar, a tela de envio e o assistente ainda não existem. O diagrama abaixo é a arquitetura alvo.
 
 ## Objetivo
 
@@ -123,6 +123,8 @@ Para usar pelas telas, rode o [nankora-web](https://github.com/jauregao/nankora-
 | `GET /v1/public/{slug}` | Qualquer pessoa. Nome, apresentação, fuso e partes do corpo atendidas |
 | `POST /v1/public/{slug}/quotes` | Qualquer pessoa. `{ widthCm, heightCm, bodyPart, color, shading }` → `{ minPrice, maxPrice, estimatedMinutes }` |
 | `POST /v1/public/{slug}/bookings` | Qualquer pessoa. Horários com fuso. `Idempotency-Key` opcional, válida por 24 horas. `409` se o horário estiver ocupado, `422` se a chave já foi usada com outros dados |
+| `GET`, `POST /v1/public/proof` | Quem tem o link da reserva, no cabeçalho `X-Booking-Token`. Envio de JPEG, PNG ou PDF de até 5 MB, no campo `file` |
+| `GET /v1/bookings/{id}/proof` | Tatuador logado: baixa o comprovante de uma reserva sua |
 | `GET`, `PUT /v1/studio/profile` | Tatuador logado: `{ displayName, bio }` |
 | `GET`, `PUT /v1/studio/price-table` | Tatuador logado: a própria tabela de preços |
 | `GET /v1/bookings?page=1` | Tatuador logado. 20 por página, datas mais à frente primeiro: `{ items, page, hasNext }` |

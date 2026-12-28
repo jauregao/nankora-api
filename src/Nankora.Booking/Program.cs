@@ -2,6 +2,7 @@ using Nankora.Booking.Data;
 using Nankora.Booking.Endpoints;
 using Nankora.Booking.Events;
 using Nankora.Booking.Expiration;
+using Nankora.Booking.Proofs;
 using Nankora.Booking.Studio;
 using Nankora.ServiceDefaults;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -27,6 +28,7 @@ builder.Host.UseWolverine(options =>
     options.UseKafka(config["Kafka:BootstrapServers"]!);
     options.PublishMessage<BookingRequested>().ToKafkaTopic("booking.events").UseDurableOutbox();
     options.PublishMessage<BookingExpired>().ToKafkaTopic("booking.events").UseDurableOutbox();
+    options.PublishMessage<ProofSubmitted>().ToKafkaTopic("booking.events").UseDurableOutbox();
 });
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
@@ -43,6 +45,8 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(BookingEndpoints.InternalPolicy, p => p.RequireRole("booking-internal"));
 
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<ProofLinks>();
+builder.Services.AddSingleton<ProofStorage>();
 builder.Services.AddSingleton<ExpirationService>();
 builder.Services.AddHostedService(services => services.GetRequiredService<ExpirationService>());
 builder.Services.AddHealthChecks().AddDbContextCheck<BookingDbContext>();
@@ -61,6 +65,7 @@ app.UseAuthorization();
 app.MapHealthChecks("/health");
 app.MapBookingEndpoints();
 app.MapStudioEndpoints();
+app.MapProofEndpoints();
 
 app.Run();
 

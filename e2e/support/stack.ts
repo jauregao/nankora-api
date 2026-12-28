@@ -21,7 +21,8 @@ const services: Record<Name, { url?: string; ready: RegExp }> = {
   Booking: { url: 'http://localhost:5292', ready: /Application started/ },
   Notification: { ready: /Application started/ },
   Gateway: { url: 'http://localhost:5253', ready: /Application started/ },
-  Web: { ready: /Application bundle generation complete/ },
+  // O Angular avisa que compilou antes de abrir a porta; o endereço só sai quando ela já responde.
+  Web: { ready: /Local.*http/ },
 };
 
 /** Liga e desliga os serviços .NET já compilados. A infraestrutura é a do Docker Compose. */

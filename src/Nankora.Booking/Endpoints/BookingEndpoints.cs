@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Npgsql;
 using Nankora.Booking.Data;
 using Nankora.Booking.Events;
+using Nankora.Booking.Proofs;
 using Microsoft.EntityFrameworkCore;
 using Wolverine;
 using Wolverine.EntityFrameworkCore;
@@ -23,7 +24,7 @@ public record BookingResponse(Guid Id, string ClientName, DateTimeOffset StartsA
 
 public record BookingPage(IReadOnlyList<BookingResponse> Items, int Page, bool HasNext);
 
-public record BookingContact(string ClientName, string ClientEmail, string TattooerName, string TattooerEmail);
+public record BookingContact(string ClientName, string ClientEmail, string TattooerName, string TattooerEmail, string ProofLink);
 
 public static class BookingEndpoints
 {
@@ -135,16 +136,22 @@ public static class BookingEndpoints
         return Results.Ok(new BookingPage(bookings.Take(PageSize).Select(ToResponse).ToList(), number, bookings.Count > PageSize));
     }
 
-    private static async Task<IResult> ContactAsync(Guid bookingId, Guid tenantId, BookingDbContext db, CancellationToken ct)
+    private static async Task<IResult> ContactAsync(
+        Guid bookingId, Guid tenantId, BookingDbContext db, ProofLinks links, IConfiguration configuration, CancellationToken ct)
     {
         await using var transaction = await db.BeginTenantTransactionAsync(tenantId, ct);
         var contact = await (
             from booking in db.Bookings
             join tenant in db.Tenants on booking.TenantId equals tenant.Id
             where booking.Id == bookingId
-            select new BookingContact(booking.ClientName, booking.ClientEmail, tenant.DisplayName, tenant.Email))
-            .SingleOrDefaultAsync(ct);
-        return contact is null ? Results.NotFound() : Results.Ok(contact);
+            select new { booking, tenant }).SingleOrDefaultAsync(ct);
+        if (contact is null)
+            return Results.NotFound();
+
+        // O link vale para esta reserva, até a hora da sessão. O token vai depois do #, que o navegador não envia.
+        var token = links.Create(tenantId, bookingId, contact.booking.StartsAt);
+        return Results.Ok(new BookingContact(contact.booking.ClientName, contact.booking.ClientEmail,
+            contact.tenant.DisplayName, contact.tenant.Email, $"{configuration["Web:BaseUrl"]}/comprovante#{token}"));
     }
 
     private static Dictionary<string, string[]> Validate(CreateBookingRequest request, DateTimeOffset now)
