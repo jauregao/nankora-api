@@ -7,6 +7,7 @@ Combinado antes de cada etapa, para o front e o back andarem em paralelo. O nave
 | Rota | Para quê |
 |---|---|
 | `GET /bff/login?returnUrl=/caminho` | Abre o login; volta para um caminho do próprio site |
+| `GET /bff/register?returnUrl=/caminho` | Abre o cadastro de tatuador; depois de confirmar o e-mail, volta como o login |
 | `GET /bff/user` | `200` com quem está logado, `401` sem sessão |
 | `GET <logoutUrl>` | Sai, usando o `logoutUrl` de `/bff/user` |
 
@@ -23,6 +24,16 @@ Papéis: `tatuador` e `cliente`. O estúdio não vem no token.
 ```json
 { "slug": "ana", "displayName": "Ana Tattoo" }
 ```
+
+`PUT /v1/studio/me` (etapa 1): cria o estúdio de quem entrou pela primeira vez. Sem corpo. Pode repetir: nunca cria dois.
+
+| Resposta | Quando |
+|---|---|
+| `201` com o estúdio | criou agora |
+| `200` com o estúdio | já existia |
+| `403` | sem o papel `tatuador` ou com e-mail não confirmado |
+
+O `slug` e o nome nascem do e-mail e do cadastro e são provisórios: o formulário da etapa 2 escolhe os definitivos. O front chama esta rota quando o `GET` responde `403` e o usuário tem o papel.
 
 ## Escrita com sessão
 

@@ -65,10 +65,15 @@ services:
       GATEWAY_CLIENT_SECRET: ${GATEWAY_CLIENT_SECRET:?defina GATEWAY_CLIENT_SECRET no .env}
       NOTIFICATION_CLIENT_SECRET: ${NOTIFICATION_CLIENT_SECRET:?defina NOTIFICATION_CLIENT_SECRET no .env}
       DEV_USER_PASSWORD: ${DEV_USER_PASSWORD:?defina DEV_USER_PASSWORD no .env}
+      # Login com Google: fica desligado enquanto não houver credencial no .env.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-sem-credencial}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-sem-credencial}
+      GOOGLE_LOGIN_ENABLED: ${GOOGLE_LOGIN_ENABLED:-false}
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
       - ./infra/keycloak:/opt/keycloak/data/import:ro
+      - ./infra/keycloak-theme:/opt/keycloak/themes/nankora:ro
 
   # Caixa de e-mail local: nada sai da máquina. Interface em http://localhost:8025.
   mailpit:
