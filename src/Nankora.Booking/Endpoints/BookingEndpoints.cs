@@ -120,7 +120,7 @@ public static class BookingEndpoints
     private static string HashOf(Data.Booking b) => Convert.ToHexString(SHA256.HashData(
         JsonSerializer.SerializeToUtf8Bytes(new object[] { b.ClientName, b.ClientEmail, b.StartsAt, b.EndsAt })));
 
-    private static async Task<IResult> ListAsync(int? page, ClaimsPrincipal user, BookingDbContext db, CancellationToken ct)
+    private static async Task<IResult> ListAsync(int? page, string? status, ClaimsPrincipal user, BookingDbContext db, CancellationToken ct)
     {
         if (!Guid.TryParse(user.FindFirstValue("tenant_id"), out var tenantId))
             return Results.Forbid();
@@ -130,6 +130,7 @@ public static class BookingEndpoints
         // Datas mais à frente primeiro. O Id desempata: sem ele, horários iguais podem repetir ou sumir entre páginas.
         var number = Math.Clamp(page ?? 1, 1, 100_000);
         var bookings = await db.Bookings.AsNoTracking()
+            .Where(b => status == null || b.Status == status)
             .OrderByDescending(b => b.StartsAt).ThenByDescending(b => b.Id)
             .Skip((number - 1) * PageSize).Take(PageSize + 1) // um a mais só para saber se há próxima
             .ToListAsync(ct);
