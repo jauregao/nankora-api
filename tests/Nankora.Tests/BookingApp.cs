@@ -43,6 +43,7 @@ public class BookingApp : WebApplicationFactory<BookingDbContext>, IAsyncLifetim
         .WithEnvironment("AWS_ACCESS_KEY_ID", "nankora")
         .WithEnvironment("AWS_SECRET_ACCESS_KEY", Password)
         .WithEnvironment("S3_BUCKET", "comprovantes")
+        .WithCommand("mini", "-dir=/data", "-master.volumeSizeLimitMB=64")
         .WithPortBinding(8333, true)
         .Build();
 
