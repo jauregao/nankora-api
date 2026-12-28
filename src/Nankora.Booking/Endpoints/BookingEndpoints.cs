@@ -24,7 +24,7 @@ public record BookingResponse(Guid Id, string ClientName, DateTimeOffset StartsA
 
 public record BookingPage(IReadOnlyList<BookingResponse> Items, int Page, bool HasNext);
 
-public record BookingContact(string ClientName, string ClientEmail, string TattooerName, string TattooerEmail, string ProofLink);
+public record BookingContact(string ClientName, string ClientEmail, string TattooerName, string TattooerEmail, string ProofLink, string TimeZone);
 
 public static class BookingEndpoints
 {
@@ -151,7 +151,7 @@ public static class BookingEndpoints
         // O link vale para esta reserva, até a hora da sessão. O token vai depois do #, que o navegador não envia.
         var token = links.Create(tenantId, bookingId, contact.booking.StartsAt);
         return Results.Ok(new BookingContact(contact.booking.ClientName, contact.booking.ClientEmail,
-            contact.tenant.DisplayName, contact.tenant.Email, $"{configuration["Web:BaseUrl"]}/comprovante#{token}"));
+            contact.tenant.DisplayName, contact.tenant.Email, $"{configuration["Web:BaseUrl"]}/comprovante#{token}", contact.tenant.TimeZone));
     }
 
     private static Dictionary<string, string[]> Validate(CreateBookingRequest request, DateTimeOffset now)

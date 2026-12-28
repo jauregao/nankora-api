@@ -90,3 +90,43 @@ test.describe('Comprovante: falhas', () => {
     await info.attach('enviado depois que o armazenamento voltou', { body: 'ok', contentType: 'text/plain' });
   });
 });
+
+test.describe('Validação: caminho feliz', () => {
+  test('o tatuador recusa, o cliente reenvia, o tatuador aprova e o cliente é avisado', async ({ page, request }, info) => {
+    const { id, token, data } = await book(request);
+    const subjects = () => emailsTo(request, data.clientEmail).then((all) => all.map((m) => m.Subject));
+    await login(page, 'ana');
+    const review = (action: string, body?: object) =>
+      page.request.post(`/v1/bookings/${id}/${action}`, { headers: { 'X-CSRF': '1' }, data: body });
+
+    await send(request, token);
+    expect((await review('reject', { reasonCode: 'unreadable' })).status()).toBe(200);
+    await expect.poll(subjects, { timeout: 90_000 }).toContain('Seu comprovante foi recusado');
+    expect((await send(request, token)).status()).toBe(200);
+    expect((await review('approve')).status()).toBe(200);
+    await expect.poll(subjects, { timeout: 90_000 }).toContain('Sua reserva está confirmada');
+
+    const [last] = await emailsTo(request, data.clientEmail);
+    await page.goto(`${mailpit}/view/${last.ID}`);
+    await info.attach('confirmação ao cliente', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});
+
+test.describe('Validação: segurança', () => {
+  test('sem sessão, sem X-CSRF ou sendo outro tatuador, ninguém aprova', async ({ page, request }) => {
+    const { id, token } = await book(request);
+    await send(request, token);
+    const url = `/v1/bookings/${id}/approve`;
+
+    expect((await request.post(url)).status()).toBe(401);
+    await login(page, 'bruno');
+    expect((await page.request.post(url, { headers: { 'X-CSRF': '1' } })).status()).toBe(404);
+    await page.context().clearCookies();
+    await login(page, 'ana');
+    expect((await page.request.post(url)).status()).toBe(403);
+    const status = await request.get('/v1/public/proof', { headers: { 'X-Booking-Token': token } });
+    expect((await status.json()).status).toBe('EmAnalise');
+  });
+
+  test.fixme('botões de aprovar e recusar no painel (só a API)', async () => {});
+});

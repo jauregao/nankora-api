@@ -57,6 +57,55 @@ public class ProofTests(BookingApp app) : IClassFixture<BookingApp>
         Assert.Equal(HttpStatusCode.Conflict, (await Send(token, Pdf)).StatusCode); // já está em análise
     }
 
+    private Task<HttpResponseMessage> Review(Guid id, string action, Guid? tenant = null, string? reason = null, string? key = null)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, $"/v1/bookings/{id}/{action}");
+        if (action == "reject")
+            request.Content = JsonContent.Create(new { reasonCode = reason });
+        if (key is not null)
+            request.Headers.Add("Idempotency-Key", key);
+        return app.ClientFor(tenant ?? BookingApp.Ana).SendAsync(request, Ct);
+    }
+
+    private async Task<string> StatusOf(string token)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, "/v1/public/proof");
+        request.Headers.Add("X-Booking-Token", token);
+        var response = await app.CreateClient().SendAsync(request, Ct);
+        return (await response.Content.ReadFromJsonAsync<ProofStatus>(Ct))!.Status;
+    }
+
+    [Fact]
+    public async Task Recusada_aceita_outro_comprovante_e_aprovada_nao_muda_mais()
+    {
+        var (id, token) = await Book();
+        Assert.Equal(HttpStatusCode.Conflict, (await Review(id, "approve")).StatusCode); // ainda sem comprovante
+        await Send(token, Pdf);
+
+        Assert.Equal(HttpStatusCode.OK, (await Review(id, "reject", reason: "unreadable")).StatusCode);
+        Assert.Equal("Recusada", await StatusOf(token));
+        Assert.Equal(HttpStatusCode.OK, (await Send(token, Pdf)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Review(id, "approve")).StatusCode);
+
+        Assert.Equal("Confirmada", await StatusOf(token));
+        Assert.Equal(HttpStatusCode.Conflict, (await Review(id, "reject", reason: "other")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Send(token, Pdf)).StatusCode);
+    }
+
+    [Fact]
+    public async Task So_o_dono_decide_com_motivo_conhecido_e_o_reenvio_da_chave_nao_repete()
+    {
+        var (id, token) = await Book();
+        await Send(token, Pdf);
+        var key = Guid.NewGuid().ToString();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await Review(id, "approve", BookingApp.Bruno)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Review(id, "reject", reason: "porque sim")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Review(id, "approve", key: key)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Review(id, "approve", key: key)).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Review(id, "reject", reason: "other", key: key)).StatusCode);
+    }
+
     [Fact]
     public async Task O_reenvio_com_a_mesma_chave_responde_como_da_primeira_vez()
     {

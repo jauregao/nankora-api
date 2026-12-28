@@ -53,7 +53,7 @@ public class ExpirationService(
         await using var transaction = await db.BeginTenantTransactionAsync(tenantId, ct);
         // FOR UPDATE: duas réplicas, ou um envio de comprovante na mesma hora, não mexem na mesma linha.
         var due = await db.Bookings.FromSql($"""
-            SELECT * FROM bookings WHERE status = 'AguardandoComprovante' AND proof_deadline <= {now}
+            SELECT * FROM bookings WHERE status IN ('AguardandoComprovante', 'Recusada') AND proof_deadline <= {now}
             ORDER BY proof_deadline LIMIT 100 FOR UPDATE SKIP LOCKED
             """).ToListAsync(ct);
         if (due.Count == 0)
