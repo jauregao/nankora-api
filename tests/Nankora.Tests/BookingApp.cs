@@ -40,6 +40,8 @@ public class BookingApp : WebApplicationFactory<BookingDbContext>, IAsyncLifetim
 
     public string AppConnectionString => ConnectionString("booking_app");
 
+    public string OwnerConnectionString => ConnectionString("booking_owner");
+
     public async ValueTask InitializeAsync()
     {
         await Task.WhenAll(_postgres.StartAsync(), _kafka.StartAsync());

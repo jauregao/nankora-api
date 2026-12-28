@@ -22,13 +22,31 @@ public static class DatabaseSetup
         await using var db = new BookingDbContext(options);
         await db.Database.MigrateAsync();
 
-        if (!seedDevelopmentTenants || await db.Tenants.AnyAsync())
+        if (!seedDevelopmentTenants)
             return;
 
         // Os ids são os mesmos do atributo tenant_id dos usuários de teste no realm do Keycloak.
-        db.Tenants.AddRange(
-            new Tenant { Id = Guid.Parse("0f8b6c1e-3a52-4d7e-9b0a-5c2f1e7d4a10"), Slug = "ana", DisplayName = "Ana Tattoo", Email = "ana@nankora.test", TimeZone = "America/Sao_Paulo" },
-            new Tenant { Id = Guid.Parse("5b2e9a77-1c04-4f0e-8a6d-3d9c2e4b7f21"), Slug = "bruno", DisplayName = "Bruno Ink", Email = "bruno@nankora.test", TimeZone = "America/Sao_Paulo" });
-        await db.SaveChangesAsync();
+        var ana = Guid.Parse("0f8b6c1e-3a52-4d7e-9b0a-5c2f1e7d4a10");
+        if (!await db.Tenants.AnyAsync())
+        {
+            db.Tenants.AddRange(
+                new Tenant { Id = ana, Slug = "ana", DisplayName = "Ana Tattoo", Email = "ana@nankora.test", TimeZone = "America/Sao_Paulo" },
+                new Tenant { Id = Guid.Parse("5b2e9a77-1c04-4f0e-8a6d-3d9c2e4b7f21"), Slug = "bruno", DisplayName = "Bruno Ink", Email = "bruno@nankora.test", TimeZone = "America/Sao_Paulo" });
+            await db.SaveChangesAsync();
+        }
+
+        // Só a Ana começa com preços; o Bruno serve para ver a página de quem ainda não publicou.
+        await using var transaction = await db.BeginTenantTransactionAsync(ana, default);
+        if (!await db.PriceTables.AnyAsync())
+        {
+            db.PriceTables.Add(new PriceTable
+            {
+                TenantId = ana, PricePerCm2 = 4, MinimumPrice = 200, ColorMultiplier = 1.3m, ShadingMultiplier = 1.2m,
+                Cm2PerHour = 60, RangePercent = 15, UpdatedAt = DateTimeOffset.UtcNow,
+                BodyPartMultipliers = new() { ["antebraco"] = 1, ["braco"] = 1, ["perna"] = 1, ["costas"] = 1.1m, ["costela"] = 1.4m }
+            });
+            await db.SaveChangesAsync();
+            await transaction.CommitAsync();
+        }
     }
 }

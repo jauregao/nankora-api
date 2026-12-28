@@ -10,6 +10,7 @@ public class GatewayTests
     [Theory]
     [InlineData("/internal/v1/bookings/00000000-0000-0000-0000-000000000000/contact", HttpStatusCode.NotFound)]
     [InlineData("/v1/bookings", HttpStatusCode.Unauthorized)]
+    [InlineData("/v1/studio/price-table", HttpStatusCode.Unauthorized)]
     [InlineData("/bff/user", HttpStatusCode.Unauthorized)]
     public async Task Rotas_protegidas_nao_passam_sem_sessao(string path, HttpStatusCode expected)
     {

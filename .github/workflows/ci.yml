@@ -32,7 +32,7 @@ jobs:
       - run: dotnet test --solution Nankora.slnx --no-build
 
   e2e:
-    needs: build-and-test
+    # Sem needs: os dois jobs rodam ao mesmo tempo. O PR só está verde se os dois passarem.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -70,13 +70,6 @@ jobs:
             e2e/package-lock.json
             nankora-web/package-lock.json
 
-      - name: Testes e build do front
-        working-directory: nankora-web
-        run: |
-          npm ci
-          npm test -- --watch=false
-          npm run build
-
       # Senhas novas a cada execução: elas aparecem nos traces do relatório e morrem com o ambiente.
       - name: Criar o .env
         run: |
@@ -87,13 +80,23 @@ jobs:
             esac
           done < .env.example > .env
 
+      # Keycloak e Grafana demoram a responder. Sobem primeiro, e o front e o .NET compilam enquanto isso.
       - name: Subir a infraestrutura
+        run: docker compose up -d
+
+      - name: Testes e build do front
+        working-directory: nankora-web
         run: |
-          docker compose up -d
-          timeout 180 bash -c 'until curl -sf http://localhost:8080/realms/nankora > /dev/null; do sleep 3; done'
-          timeout 120 bash -c 'until curl -sf http://localhost:3000/api/health > /dev/null; do sleep 3; done'
+          npm ci
+          npm test -- --watch=false
+          npm run build
 
       - run: dotnet build Nankora.slnx
+
+      - name: Esperar Keycloak e Grafana
+        run: |
+          timeout 180 bash -c 'until curl -sf http://localhost:8080/realms/nankora > /dev/null; do sleep 3; done'
+          timeout 120 bash -c 'until curl -sf http://localhost:3000/api/health > /dev/null; do sleep 3; done'
 
       - name: Testes de comportamento (Playwright)
         working-directory: e2e

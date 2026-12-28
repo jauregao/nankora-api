@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.EntityFrameworkCore.Storage;
 using Wolverine.EntityFrameworkCore;
@@ -13,6 +15,21 @@ public class Tenant
     public required string DisplayName { get; set; }
     public required string Email { get; set; }
     public required string TimeZone { get; set; }
+    public string? Bio { get; set; }
+}
+
+/// <summary>Regras de preço de um tatuador, uma linha por tenant.</summary>
+public class PriceTable
+{
+    public Guid TenantId { get; set; }
+    public decimal PricePerCm2 { get; set; }
+    public decimal MinimumPrice { get; set; }
+    public decimal ColorMultiplier { get; set; }
+    public decimal ShadingMultiplier { get; set; }
+    public decimal Cm2PerHour { get; set; }
+    public decimal RangePercent { get; set; }
+    public required Dictionary<string, decimal> BodyPartMultipliers { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
 }
 
 public class Booking
@@ -32,6 +49,7 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
 {
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<Booking> Bookings => Set<Booking>();
+    public DbSet<PriceTable> PriceTables => Set<PriceTable>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -43,6 +61,7 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
             tenant.Property(t => t.DisplayName).HasColumnName("display_name").HasMaxLength(120);
             tenant.Property(t => t.Email).HasColumnName("email").HasMaxLength(254);
             tenant.Property(t => t.TimeZone).HasColumnName("time_zone").HasMaxLength(60);
+            tenant.Property(t => t.Bio).HasColumnName("bio").HasMaxLength(500);
             tenant.HasIndex(t => t.Slug).IsUnique();
         });
 
@@ -60,6 +79,29 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
             booking.Property(b => b.CreatedAt).HasColumnName("created_at");
             booking.HasOne<Tenant>().WithMany().HasForeignKey(b => b.TenantId);
             booking.HasIndex(b => new { b.TenantId, b.StartsAt });
+        });
+
+        model.Entity<PriceTable>(table =>
+        {
+            table.ToTable("price_tables");
+            table.HasKey(t => t.TenantId);
+            table.Property(t => t.TenantId).HasColumnName("tenant_id");
+            table.Property(t => t.PricePerCm2).HasColumnName("price_per_cm2").HasPrecision(10, 2);
+            table.Property(t => t.MinimumPrice).HasColumnName("minimum_price").HasPrecision(10, 2);
+            table.Property(t => t.ColorMultiplier).HasColumnName("color_multiplier").HasPrecision(4, 2);
+            table.Property(t => t.ShadingMultiplier).HasColumnName("shading_multiplier").HasPrecision(4, 2);
+            table.Property(t => t.Cm2PerHour).HasColumnName("cm2_per_hour").HasPrecision(7, 2);
+            table.Property(t => t.RangePercent).HasColumnName("range_percent").HasPrecision(4, 2);
+            table.Property(t => t.BodyPartMultipliers).HasColumnName("body_part_multipliers").HasColumnType("jsonb")
+                .HasConversion(
+                    parts => JsonSerializer.Serialize(parts, JsonSerializerOptions.Default),
+                    json => JsonSerializer.Deserialize<Dictionary<string, decimal>>(json, JsonSerializerOptions.Default)!,
+                    new ValueComparer<Dictionary<string, decimal>>(
+                        (a, b) => a!.Count == b!.Count && !a.Except(b).Any(),
+                        parts => parts.Aggregate(0, (hash, part) => hash ^ part.GetHashCode()),
+                        parts => new Dictionary<string, decimal>(parts)));
+            table.Property(t => t.UpdatedAt).HasColumnName("updated_at");
+            table.HasOne<Tenant>().WithOne().HasForeignKey<PriceTable>(t => t.TenantId);
         });
 
         // As tabelas do outbox ficam no schema do Wolverine e são criadas por ele, não pelas migrações.

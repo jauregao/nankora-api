@@ -2,7 +2,7 @@
 
 Back-end da Nankora. O front-end fica no repositório [nankora-web](https://github.com/jauregao/nankora-web).
 
-> **Estado atual:** a fundação está pronta, com um fluxo de ponta a ponta: o cliente cria uma reserva pelo gateway, o Booking publica `BookingRequested` pelo outbox, o Notification envia o e-mail e o tatuador faz login e vê só as próprias reservas. Orçamento, comprovante, exclusion constraint na agenda, `Idempotency-Key` e o assistente ainda não existem. O diagrama abaixo é a arquitetura alvo.
+> **Estado atual:** a fundação e o orçamento estão prontos. O cliente vê a página pública do tatuador e recebe a faixa de preço (só pela API, ainda sem tela). No fluxo de reserva, o cliente cria uma reserva pelo gateway, o Booking publica `BookingRequested` pelo outbox, o Notification envia o e-mail e o tatuador faz login e vê só as próprias reservas. Comprovante, exclusion constraint na agenda, `Idempotency-Key` e o assistente ainda não existem. O diagrama abaixo é a arquitetura alvo.
 
 ## Objetivo
 
@@ -65,13 +65,19 @@ dotnet run --project src/Nankora.Gateway
 dotnet run --project src/Nankora.Notification
 ```
 
-4. Crie uma reserva para a tatuadora de teste `ana`:
+4. Peça um orçamento à tatuadora de teste `ana`, que já vem com uma tabela de preços:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:5253/v1/public/ana/quotes -ContentType application/json -Body (@{ widthCm = 10; heightCm = 15; bodyPart = 'braco' } | ConvertTo-Json)
+```
+
+5. Crie uma reserva para ela:
 
 ```powershell
 Invoke-RestMethod -Method Post -Uri http://localhost:5253/v1/public/ana/bookings -ContentType application/json -Body (@{ clientName = 'Cliente Teste'; clientEmail = 'cliente@nankora.test'; startsAt = (Get-Date).AddDays(7).ToString('o'); endsAt = (Get-Date).AddDays(7).AddHours(3).ToString('o') } | ConvertTo-Json)
 ```
 
-5. Confira o resultado:
+6. Confira o resultado:
 
 | Onde | O que ver |
 |---|---|
@@ -114,11 +120,28 @@ Para usar pelas telas, rode o [nankora-web](https://github.com/jauregao/nankora-
 
 | Rota no gateway | Quem acessa |
 |---|---|
-| `POST /v1/public/{slug}/bookings` | Qualquer pessoa, com limite de 30 por minuto por IP |
+| `GET /v1/public/{slug}` | Qualquer pessoa. Nome, apresentação, fuso e partes do corpo atendidas |
+| `POST /v1/public/{slug}/quotes` | Qualquer pessoa. `{ widthCm, heightCm, bodyPart, color, shading }` → `{ minPrice, maxPrice, estimatedMinutes }` |
+| `POST /v1/public/{slug}/bookings` | Qualquer pessoa |
+| `GET`, `PUT /v1/studio/profile` | Tatuador logado: `{ displayName, bio }` |
+| `GET`, `PUT /v1/studio/price-table` | Tatuador logado: a própria tabela de preços |
 | `GET /v1/bookings?page=1` | Tatuador logado. 20 por página, datas mais à frente primeiro: `{ items, page, hasNext }` |
 | `GET /bff/login`, `/bff/user`, `/bff/logout` | Sessão. `login?returnUrl=/caminho` volta para uma tela do front |
 
+As rotas públicas somam um limite de 30 requisições por minuto por IP.
+
 Requisições que alteram dados com sessão aberta precisam do cabeçalho `X-CSRF`. O Booking tem ainda `/internal/...`, só para outros serviços, que o gateway não encaminha. O slug é resolvido no Booking; o gateway só repassa.
+
+## Cálculo do orçamento
+
+Os preços são em reais e o cálculo não usa IA ([ADR 0013](docs/adr/0013-orcamento-deterministico.md)):
+
+1. `área equivalente` = largura × altura × fator da parte do corpo × fator de cor × fator de sombreado.
+2. `preço` = o maior entre a taxa mínima e área equivalente × preço por cm².
+3. A faixa é o preço mais ou menos a margem do tatuador, sem ficar abaixo da taxa mínima.
+4. O tempo é a área equivalente dividida pelos cm² por hora, arredondado para a meia hora de cima.
+
+Partes do corpo: `antebraco`, `braco`, `coxa`, `costas`, `costela`, `mao`, `pe`, `peito`, `perna` e `pescoco`. Cada tatuador publica só as que atende. A fórmula é uma hipótese: ainda falta conferi-la com preços reais de tatuadores.
 
 ## Arquitetura
 
@@ -150,6 +173,7 @@ Os bancos ficam na mesma instância PostgreSQL. Todos os serviços enviarão tra
 | PostgreSQL em vez de SQL Server | Exclusion constraint para a agenda, Row-Level Security para os tenants e pgvector para o RAG no mesmo banco | [0002](docs/adr/0002-postgresql.md) |
 | Kafka com Wolverine | Outbox, inbox e retry sem código próprio | [0004](docs/adr/0004-kafka-e-wolverine.md) |
 | Isolamento por tenant com RLS | Um filtro esquecido não vaza dados | [0003](docs/adr/0003-isolamento-por-tenant.md) |
+| Orçamento por tabela de regras | Preço previsível e testável | [0013](docs/adr/0013-orcamento-deterministico.md) |
 | Exclusion constraint na agenda | Impede double booking no banco | [0006](docs/adr/0006-agenda-sem-double-booking.md) |
 | Comprovante em vez de pagamento | A plataforma não lida com dinheiro | [0007](docs/adr/0007-comprovante-sem-pagamento.md) |
 | Dados pessoais fora dos eventos | O Kafka guarda histórico | [0014](docs/adr/0014-dados-pessoais-fora-dos-eventos.md) |
