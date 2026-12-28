@@ -32,12 +32,14 @@ jobs:
       - run: dotnet test --solution Nankora.slnx --no-build
 
   e2e:
-    # Sem needs: os dois jobs rodam ao mesmo tempo. O PR só está verde se os dois passarem.
+    # Sem needs: os jobs rodam ao mesmo tempo. O PR só está verde se todos passarem.
+    # Os testes param e religam serviços, então não rodam em paralelo no mesmo ambiente: cada parte sobe o seu.
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    permissions:
-      contents: read
-      pull-requests: write
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2]
     steps:
       - uses: actions/checkout@v7
 
@@ -102,15 +104,69 @@ jobs:
         working-directory: e2e
         env:
           WEB_DIR: ${{ github.workspace }}/nankora-web
+          # Divide pelo tempo, não pela quantidade: os testes de tela são mais lentos e ficam no fim.
+          # Variável interna do Playwright; conferir ao atualizar a versão.
+          PWTEST_SHARD_WEIGHTS: '40:60'
         run: |
           npm ci
           npx playwright install --with-deps chromium
-          npm test
+          npm test -- --shard=${{ matrix.parte }}/2
 
       # Quando algo da infraestrutura falha, o motivo está no log do contêiner, não no do serviço.
       - name: Guardar os logs da infraestrutura
         if: ${{ !cancelled() }}
         run: mkdir -p e2e/logs && docker compose logs --no-color --tail 500 > e2e/logs/compose.log
+
+      - name: Guardar o resultado desta parte
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p parte/logs
+          cp -r e2e/blob-report parte/blob-report
+          cp e2e/logs/* parte/logs/
+          echo "$WEB_COMMIT" > parte/web-commit
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: parte-${{ matrix.parte }}
+          path: parte
+          retention-days: 1
+
+  evidencias:
+    # Junta as partes num artifact só, com a mesma forma de quando era um job.
+    needs: e2e
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: parte-*
+          path: partes
+
+      - name: Juntar os relatórios
+        working-directory: e2e
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: report
+          PLAYWRIGHT_HTML_OPEN: never
+        run: |
+          npm ci
+          mkdir -p blobs logs
+          cp ../partes/*/blob-report/* blobs/
+          for parte in ../partes/*; do cp -r "$parte/logs" "logs/$(basename "$parte")"; done
+          npx playwright merge-reports --reporter=html,./support/summary-reporter.ts blobs
+          echo "WEB_COMMIT=$(cat ../partes/parte-1/web-commit)" >> "$GITHUB_ENV"
 
       - name: Publicar as evidências
         id: evidence
