@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Nankora.Assistant;
@@ -29,12 +28,19 @@ if (AssistantModels.Create(config) is { } model)
 
 if (AssistantModels.CreateEmbeddings(config) is { } embeddings)
     builder.Services.AddAssistantEmbeddings(_ => embeddings());
+builder.Services.AddSingleton<TenantDatabase>();
+builder.Services.AddSingleton<ConversationStore>();
+builder.Services.AddSingleton<ICaptcha, Turnstile>();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<KnowledgeStore>();
 builder.Services.AddSingleton<KnowledgeIndex>();
 builder.Services.AddSingleton<BookingKnowledge>();
 builder.Services.AddSingleton<IStudioContentSource>(provider => provider.GetRequiredService<BookingKnowledge>());
 builder.Services.AddServiceClient(BookingKnowledge.ClientName,
     new Uri(config["Booking:BaseUrl"] ?? "http://localhost:5292/"), "nankora-assistant", "ASSISTANT_CLIENT_SECRET");
+
+builder.Services.AddHttpClient(BookingKnowledge.UserClientName,
+    http => http.BaseAddress = new Uri(config["Booking:BaseUrl"] ?? "http://localhost:5292/"));
 
 // Sem Kafka configurado o serviço sobe sem consumir: é o caso dos testes da pergunta.
 if (config["Kafka:BootstrapServers"] is { Length: > 0 } kafka)
@@ -64,9 +70,7 @@ app.MapConversation();
 // Pergunta de teste, só em desenvolvimento e só sobre estúdios fictícios. O chat do cliente chega na IA-3.
 if (app.Environment.IsDevelopment())
 {
-    var evaluation = EvaluationSet.Load();
-
-    // Trechos que a pergunta recupera. Só em desenvolvimento: o chat do cliente chega na IA-3.
+    // Trechos que a pergunta recupera. Só em desenvolvimento.
     app.MapPost("/v1/dev/assistant/search", async (SearchRequest request, IServiceProvider services, ILogger<AssistantMarker> log, CancellationToken cancel) =>
     {
         if (string.IsNullOrWhiteSpace(request.Question) || request.Question.Length > 500)
@@ -85,39 +89,11 @@ if (app.Environment.IsDevelopment())
             return Results.Problem("O assistente não respondeu. Tente de novo.", statusCode: StatusCodes.Status503ServiceUnavailable);
         }
     });
-
-    app.MapPost("/v1/dev/assistant/ask", async (AskRequest request, IServiceProvider services, ILogger<AssistantMarker> log, CancellationToken cancel) =>
-    {
-        if (string.IsNullOrWhiteSpace(request.Question) || request.Question.Length > 500)
-            return Results.Problem("A pergunta deve ter de 1 a 500 caracteres.", statusCode: StatusCodes.Status400BadRequest);
-        if (evaluation.Studios.FirstOrDefault(s => s.Id == request.StudioId) is not { } studio)
-            return Results.Problem("Estúdio fictício desconhecido.", statusCode: StatusCodes.Status404NotFound);
-        if (services.GetService<IChatClient>() is not { } chat)
-            return Results.Problem("Assistente sem chave do modelo.", statusCode: StatusCodes.Status503ServiceUnavailable);
-
-        try
-        {
-            var response = await StudioAnswerer.AskAsync(chat, studio, request.Question, cancel);
-            return Results.Ok(new AskResponse(
-                response.Text, Activity.Current?.TraceId.ToString(),
-                response.Usage?.InputTokenCount, response.Usage?.OutputTokenCount));
-        }
-        catch (Exception e) when (!cancel.IsCancellationRequested)
-        {
-            // Só o tipo: a mensagem do provedor pode repetir o que foi enviado.
-            log.LogWarning("Falha ao consultar o modelo: {Error}", e.GetType().Name);
-            return Results.Problem("O assistente não respondeu. Tente de novo.", statusCode: StatusCodes.Status503ServiceUnavailable);
-        }
-    });
 }
 
 app.Run();
 
 public sealed record SearchRequest(Guid TenantId, string Question);
-
-public sealed record AskRequest(string StudioId, string Question);
-
-public sealed record AskResponse(string Answer, string? TraceId, long? InputTokens, long? OutputTokens);
 
 internal sealed class PgVectorHealthCheck(NpgsqlDataSource database) : IHealthCheck
 {

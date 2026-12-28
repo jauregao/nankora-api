@@ -102,7 +102,7 @@ O front trata pelo `status`: `401` sessão acabou, `403` sem acesso, `404` não 
 { "messages": [{ "role": "user", "content": "Quero um corvo no braço" }] }
 ```
 
-De 1 a 30 mensagens, `role` `user` ou `assistant`, a última do cliente e com até 500 caracteres. O servidor não guarda a conversa. A resposta é `text/event-stream`, um JSON por linha `data:`:
+De 1 a 30 mensagens, `role` `user` ou `assistant`, a última do cliente e com até 500 caracteres. Com `conversationId` (um UUID do navegador) a conversa é guardada por 30 dias. `captchaToken` é o token do Turnstile, exigido na primeira mensagem quando `GET /v1/public/{slug}/chat/config` devolve `captchaSiteKey`. A resposta é `text/event-stream`, um JSON por linha `data:`:
 
 | `type` | Conteúdo |
 |---|---|
@@ -111,7 +111,9 @@ De 1 a 30 mensagens, `role` `user` ou `assistant`, a última do cliente e com at
 | `error` | `text`: aviso para mostrar; a conversa pode ser reenviada |
 | `done` | Fim da resposta |
 
-`400` para histórico inválido, `404` para estúdio não publicado, `429` pelo limite das rotas públicas e `503` sem o modelo.
+`400` para histórico inválido, `404` para estúdio não publicado, `403` sem o CAPTCHA, `429` acima de 10 mensagens por minuto por IP e `503` sem o modelo ou acima do teto diário (200 por estúdio, 1000 no total).
+
+`GET /v1/studio/assistant/conversations`, do tatuador: as 50 conversas mais recentes, `[{ id, updatedAt, turns: [{ role, content }], summary }]`.
 
 ## Entre serviços
 

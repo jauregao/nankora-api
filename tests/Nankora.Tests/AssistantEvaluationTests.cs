@@ -1,6 +1,7 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Nankora.Assistant;
+using Nankora.Assistant.Conversation;
 using Nankora.Assistant.Knowledge;
 
 namespace Nankora.Tests;
@@ -24,8 +25,20 @@ public class AssistantEvaluationTests
         var evaluation = EvaluationSet.Load();
         var test = evaluation.Cases.Single(c => c.Id == id);
         using var chat = model!();
+        var studio = evaluation.Studios.Single(s => s.Id == test.Studio);
+        // A camada gratuita aceita 15 chamadas por minuto.
+        await Task.Delay(TimeSpan.FromSeconds(4.5), TestContext.Current.CancellationToken);
 
-        var answer = (await StudioAnswerer.AskAsync(chat, evaluation.Studios.Single(s => s.Id == test.Studio), test.Question, TestContext.Current.CancellationToken)).Text;
+        // As mesmas instruções do chat, com o conhecimento do estúdio fictício no lugar da busca.
+        var answer = (await chat.GetResponseAsync(
+            [
+                new ChatMessage(ChatRole.System, ChatEndpoint.Instructions(
+                    new PublishedStudio(Guid.Empty, studio.Name, ["braco", "antebraco"]),
+                    [new Chunk("Informações do estúdio", studio.Knowledge)])),
+                new ChatMessage(ChatRole.User, test.Question)
+            ],
+            new ChatOptions { MaxOutputTokens = 600, Temperature = 0.3f },
+            TestContext.Current.CancellationToken)).Text;
 
         if (test.MustContainAny.Length > 0)
             Assert.True(test.MustContainAny.Any(x => answer.Contains(x, StringComparison.OrdinalIgnoreCase)), answer);

@@ -20,6 +20,23 @@ public interface IStudioContentSource
 public class BookingKnowledge(IHttpClientFactory clients) : IStudioContentSource
 {
     public const string ClientName = "booking";
+    public const string UserClientName = "booking-user";
+
+    /// <summary>
+    /// De quem é o token. Quem valida é o Booking: o pedido segue com a credencial do próprio tatuador.
+    /// </summary>
+    public async Task<(HttpStatusCode Status, string? Slug)> StudioOfAsync(string authorization, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "v1/studio/me");
+        request.Headers.TryAddWithoutValidation("Authorization", authorization);
+        using var response = await clients.CreateClient(UserClientName).SendAsync(request, ct);
+        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            return (response.StatusCode, null);
+        response.EnsureSuccessStatusCode();
+        return (response.StatusCode, (await response.Content.ReadFromJsonAsync<MyStudio>(ct))!.Slug);
+    }
+
+    private sealed record MyStudio(string Slug);
 
     public async Task<StudioContent?> GetAsync(Guid tenantId, CancellationToken ct)
     {

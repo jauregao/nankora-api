@@ -1,4 +1,4 @@
-import { expect, test } from '../support/stack.ts';
+import { env, expect, test } from '../support/stack.ts';
 
 // O modelo de verdade não entra: o CI não tem chave. A rota passa pelo gateway até o Assistant de verdade,
 // e na tela a resposta é simulada no formato do contrato.
@@ -24,6 +24,12 @@ test.describe('Assistente: segurança', () => {
     expect(unknown.status()).toBe(404);
     expect(forged.status()).toBe(400);
   });
+
+  test('sem sessão, ninguém lê as conversas', async ({ request }) => {
+    const response = await request.get(`${api}/v1/studio/assistant/conversations`);
+
+    expect(response.status()).toBe(401);
+  });
 });
 
 test.describe('Assistente: caminho feliz', () => {
@@ -47,6 +53,22 @@ test.describe('Assistente: caminho feliz', () => {
     await expect(page.getByRole('log')).toContainText('Confira o resumo da sua ideia.');
     await expect(page.getByRole('status')).toContainText('Antebraço · 8 × 12 cm · preta · com sombreado');
     await info.attach('conversa', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+  });
+});
+
+test.describe('Assistente: painel', () => {
+  test('o tatuador abre o assistente no painel, com o teste e a lista de conversas', async ({ page }, info) => {
+    await page.goto('/painel/assistente');
+    await page.getByRole('link', { name: 'Entrar' }).click();
+    await page.locator('#username').fill('ana');
+    await page.locator('#password').fill(env.DEV_USER_PASSWORD);
+    await page.locator('#kc-login').click();
+
+    await expect(page.getByRole('heading', { name: 'Conversas dos clientes' })).toBeVisible();
+    await expect(page.getByLabel('Sua mensagem')).toBeVisible();
+    await expect(page.getByText('Não foi possível carregar as conversas')).toHaveCount(0);
+    await expect(page.getByText('Carregando')).toHaveCount(0);
+    await info.attach('painel', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
 });
 
