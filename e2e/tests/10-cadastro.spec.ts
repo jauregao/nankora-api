@@ -13,7 +13,7 @@ test.describe('Cadastro: caminho feliz', () => {
   test('a home apresenta o produto e leva ao cadastro', async ({ page }, info) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Sua agenda não é um direct' })).toBeVisible();
-    await expect(page.getByText('R$ 49,90')).toBeVisible();
+    await expect(page.getByText('R$ 99,90')).toBeVisible();
     await expect(page.getByText('15 dias grátis')).toBeVisible();
     await info.attach('home', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
 
