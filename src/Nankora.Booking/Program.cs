@@ -1,6 +1,7 @@
 using Nankora.Booking.Data;
 using Nankora.Booking.Endpoints;
 using Nankora.Booking.Events;
+using Nankora.Booking.Studio;
 using Nankora.ServiceDefaults;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -55,6 +56,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapHealthChecks("/health");
 app.MapBookingEndpoints();
+app.MapStudioEndpoints();
 
 app.Run();
 
