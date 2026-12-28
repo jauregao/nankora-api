@@ -88,6 +88,24 @@ Precisam só do Docker: sobem PostgreSQL e Kafka próprios.
 dotnet test --solution Inkora.slnx
 ```
 
+### Testes de comportamento
+
+Playwright contra o ambiente completo: login pela tela do Keycloak, chamadas pelo gateway, e-mails no Mailpit e o trace no Grafana. Os testes ligam e desligam os serviços sozinhos; pare os que estiverem rodando antes.
+
+```powershell
+docker compose up -d
+```
+
+```powershell
+dotnet build Inkora.slnx
+```
+
+```powershell
+cd e2e; npm ci; npx playwright install chromium; npm test
+```
+
+No CI eles rodam a cada pull request. O relatório, com vídeos, capturas e traces, fica como artifact da execução e é ligado num comentário do PR.
+
 ## Rotas
 
 | Rota no gateway | Quem acessa |

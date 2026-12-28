@@ -88,6 +88,20 @@ public class BookingTests(BookingApp app) : IClassFixture<BookingApp>
         Assert.Equal(4, problem.GetProperty("errors").EnumerateObject().Count());
     }
 
+    [Theory]
+    [InlineData("Cliente", "Outra Pessoa <cliente@inkora.test>", "clientEmail")]
+    [InlineData("Cliente\n\nClique aqui", "cliente@inkora.test", "clientName")]
+    public async Task Nome_e_email_nao_carregam_texto_extra(string name, string email, string field)
+    {
+        var start = DateTimeOffset.UtcNow.AddDays(20);
+        var response = await app.CreateClient().PostAsJsonAsync("/v1/public/ana/bookings",
+            new CreateBookingRequest(name, email, start, start.AddHours(1)), Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.True(problem.GetProperty("errors").TryGetProperty(field, out _));
+    }
+
     private async Task<BookingResponse> CreateAsync(string slug, int daysAhead)
     {
         var start = DateTimeOffset.UtcNow.AddDays(daysAhead);

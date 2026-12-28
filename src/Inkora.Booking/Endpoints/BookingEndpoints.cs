@@ -96,9 +96,13 @@ public static class BookingEndpoints
     private static Dictionary<string, string[]> Validate(CreateBookingRequest request, DateTimeOffset now)
     {
         var errors = new Dictionary<string, string[]>();
-        if (string.IsNullOrWhiteSpace(request.ClientName) || request.ClientName.Length > 120)
-            errors["clientName"] = ["Informe o nome, com até 120 caracteres."];
-        if (request.ClientEmail is not { Length: <= 254 } email || !MailAddress.TryCreate(email.Trim(), out _))
+        // O nome entra no corpo do e-mail: sem quebras de linha, ninguém escreve parágrafos em nome da plataforma.
+        if (string.IsNullOrWhiteSpace(request.ClientName) || request.ClientName.Length > 120
+            || request.ClientName.Trim().Any(char.IsControl))
+            errors["clientName"] = ["Informe o nome, com até 120 caracteres, em uma linha."];
+        // Só o endereço: "Nome <a@b>" também é aceito pelo MailAddress.
+        if (request.ClientEmail is not { Length: <= 254 } email
+            || !MailAddress.TryCreate(email.Trim(), out var address) || address.Address != email.Trim())
             errors["clientEmail"] = ["Informe um e-mail válido."];
         if (request.StartsAt <= now)
             errors["startsAt"] = ["O horário precisa estar no futuro."];

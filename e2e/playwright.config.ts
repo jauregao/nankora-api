@@ -1,0 +1,24 @@
+import { defineConfig, devices } from '@playwright/test';
+
+export default defineConfig({
+  testDir: './tests',
+  outputDir: './results',
+  // Os testes param e religam peças do mesmo ambiente: um de cada vez.
+  workers: 1,
+  fullyParallel: false,
+  timeout: 120_000,
+  expect: { timeout: 30_000 },
+  forbidOnly: !!process.env.CI,
+  reporter: [
+    ['list'],
+    ['html', { outputFolder: './report', open: 'never' }],
+    ['./support/summary-reporter.ts'],
+  ],
+  use: {
+    ...devices['Desktop Chrome'],
+    baseURL: 'http://localhost:5253',
+    screenshot: 'on',
+    video: 'on',
+    trace: 'on',
+  },
+});

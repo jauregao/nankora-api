@@ -30,3 +30,83 @@ jobs:
 
       # Testes de integração sobem PostgreSQL e Kafka com Testcontainers; inclui os contratos de eventos.
       - run: dotnet test --solution Inkora.slnx --no-build
+
+  e2e:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      # Senhas novas a cada execução: elas aparecem nos traces do relatório e morrem com o ambiente.
+      - name: Criar o .env
+        run: |
+          while read -r line; do
+            case "$line" in
+              *=) echo "$line$(openssl rand -hex 16)" ;;
+              *) echo "$line" ;;
+            esac
+          done < .env.example > .env
+
+      - name: Subir a infraestrutura
+        run: |
+          docker compose up -d
+          timeout 180 bash -c 'until curl -sf http://localhost:8080/realms/inkora > /dev/null; do sleep 3; done'
+          timeout 120 bash -c 'until curl -sf http://localhost:3000/api/health > /dev/null; do sleep 3; done'
+
+      - run: dotnet build Inkora.slnx
+
+      - name: Testes de comportamento (Playwright)
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm test
+
+      - name: Publicar as evidências
+        id: evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: evidencias-e2e
+          path: |
+            e2e/report
+            e2e/logs
+            e2e/summary.md
+          retention-days: 90
+          if-no-files-found: warn
+
+      - name: Ligar as evidências ao pull request
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          COMMIT: ${{ github.event.pull_request.head.sha }}
+          ARTIFACT: ${{ steps.evidence.outputs.artifact-url }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          touch e2e/summary.md
+          {
+            cat e2e/summary.md
+            echo
+            echo "Commit testado: $COMMIT"
+            echo
+            echo "**Evidências:** [baixar o relatório]($ARTIFACT) · [execução no Actions]($RUN)"
+            echo
+            echo "Para abrir: descompacte e rode \`npx playwright show-report report\`. Traz vídeos, capturas, traces e os logs dos serviços. O GitHub apaga o arquivo depois de 90 dias."
+          } > comment.md
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --edit-last --create-if-none --body-file comment.md
