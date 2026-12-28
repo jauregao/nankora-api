@@ -144,10 +144,9 @@ test.describe('Telas: casos de borda', () => {
 
   test('tatuador inexistente mostra "não encontrado"', async ({ page }) => {
     await page.goto('/ninguem');
-    await fill(page, {});
-    await submit(page);
 
     await expect(page.getByRole('alert')).toContainText('Tatuador não encontrado.');
+    await expect(page.getByRole('button', { name: 'Reservar' })).toHaveCount(0);
   });
 
   test('endereço que não existe leva à página de reserva', async ({ page }) => {
@@ -160,7 +159,7 @@ test.describe('Telas: casos de borda', () => {
 
   test('clique e Enter repetidos enquanto envia criam uma reserva só', async ({ page, request }) => {
     let posts = 0;
-    await page.route('**/v1/public/**', async (route) => {
+    await page.route('**/v1/public/*/bookings', async (route) => {
       posts++;
       await new Promise((resolve) => setTimeout(resolve, 1_500));
       await route.continue();
