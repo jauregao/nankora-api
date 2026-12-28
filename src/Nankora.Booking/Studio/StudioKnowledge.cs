@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
-using System.Text.RegularExpressions;
+using Nankora.ServiceDefaults;
 using Microsoft.EntityFrameworkCore;
 using Nankora.Booking.Data;
 
@@ -10,11 +10,13 @@ public record KnowledgeSection(string Title, string Text);
 
 public record Knowledge(string StudioName, IReadOnlyList<KnowledgeSection> Sections);
 
+public record PublishedStudio(Guid TenantId, string DisplayName, IReadOnlyList<string> BodyParts);
+
 /// <summary>
 /// O que o assistente pode saber de um estúdio. A chave Pix e o nome do recebedor ficam de fora, e telefone,
 /// e-mail ou documento escritos em campo livre são apagados: o texto vai para o modelo.
 /// </summary>
-public static partial class StudioKnowledge
+public static class StudioKnowledge
 {
     public const string Policy = "studio-knowledge";
 
@@ -27,9 +29,24 @@ public static partial class StudioKnowledge
         ["pescoco"] = "pescoço"
     };
 
-    public static void MapStudioKnowledge(this IEndpointRouteBuilder app) =>
+    public static void MapStudioKnowledge(this IEndpointRouteBuilder app)
+    {
         // Só para o Assistant. O gateway não encaminha /internal (ADR 0014).
         app.MapGet("/internal/v1/studios/{tenantId:guid}/knowledge", GetAsync).RequireAuthorization(Policy);
+        app.MapGet("/internal/v1/studios/by-slug/{slug}", BySlugAsync).RequireAuthorization(Policy);
+    }
+
+    private static async Task<IResult> BySlugAsync(string slug, BookingDbContext db, CancellationToken ct)
+    {
+        var tenant = await db.Tenants.AsNoTracking().SingleOrDefaultAsync(t => t.Slug == slug && t.PublishedAt != null, ct);
+        if (tenant is null)
+            return Results.NotFound();
+
+        await using var transaction = await db.BeginTenantTransactionAsync(tenant.Id, ct);
+        var table = await db.PriceTables.AsNoTracking().SingleOrDefaultAsync(ct);
+        return Results.Ok(new PublishedStudio(tenant.Id, PersonalData.Redact(tenant.DisplayName),
+            table?.BodyPartMultipliers.Keys.Order().ToList() ?? []));
+    }
 
     private static async Task<IResult> GetAsync(Guid tenantId, BookingDbContext db, CancellationToken ct)
     {
@@ -42,7 +59,7 @@ public static partial class StudioKnowledge
             .SingleOrDefaultAsync(ct);
         var data = json is null ? null : JsonSerializer.Deserialize<OnboardingData>(json, JsonSerializerOptions.Web);
         var table = await db.PriceTables.AsNoTracking().SingleOrDefaultAsync(ct);
-        return Results.Ok(new Knowledge(Redact(tenant.DisplayName), Sections(tenant, data, table).ToList()));
+        return Results.Ok(new Knowledge(PersonalData.Redact(tenant.DisplayName), Sections(tenant, data, table).ToList()));
     }
 
     internal static IEnumerable<KnowledgeSection> Sections(Tenant tenant, OnboardingData? data, PriceTable? table)
@@ -101,15 +118,6 @@ public static partial class StudioKnowledge
             sections.Add(("Pergunta frequente", $"{faq.Question}\n{faq.Answer}"));
 
         return sections.Where(s => !string.IsNullOrWhiteSpace(s.Text))
-            .Select(s => new KnowledgeSection(s.Title, Redact(s.Text!.Trim())));
+            .Select(s => new KnowledgeSection(s.Title, PersonalData.Redact(s.Text!.Trim())));
     }
-
-    internal static string Redact(string text) => Numbers().Replace(Emails().Replace(text, "[removido]"), "[removido]");
-
-    [GeneratedRegex(@"[^\s@]+@[^\s@]+\.[^\s@]+")]
-    private static partial Regex Emails();
-
-    // Oito dígitos ou mais, com a pontuação de telefone e documento no meio.
-    [GeneratedRegex(@"\+?\(?\d(?:[ .()/-]{0,2}\d){7,}")]
-    private static partial Regex Numbers();
 }

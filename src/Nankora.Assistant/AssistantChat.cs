@@ -13,6 +13,8 @@ public static class AssistantChat
     public static IServiceCollection AddAssistantChatClient(this IServiceCollection services, Func<IServiceProvider, IChatClient> model)
     {
         services.AddChatClient(model)
+            // Ferramentas: no máximo três voltas por resposta, para uma conversa não gastar a cota do dia.
+            .UseFunctionInvocation(configure: invocation => invocation.MaximumIterationsPerRequest = 3)
             .UseOpenTelemetry(sourceName: TelemetrySource, configure: telemetry => telemetry.EnableSensitiveData = false);
         return services;
     }

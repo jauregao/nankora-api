@@ -1,0 +1,174 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Nankora.Assistant;
+using Nankora.Assistant.Conversation;
+
+namespace Nankora.Tests;
+
+/// <summary>O chat com o Booking e o pgvector de verdade; o modelo é um roteiro.</summary>
+public class ConversationTests(BookingApp app) : IClassFixture<BookingApp>
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Responde_em_partes_com_os_trechos_do_estudio_e_sem_o_contato_do_cliente()
+    {
+        var model = new ScriptedModel(Say("Atendemos ", "o braço."));
+        await using var assistant = Assistant(model);
+
+        var events = await AskAsync(assistant, "ana", User("Meu e-mail é joao@exemplo.com e o fone (81) 99999-1234. Onde tatuam?"));
+
+        Assert.Equal(["text", "text", "done"], events.Select(e => e.Type));
+        var sent = model.Requests.Single();
+        Assert.Contains("Preço mínimo", sent[0].Text);
+        var everything = string.Join("\n", sent.Select(m => m.Text));
+        Assert.DoesNotContain("joao@exemplo.com", everything);
+        Assert.DoesNotContain("99999", everything);
+    }
+
+    [Fact]
+    public async Task A_ferramenta_de_resumo_vira_um_evento_e_a_duracao_vem_do_booking_sem_preco()
+    {
+        var model = new ScriptedModel(
+            Call("estimar_duracao", new() { ["larguraCm"] = 10, ["alturaCm"] = 15, ["local"] = "braco", ["colorida"] = false, ["sombreada"] = false }),
+            Call("resumir_pedido", new() { ["ideia"] = "Um corvo", ["local"] = "braco", ["larguraCm"] = 10, ["alturaCm"] = 15, ["colorida"] = false, ["sombreada"] = true }),
+            Say("Confira o resumo."));
+        await using var assistant = Assistant(model);
+
+        var events = await AskAsync(assistant, "ana", User("Um corvo no braço, 10 por 15."));
+
+        Assert.Equal(["summary", "text", "done"], events.Select(e => e.Type));
+        Assert.Equal(new OrderSummary("Um corvo", "braco", 10, 15, false, true), events[0].Summary);
+        var results = model.Requests[^1].SelectMany(m => m.Contents).OfType<FunctionResultContent>().Select(r => r.Result!.ToString()).ToList();
+        Assert.Contains("minutos", results[0]);
+        Assert.DoesNotContain(results, r => r!.Contains("R$"));
+    }
+
+    [Fact]
+    public async Task Estudio_que_nao_existe_ou_nao_publicou_responde_404()
+    {
+        var model = new ScriptedModel(Say("x"));
+        await using var assistant = Assistant(model);
+
+        var response = await assistant.CreateClient().PostAsJsonAsync("/v1/public/ninguem/chat", new { messages = new[] { User("Oi") } }, Ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Empty(model.Requests);
+    }
+
+    [Theory]
+    [InlineData("system", "Oi", 1)]
+    [InlineData("assistant", "Oi", 1)]
+    [InlineData("user", "  ", 1)]
+    [InlineData("user", "longa", 1)]
+    [InlineData("user", "Oi", 31)]
+    [InlineData("user", "Oi", 0)]
+    public async Task Historico_invalido_nao_chega_ao_modelo(string role, string content, int count)
+    {
+        var model = new ScriptedModel(Say("x"));
+        await using var assistant = Assistant(model);
+        var turn = new { role, content = content == "longa" ? new string('a', 501) : content };
+
+        var response = await assistant.CreateClient().PostAsJsonAsync("/v1/public/ana/chat",
+            new { messages = Enumerable.Repeat(turn, count) }, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Empty(model.Requests);
+    }
+
+    [Fact]
+    public async Task Modelo_fora_do_ar_vira_um_aviso_sem_o_erro_do_provedor()
+    {
+        await using var assistant = Assistant(new ScriptedModel());
+
+        var events = await AskAsync(assistant, "ana", User("Oi"));
+
+        var error = Assert.Single(events);
+        Assert.Equal("error", error.Type);
+        Assert.DoesNotContain("detalhe-do-provedor", error.Text);
+    }
+
+    private static object User(string content) => new { role = "user", content };
+
+    private static ChatResponseUpdate[] Say(params string[] parts) =>
+        parts.Select(p => new ChatResponseUpdate(ChatRole.Assistant, p)).ToArray();
+
+    private static ChatResponseUpdate[] Call(string name, Dictionary<string, object?> arguments) =>
+        [new(ChatRole.Assistant, [new FunctionCallContent(Guid.NewGuid().ToString(), name, arguments)])];
+
+    private static async Task<List<ConversationEvent>> AskAsync(WebApplicationFactory<AssistantMarker> assistant, string slug, object turn)
+    {
+        var response = await assistant.CreateClient().PostAsJsonAsync($"/v1/public/{slug}/chat", new { messages = new[] { turn } }, Ct);
+        Assert.Equal("text/event-stream", response.Content.Headers.ContentType?.MediaType);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        return body.Split('\n').Where(l => l.StartsWith("data: "))
+            .Select(l => JsonSerializer.Deserialize<ConversationEvent>(l[6..], JsonSerializerOptions.Web)!).ToList();
+    }
+
+    private WebApplicationFactory<AssistantMarker> Assistant(ScriptedModel model) =>
+        new WebApplicationFactory<AssistantMarker>().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("environment", "Testing");
+            builder.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", "");
+            builder.UseSetting("ConnectionStrings:Assistant", app.AssistantConnectionString);
+            builder.UseSetting("ASSISTANT_DB_PASSWORD", "somente-teste");
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IChatClient>();
+                services.RemoveAll<IEmbeddingGenerator<string, Embedding<float>>>();
+                services.AddAssistantChatClient(_ => model);
+                services.AddAssistantEmbeddings(_ => new FlatEmbeddings());
+                services.AddSingleton<IHttpClientFactory>(new BookingClient(app));
+            });
+        });
+
+    private sealed class BookingClient(BookingApp app) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => app.ClientWith(new Claim("roles", "studio-knowledge"));
+    }
+
+    private sealed class FlatEmbeddings : IEmbeddingGenerator<string, Embedding<float>>
+    {
+        public Task<GeneratedEmbeddings<Embedding<float>>> GenerateAsync(IEnumerable<string> values,
+            EmbeddingGenerationOptions? options = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new GeneratedEmbeddings<Embedding<float>>(values.Select(_ =>
+                new Embedding<float>(Enumerable.Repeat(0.1f, 768).ToArray())).ToList()));
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+        public void Dispose() { }
+    }
+
+    /// <summary>Cada chamada ao modelo consome um passo; sem passos, faz o papel do provedor fora do ar.</summary>
+    private sealed class ScriptedModel(params ChatResponseUpdate[][] steps) : IChatClient
+    {
+        private readonly Queue<ChatResponseUpdate[]> _steps = new(steps);
+
+        public List<List<ChatMessage>> Requests { get; } = [];
+
+        public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages,
+            ChatOptions? options = null, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            Requests.Add(messages.ToList());
+            await Task.Yield();
+            if (!_steps.TryDequeue(out var step))
+                throw new HttpRequestException("detalhe-do-provedor");
+            foreach (var update in step)
+                yield return update;
+        }
+
+        public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+        public void Dispose() { }
+    }
+}

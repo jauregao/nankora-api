@@ -94,6 +94,25 @@ Todo método que não seja `GET`, `HEAD` ou `OPTIONS` manda o cabeçalho `X-CSRF
 
 O front trata pelo `status`: `401` sessão acabou, `403` sem acesso, `404` não existe, `409` conflito, `429` espere um pouco (limite das rotas públicas, sem corpo).
 
+## Chat do cliente
+
+`POST /v1/public/{slug}/chat`, sem login, atendido pelo Assistant.
+
+```json
+{ "messages": [{ "role": "user", "content": "Quero um corvo no braço" }] }
+```
+
+De 1 a 30 mensagens, `role` `user` ou `assistant`, a última do cliente e com até 500 caracteres. O servidor não guarda a conversa. A resposta é `text/event-stream`, um JSON por linha `data:`:
+
+| `type` | Conteúdo |
+|---|---|
+| `text` | `text`: mais um pedaço da resposta |
+| `summary` | `summary`: `{ idea, bodyPart, widthCm, heightCm, color, shading }` |
+| `error` | `text`: aviso para mostrar; a conversa pode ser reenviada |
+| `done` | Fim da resposta |
+
+`400` para histórico inválido, `404` para estúdio não publicado, `429` pelo limite das rotas públicas e `503` sem o modelo.
+
 ## Entre serviços
 
 O gateway não encaminha `/internal`. Cada serviço entra no Keycloak com o próprio cliente.
@@ -101,4 +120,5 @@ O gateway não encaminha `/internal`. Cada serviço entra no Keycloak com o pró
 | Rota no Booking | Papel | Resposta |
 |---|---|---|
 | `GET /internal/v1/bookings/{bookingId}/contact?tenantId=` | `booking-internal` (Notification) | Contato para o e-mail |
+| `GET /internal/v1/studios/by-slug/{slug}` | `studio-knowledge` | `{ tenantId, displayName, bodyParts }` |
 | `GET /internal/v1/studios/{tenantId}/knowledge` | `studio-knowledge` (Assistant) | `{ studioName, sections: [{ title, text }] }`; `404` se o estúdio não foi publicado. Sem chave Pix |
