@@ -27,7 +27,7 @@ Plataforma multi-tenant de orçamento e agenda para tatuadores: o cliente calcul
 | Dados | PostgreSQL 18 com pgvector, EF Core 10, Row-Level Security | Exclusion constraint |
 | Mensageria | Kafka 4.4, outbox, inbox, retry e dead-letter | Runbook de reprocessamento |
 | Identidade | Keycloak 26.8, OIDC com PKCE e BFF, client credentials entre serviços | Renovação de sessão, link mágico |
-| IA | Gemini 3.5 Flash-Lite pelo SDK `Google.GenAI`, atrás de `IChatClient` | Embeddings com pgvector, chat em streaming |
+| IA | Gemini 3.5 Flash-Lite pelo SDK `Google.GenAI`, atrás de `IChatClient`; OpenRouter como segundo provedor | Embeddings com pgvector, chat em streaming |
 | Observabilidade | OpenTelemetry e Grafana (imagem `otel-lgtm`) | Alertas, Grafana Cloud |
 | Arquivos e e-mail | MailKit (SMTP) e Mailpit local | Cloudflare R2 (SeaweedFS local), Resend ou Brevo |
 | Testes e entrega | xUnit, Testcontainers, GitHub Actions (build e testes) | k6, deploy por serviço na VPS |
@@ -98,6 +98,8 @@ dotnet run --project src/Nankora.Assistant
 ```powershell
 Invoke-RestMethod -Method Post -Uri http://localhost:5294/v1/dev/assistant/ask -ContentType application/json -Body (@{ studioId = 'corvo'; question = 'Qual o sinal?' } | ConvertTo-Json)
 ```
+
+Para usar o [OpenRouter](https://openrouter.ai/keys) no lugar do Gemini, preencha `OPENROUTER_API_KEY` e mude `ASSISTANT_PROVIDER` para `openrouter`. Ele é pago; o serviço nunca troca de provedor sozinho.
 
 A rota só existe em desenvolvimento e só conhece os estúdios fictícios `corvo` e `maresia`. A resposta traz o `traceId`, para abrir no Grafana: o trace mostra modelo, tokens e duração, sem o texto.
 

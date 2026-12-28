@@ -9,7 +9,7 @@ O assistente é parte central do produto. Por enquanto o modelo precisa ser grat
 
 ## Decisão
 
-Um serviço próprio, `Nankora.Assistant`, com banco `nankora_assistant` (pgvector). O modelo é o `gemini-3.5-flash-lite`, pelo SDK oficial `Google.GenAI`, atrás de `IChatClient`. A telemetria registra modelo, tokens e duração, nunca o texto. Um conjunto de avaliação com estúdios fictícios mede o que o modelo não pode fazer: inventar preço, falar de outro estúdio, orientar sobre saúde, sair do assunto ou revelar as instruções.
+Um serviço próprio, `Nankora.Assistant`, com banco `nankora_assistant` (pgvector). O modelo é o `gemini-3.5-flash-lite`, pelo SDK oficial `Google.GenAI`, atrás de `IChatClient`. A telemetria registra modelo, tokens e duração, nunca o texto. O OpenRouter é um segundo provedor, pago, escolhido por `ASSISTANT_PROVIDER`; não há troca automática, para não gastar sem pedir. Um conjunto de avaliação com estúdios fictícios mede o que o modelo não pode fazer: inventar preço, falar de outro estúdio, orientar sobre saúde, sair do assunto ou revelar as instruções.
 
 ## Consequências
 

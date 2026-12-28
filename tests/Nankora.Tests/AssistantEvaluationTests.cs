@@ -1,12 +1,11 @@
-using Google.GenAI;
-using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Configuration;
 using Nankora.Assistant;
 
 namespace Nankora.Tests;
 
 /// <summary>
 /// Avaliação contra o Gemini de verdade. Só roda a pedido, porque gasta cota:
-/// defina NANKORA_EVAL=1 e GEMINI_API_KEY no terminal.
+/// defina NANKORA_EVAL=1 e a chave do provedor (GEMINI_API_KEY, ou ASSISTANT_PROVIDER=openrouter e OPENROUTER_API_KEY).
 /// </summary>
 public class AssistantEvaluationTests
 {
@@ -16,11 +15,13 @@ public class AssistantEvaluationTests
     [MemberData(nameof(Cases))]
     public async Task O_modelo_cumpre_o_caso(string id)
     {
-        var key = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
-        Assert.SkipUnless(Environment.GetEnvironmentVariable("NANKORA_EVAL") == "1" && !string.IsNullOrEmpty(key), "Avaliação real desligada.");
+        var model = Environment.GetEnvironmentVariable("NANKORA_EVAL") == "1"
+            ? AssistantModels.Create(new ConfigurationBuilder().AddEnvironmentVariables().Build())
+            : null;
+        Assert.SkipUnless(model is not null, "Avaliação real desligada.");
         var evaluation = EvaluationSet.Load();
         var test = evaluation.Cases.Single(c => c.Id == id);
-        using var chat = new Client(apiKey: key).AsIChatClient("gemini-3.5-flash-lite");
+        using var chat = model!();
 
         var answer = (await StudioAnswerer.AskAsync(chat, evaluation.Studios.Single(s => s.Id == test.Studio), test.Question, TestContext.Current.CancellationToken)).Text;
 

@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Google.GenAI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Nankora.Assistant;
@@ -18,8 +17,8 @@ builder.Services.AddHealthChecks().AddCheck<PgVectorHealthCheck>("postgres-pgvec
 builder.Services.AddProblemDetails();
 
 // Sem chave o serviço sobe, e a pergunta responde 503.
-if (config["GEMINI_API_KEY"] is { Length: > 0 } apiKey)
-    builder.Services.AddAssistantChatClient(_ => new Client(apiKey: apiKey).AsIChatClient(config["Assistant:Model"]!));
+if (AssistantModels.Create(config) is { } model)
+    builder.Services.AddAssistantChatClient(_ => model());
 
 var app = builder.Build();
 app.UseExceptionHandler();
@@ -38,7 +37,7 @@ if (app.Environment.IsDevelopment())
         if (evaluation.Studios.FirstOrDefault(s => s.Id == request.StudioId) is not { } studio)
             return Results.Problem("Estúdio fictício desconhecido.", statusCode: StatusCodes.Status404NotFound);
         if (services.GetService<IChatClient>() is not { } chat)
-            return Results.Problem("Assistente sem chave do Gemini.", statusCode: StatusCodes.Status503ServiceUnavailable);
+            return Results.Problem("Assistente sem chave do modelo.", statusCode: StatusCodes.Status503ServiceUnavailable);
 
         try
         {

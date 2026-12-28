@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Nankora.Assistant;
@@ -124,6 +125,30 @@ public class AssistantTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
+
+    [Theory]
+    [InlineData(null, "gemini-3.5-flash-lite", "generativelanguage")]
+    [InlineData("openrouter", "google/gemini-3.5-flash-lite", "openrouter.ai")]
+    public void O_provedor_e_escolhido_pela_configuracao(string? provider, string model, string host)
+    {
+        using var chat = AssistantModels.Create(Config(("ASSISTANT_PROVIDER", provider), ("GEMINI_API_KEY", "teste"), ("OPENROUTER_API_KEY", "teste")))!();
+
+        var metadata = (ChatClientMetadata)chat.GetService(typeof(ChatClientMetadata))!;
+
+        Assert.Equal(model, metadata.DefaultModelId);
+        Assert.Contains(host, metadata.ProviderUri!.Host);
+    }
+
+    [Fact]
+    public void Sem_a_chave_do_provedor_escolhido_nao_usa_a_do_outro() =>
+        Assert.Null(AssistantModels.Create(Config(("ASSISTANT_PROVIDER", "openrouter"), ("GEMINI_API_KEY", "teste"))));
+
+    [Fact]
+    public void Provedor_desconhecido_impede_o_servico_de_subir() =>
+        Assert.Throws<InvalidOperationException>(() => AssistantModels.Create(Config(("ASSISTANT_PROVIDER", "outro"))));
+
+    private static IConfiguration Config(params (string Key, string? Value)[] values) =>
+        new ConfigurationBuilder().AddInMemoryCollection(values.ToDictionary(v => v.Key, v => v.Value)).Build();
 
     [Fact]
     public void O_conjunto_de_avaliacao_so_usa_estudios_ficticios_que_existem()
