@@ -4,6 +4,8 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using Microsoft.Extensions.DependencyInjection;
 using Nankora.Booking.Endpoints;
+using Nankora.Booking.Expiration;
+using Npgsql;
 using Nankora.Booking.Proofs;
 
 namespace Nankora.Tests;
@@ -104,6 +106,34 @@ public class ProofTests(BookingApp app) : IClassFixture<BookingApp>
         Assert.Equal(HttpStatusCode.OK, (await Review(id, "approve", key: key)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await Review(id, "approve", key: key)).StatusCode);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Review(id, "reject", reason: "other", key: key)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Parado_em_analise_o_tatuador_e_lembrado_ate_tres_vezes()
+    {
+        var (id, token) = await Book();
+        await Send(token, Pdf);
+        var service = app.Services.GetRequiredService<ExpirationService>();
+        async Task<(int Sent, string Status)> Run(int hoursAgo)
+        {
+            await using var db = new NpgsqlConnection(app.OwnerConnectionString);
+            await db.OpenAsync(Ct);
+            await using (var age = new NpgsqlCommand(
+                $"SELECT set_config('app.tenant_id', '{BookingApp.Ana}', false); UPDATE bookings SET proof_submitted_at = now() - interval '{hoursAgo} hours' WHERE id = '{id}'", db))
+                await age.ExecuteNonQueryAsync(Ct);
+            await service.ExpireDueAsync(Ct);
+            await using var read = new NpgsqlCommand($"SELECT reminders_sent, status FROM bookings WHERE id = '{id}'", db);
+            await using var row = await read.ExecuteReaderAsync(Ct);
+            await row.ReadAsync(Ct);
+            return (row.GetInt32(0), row.GetString(1));
+        }
+
+        Assert.Equal((0, "EmAnalise"), await Run(hoursAgo: 3)); // o primeiro lembrete sai com 4 horas
+        Assert.Equal((1, "EmAnalise"), await Run(hoursAgo: 5));
+        Assert.Equal((1, "EmAnalise"), await Run(hoursAgo: 5));
+        await Run(hoursAgo: 100);
+        await Run(hoursAgo: 100);
+        Assert.Equal((3, "EmAnalise"), await Run(hoursAgo: 100));
     }
 
     [Fact]

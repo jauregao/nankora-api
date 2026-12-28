@@ -100,6 +100,8 @@ public static class ProofEndpoints
         booking.ProofKey = key;
         booking.ProofContentType = contentType;
         booking.ProofAttempts++;
+        booking.ProofSubmittedAt = now;
+        booking.RemindersSent = 0;
         booking.Status = "EmAnalise";
         await outbox.PublishAsync(
             new ProofSubmitted(Guid.CreateVersion7(), now, proof.TenantId, booking.Id, booking.ProofAttempts),

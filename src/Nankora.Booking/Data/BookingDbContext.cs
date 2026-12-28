@@ -56,6 +56,8 @@ public class Booking
     public string? ProofKey { get; set; }
     public string? ProofContentType { get; set; }
     public int ProofAttempts { get; set; }
+    public DateTimeOffset? ProofSubmittedAt { get; set; }
+    public int RemindersSent { get; set; }
 }
 
 public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbContext(options)
@@ -110,6 +112,8 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
             booking.Property(b => b.ProofKey).HasColumnName("proof_key").HasMaxLength(120);
             booking.Property(b => b.ProofContentType).HasColumnName("proof_content_type").HasMaxLength(40);
             booking.Property(b => b.ProofAttempts).HasColumnName("proof_attempts");
+            booking.Property(b => b.ProofSubmittedAt).HasColumnName("proof_submitted_at");
+            booking.Property(b => b.RemindersSent).HasColumnName("reminders_sent");
             booking.HasOne<Tenant>().WithMany().HasForeignKey(b => b.TenantId);
             booking.HasIndex(b => new { b.TenantId, b.StartsAt });
         });

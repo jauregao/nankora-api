@@ -68,6 +68,14 @@ namespace Nankora.Booking.Data.Migrations
                         .HasColumnType("character varying(120)")
                         .HasColumnName("proof_key");
 
+                    b.Property<DateTimeOffset?>("ProofSubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("proof_submitted_at");
+
+                    b.Property<int>("RemindersSent")
+                        .HasColumnType("integer")
+                        .HasColumnName("reminders_sent");
+
                     b.Property<DateTimeOffset>("StartsAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("starts_at");

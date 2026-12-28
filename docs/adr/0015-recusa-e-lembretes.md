@@ -15,4 +15,4 @@ Em Recusada o horário continua bloqueado até `resubmitUntil`. O Booking agenda
 
 - O cliente não perde a vaga por ter enviado o arquivo errado.
 - O horário pode ficar preso por mais tempo.
-- Intervalo dos lembretes e prazo de reenvio são configuráveis, com valores a definir.
+- Intervalo dos lembretes e prazo de reenvio são configuráveis. Valores iniciais, a confirmar com tatuadores: lembrete a cada 4 horas, no máximo 3, e 24 horas para reenviar.

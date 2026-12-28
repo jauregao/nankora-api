@@ -31,6 +31,7 @@ builder.Host.UseWolverine(options =>
     options.PublishMessage<ProofSubmitted>().ToKafkaTopic("booking.events").UseDurableOutbox();
     options.PublishMessage<BookingConfirmed>().ToKafkaTopic("booking.events").UseDurableOutbox();
     options.PublishMessage<ProofRejected>().ToKafkaTopic("booking.events").UseDurableOutbox();
+    options.PublishMessage<ProofReviewReminderDue>().ToKafkaTopic("booking.events").UseDurableOutbox();
 });
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>

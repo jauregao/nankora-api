@@ -4,7 +4,7 @@
 
 Definir os eventos que o Booking publica e o Notification consome, para os dois evoluírem sem quebrar um ao outro.
 
-> **Estado atual:** Todos os eventos menos `ProofReviewReminderDue`, que tem só o contrato, são publicados pelo Booking e consumidos pelo Notification.
+> **Estado atual:** Todos os eventos são publicados pelo Booking e consumidos pelo Notification.
 
 ## Tecnologias
 

@@ -6,7 +6,10 @@ using Wolverine.EntityFrameworkCore;
 
 namespace Nankora.Booking.Expiration;
 
-/// <summary>Libera o horário das reservas que passaram do prazo sem comprovante.</summary>
+/// <summary>
+/// Tarefas com prazo: libera o horário de quem não enviou o comprovante e lembra o tatuador de quem enviou e
+/// ainda espera resposta (ADR 0015).
+/// </summary>
 public class ExpirationService(
     IServiceScopeFactory scopes,
     IConfiguration configuration,
@@ -31,6 +34,9 @@ public class ExpirationService(
         }
     }
 
+    /// <summary>Depois disso, o tatuador já foi avisado o bastante.</summary>
+    public const int MaxReminders = 3;
+
     public async Task ExpireDueAsync(CancellationToken ct)
     {
         List<Guid> tenants;
@@ -40,7 +46,39 @@ public class ExpirationService(
 
         // Um tenant por transação: o Row-Level Security vale também para as tarefas agendadas (ADR 0003).
         foreach (var tenantId in tenants)
+        {
             await ExpireAsync(tenantId, ct);
+            await RemindAsync(tenantId, ct);
+        }
+    }
+
+    private async Task RemindAsync(Guid tenantId, CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var outbox = scope.ServiceProvider.GetRequiredService<IDbContextOutbox<BookingDbContext>>();
+        var db = outbox.DbContext;
+        var now = clock.GetUtcNow();
+        var every = configuration.GetValue("Bookings:ReminderInterval", TimeSpan.FromHours(4));
+
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, ct);
+        // O próximo lembrete vence em (enviados + 1) intervalos depois do envio do comprovante.
+        var waiting = await db.Bookings.FromSql($"""
+            SELECT * FROM bookings WHERE status = 'EmAnalise' AND reminders_sent < {MaxReminders}
+              AND proof_submitted_at + (reminders_sent + 1) * {every} <= {now}
+            ORDER BY proof_submitted_at LIMIT 100 FOR UPDATE SKIP LOCKED
+            """).ToListAsync(ct);
+        if (waiting.Count == 0)
+            return;
+
+        foreach (var booking in waiting)
+        {
+            booking.RemindersSent++;
+            await outbox.PublishAsync(
+                new ProofReviewReminderDue(Guid.CreateVersion7(), now, tenantId, booking.Id,
+                    booking.ProofSubmittedAt!.Value, booking.RemindersSent),
+                new DeliveryOptions { PartitionKey = booking.Id.ToString() });
+        }
+        await outbox.SaveChangesAndFlushMessagesAsync(ct);
     }
 
     private async Task ExpireAsync(Guid tenantId, CancellationToken ct)
