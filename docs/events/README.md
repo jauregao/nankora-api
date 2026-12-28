@@ -4,21 +4,25 @@
 
 Definir os eventos que o Booking publica e o Notification consome, para os dois evoluírem sem quebrar um ao outro.
 
-> **Estado atual:** há os contratos (schemas e exemplos). O código que publica e consome ainda não existe.
+> **Estado atual:** `BookingRequested` é publicado pelo Booking e consumido pelo Notification. Os outros eventos têm só o contrato.
 
 ## Tecnologias
 
-Apache Kafka 4.4, JSON e JSON Schema. Wolverine (planejado) cuidará de outbox, inbox, retry e dead-letter.
+Apache Kafka 4.4, JSON e JSON Schema. Wolverine cuida de outbox, inbox, retry e dead-letter.
 
 ## Como executar
 
 Para subir o Kafka local, na raiz do repositório (com o `.env` preenchido):
 
 ```powershell
-docker compose up -d kafka
+docker compose up -d kafka kafka-topics
 ```
 
-Os schemas e exemplos são arquivos estáticos; a validação no CI ainda não foi configurada.
+Os testes validam os exemplos contra os schemas, e o evento publicado de verdade contra o schema dele:
+
+```powershell
+dotnet test --solution Inkora.slnx
+```
 
 ## Arquitetura
 

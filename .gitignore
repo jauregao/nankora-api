@@ -480,3 +480,10 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Testes de comportamento
+e2e/node_modules/
+e2e/report/
+e2e/results/
+e2e/logs/
+e2e/summary.md

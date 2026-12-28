@@ -2,7 +2,7 @@
 
 Back-end da Inkora. O front-end fica no repositório [inkora-web](https://github.com/jauregao/inkora-web).
 
-> **Estado atual:** os projetos têm só o boilerplate dos templates. As tecnologias planejadas, as decisões e o diagrama abaixo descrevem a arquitetura alvo.
+> **Estado atual:** a fundação está pronta, com um fluxo de ponta a ponta: o cliente cria uma reserva pelo gateway, o Booking publica `BookingRequested` pelo outbox, o Notification envia o e-mail e o tatuador faz login e vê só as próprias reservas. Orçamento, comprovante, exclusion constraint na agenda, `Idempotency-Key` e o assistente ainda não existem. O diagrama abaixo é a arquitetura alvo.
 
 ## Objetivo
 
@@ -21,33 +21,37 @@ Plataforma multi-tenant de orçamento e agenda para tatuadores: o cliente calcul
 
 ## Tecnologias
 
-| Área | Já no repositório | Planejado |
+| Área | Em uso | Planejado |
 |---|---|---|
-| Aplicação | .NET 10, ASP.NET Core, Worker Service, OpenAPI | YARP, Wolverine |
-| Dados | PostgreSQL 18 com pgvector (Compose) | Row-Level Security, exclusion constraint |
-| Mensageria | Kafka 4.4 (Compose) | Outbox, inbox, retry, dead-letter |
-| Identidade | Keycloak 26.8 (Compose) | OIDC com BFF, link mágico |
-| Observabilidade | | OpenTelemetry, Grafana |
-| Arquivos e e-mail | | Cloudflare R2 (SeaweedFS local), Resend ou Brevo |
-| Testes e entrega | | Testcontainers, k6, CI/CD, deploy por serviço na VPS |
+| Aplicação | .NET 10, ASP.NET Core, Worker Service, YARP 2.3, Wolverine 6 | OpenAPI |
+| Dados | PostgreSQL 18 com pgvector, EF Core 10, Row-Level Security | Exclusion constraint |
+| Mensageria | Kafka 4.4, outbox, inbox, retry e dead-letter | Runbook de reprocessamento |
+| Identidade | Keycloak 26.8, OIDC com PKCE e BFF, client credentials entre serviços | Renovação de sessão, link mágico |
+| Observabilidade | OpenTelemetry e Grafana (imagem `otel-lgtm`) | Alertas, Grafana Cloud |
+| Arquivos e e-mail | MailKit (SMTP) e Mailpit local | Cloudflare R2 (SeaweedFS local), Resend ou Brevo |
+| Testes e entrega | xUnit, Testcontainers, GitHub Actions (build e testes) | k6, deploy por serviço na VPS |
+
+Wolverine fica na versão 6: a 7 exige Npgsql 11, que o provedor do EF Core 10 não acompanha.
 
 ## Como executar
 
-Requer .NET 10 SDK e Docker.
+Requer .NET 10 SDK e Docker Desktop.
 
-1. Crie o `.env` e preencha as duas senhas:
+1. Crie o `.env` e preencha todas as variáveis com senhas de desenvolvimento, só com letras e números:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-2. Suba PostgreSQL, Kafka e Keycloak:
+2. Suba a infraestrutura:
 
 ```powershell
 docker compose up -d
 ```
 
-3. Rode cada serviço em um terminal:
+Os bancos e usuários só são criados quando o volume do PostgreSQL está vazio. Se você já tinha um volume antigo deste projeto, apague-o antes com `docker compose down -v` (isso apaga os dados locais).
+
+3. Rode cada serviço em um terminal, a partir da raiz. Os serviços leem o `.env`, e o Booking aplica as migrações ao iniciar.
 
 ```powershell
 dotnet run --project src/Inkora.Booking
@@ -61,7 +65,56 @@ dotnet run --project src/Inkora.Gateway
 dotnet run --project src/Inkora.Notification
 ```
 
-Por enquanto os serviços não se conectam à infraestrutura nem entre si, então rodam mesmo sem os passos 1 e 2. Para conferir, abra `http://localhost:5292/weatherforecast` (Booking) e `http://localhost:5253` (Gateway).
+4. Crie uma reserva para a tatuadora de teste `ana`:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:5253/v1/public/ana/bookings -ContentType application/json -Body (@{ clientName = 'Cliente Teste'; clientEmail = 'cliente@inkora.test'; startsAt = (Get-Date).AddDays(7).ToString('o'); endsAt = (Get-Date).AddDays(7).AddHours(3).ToString('o') } | ConvertTo-Json)
+```
+
+5. Confira o resultado:
+
+| Onde | O que ver |
+|---|---|
+| http://localhost:8025 | O e-mail enviado ao cliente (Mailpit) |
+| http://localhost:5253/bff/login | Login com `ana` ou `bruno` e a senha `DEV_USER_PASSWORD` |
+| http://localhost:5253/v1/bookings | As reservas de quem está logado |
+| http://localhost:3000 | Grafana: o trace vai do gateway ao envio do e-mail |
+
+### Testes
+
+Precisam só do Docker: sobem PostgreSQL e Kafka próprios.
+
+```powershell
+dotnet test --solution Inkora.slnx
+```
+
+### Testes de comportamento
+
+Playwright contra o ambiente completo: login pela tela do Keycloak, chamadas pelo gateway, e-mails no Mailpit e o trace no Grafana. Os testes ligam e desligam os serviços sozinhos; pare os que estiverem rodando antes.
+
+```powershell
+docker compose up -d
+```
+
+```powershell
+dotnet build Inkora.slnx
+```
+
+```powershell
+cd e2e; npm ci; npx playwright install chromium; npm test
+```
+
+No CI eles rodam a cada pull request. O relatório, com vídeos, capturas e traces, fica como artifact da execução e é ligado num comentário do PR.
+
+## Rotas
+
+| Rota no gateway | Quem acessa |
+|---|---|
+| `POST /v1/public/{slug}/bookings` | Qualquer pessoa, com limite de 30 por minuto por IP |
+| `GET /v1/bookings` | Tatuador logado |
+| `GET /bff/login`, `/bff/user`, `/bff/logout` | Sessão |
+
+Requisições que alteram dados com sessão aberta precisam do cabeçalho `X-CSRF`. O Booking tem ainda `/internal/...`, só para outros serviços, que o gateway não encaminha. O slug é resolvido no Booking; o gateway só repassa.
 
 ## Arquitetura
 

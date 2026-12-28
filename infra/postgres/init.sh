@@ -1,0 +1,23 @@
+#!/bin/bash
+# Roda uma única vez, quando o volume do PostgreSQL está vazio.
+# Um banco por serviço. A aplicação não é dona das tabelas, para o Row-Level Security valer.
+set -eo pipefail
+
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
+  -v booking_owner_pw="$BOOKING_OWNER_PASSWORD" \
+  -v booking_app_pw="$BOOKING_APP_PASSWORD" \
+  -v notification_pw="$NOTIFICATION_DB_PASSWORD" <<'SQL'
+CREATE ROLE booking_owner LOGIN PASSWORD :'booking_owner_pw';
+CREATE ROLE booking_app LOGIN PASSWORD :'booking_app_pw';
+CREATE ROLE notification_app LOGIN PASSWORD :'notification_pw';
+
+CREATE DATABASE inkora_booking OWNER booking_owner;
+CREATE DATABASE inkora_notification OWNER notification_app;
+REVOKE CONNECT ON DATABASE inkora_booking, inkora_notification FROM PUBLIC;
+GRANT CONNECT ON DATABASE inkora_booking TO booking_app;
+
+\connect inkora_booking
+-- Tabelas do outbox do Wolverine, fora do schema de negócio.
+CREATE SCHEMA wolverine AUTHORIZATION booking_app;
+GRANT USAGE ON SCHEMA public TO booking_app;
+SQL
