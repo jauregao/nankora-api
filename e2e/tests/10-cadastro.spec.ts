@@ -62,6 +62,7 @@ test.describe('Cadastro: caminho feliz', () => {
     });
 
     await register(page, email);
+    await expect(page.getByRole('heading', { name: 'Verificação de email' })).toBeVisible();
     await info.attach('confirme o e-mail', { body: await page.screenshot(), contentType: 'image/png' });
     await confirmEmail(page, request, email);
 
