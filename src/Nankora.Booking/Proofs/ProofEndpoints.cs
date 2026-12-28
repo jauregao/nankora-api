@@ -1,3 +1,4 @@
+using Nankora.Booking.Studio;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Mvc;
@@ -114,7 +115,7 @@ public static class ProofEndpoints
     private static async Task<IResult> DownloadAsync(
         Guid bookingId, ClaimsPrincipal user, BookingDbContext db, ProofStorage storage, HttpContext http, CancellationToken ct)
     {
-        if (!Guid.TryParse(user.FindFirstValue("tenant_id"), out var tenantId))
+        if (await db.StudioOfAsync(user, ct) is not { } tenantId)
             return Results.Forbid();
 
         await using var transaction = await db.BeginTenantTransactionAsync(tenantId, ct);

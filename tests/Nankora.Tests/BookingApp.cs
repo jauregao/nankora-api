@@ -64,7 +64,10 @@ public class BookingApp : WebApplicationFactory<BookingDbContext>, IAsyncLifetim
         await admin.CreateTopicsAsync([new TopicSpecification { Name = "booking.events", NumPartitions = 3, ReplicationFactor = 1 }]);
     }
 
-    public HttpClient ClientFor(Guid tenantId) => ClientWith(new Claim("tenant_id", tenantId.ToString()));
+    /// <summary>Cliente logado como o tatuador daquele estúdio.</summary>
+    public HttpClient ClientFor(Guid tenantId) => ClientWith(
+        new Claim("sub", tenantId == Ana ? "a1000000-0000-4000-8000-000000000001" : "a1000000-0000-4000-8000-000000000002"),
+        new Claim("roles", "tatuador"));
 
     public HttpClient ClientWith(params Claim[] claims)
     {

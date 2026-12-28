@@ -165,12 +165,34 @@ public class StudioTests(BookingApp app) : IClassFixture<BookingApp>
     }
 
     [Theory]
+    [InlineData("/v1/studio/me")]
     [InlineData("/v1/studio/profile")]
     [InlineData("/v1/studio/price-table")]
     public async Task Rotas_do_estudio_exigem_um_tatuador(string path)
     {
         Assert.Equal(HttpStatusCode.Unauthorized, (await app.CreateClient().GetAsync(path, Ct)).StatusCode);
-        var semTenant = app.ClientWith(new Claim("sub", "alguem"));
-        Assert.Equal(HttpStatusCode.Forbidden, (await semTenant.GetAsync(path, Ct)).StatusCode);
+        var semPapel = app.ClientWith(new Claim("sub", "a1000000-0000-4000-8000-000000000001"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await semPapel.GetAsync(path, Ct)).StatusCode);
+        var semEstudio = app.ClientWith(new Claim("sub", "alguem"), new Claim("roles", "tatuador"));
+        var recusa = await semEstudio.GetAsync(path, Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, recusa.StatusCode);
+        Assert.Equal("application/problem+json", recusa.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task Corpo_ilegivel_recebe_400()
+    {
+        var body = new StringContent("{ isso nao e json", System.Text.Encoding.UTF8, "application/json");
+        var response = await app.ClientFor(BookingApp.Ana).PutAsync("/v1/studio/profile", body, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Cada_tatuador_ve_o_proprio_estudio()
+    {
+        var ana = await app.ClientFor(BookingApp.Ana).GetFromJsonAsync<MyStudio>("/v1/studio/me", Ct);
+        var bruno = await app.ClientFor(BookingApp.Bruno).GetFromJsonAsync<MyStudio>("/v1/studio/me", Ct);
+        Assert.Equal("ana", ana!.Slug);
+        Assert.Equal("bruno", bruno!.Slug);
     }
 }

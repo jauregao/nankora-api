@@ -181,9 +181,11 @@ Os bancos ficam na mesma instância PostgreSQL. Todos os serviços enviarão tra
 | Exclusion constraint na agenda | Impede double booking no banco | [0006](docs/adr/0006-agenda-sem-double-booking.md) |
 | Comprovante em vez de pagamento | A plataforma não lida com dinheiro | [0007](docs/adr/0007-comprovante-sem-pagamento.md) |
 | Dados pessoais fora dos eventos | O Kafka guarda histórico | [0014](docs/adr/0014-dados-pessoais-fora-dos-eventos.md) |
+| Estúdio pelo usuário logado, e não por claim | Permite cadastro aberto sem escrever no Keycloak | [0016](docs/adr/0016-estudio-pelo-usuario.md) |
 | Docker Compose numa VPS | Menos operação; Kubernetes fica para depois | [0010](docs/adr/0010-hospedagem-e-recuperacao.md) |
 
 ## Documentação
 
 - [Decisões de arquitetura](docs/adr/README.md)
+- [Contrato da API](docs/api/README.md)
 - [Contratos de eventos](docs/events/README.md)
