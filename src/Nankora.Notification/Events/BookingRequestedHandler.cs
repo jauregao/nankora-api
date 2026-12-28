@@ -32,7 +32,8 @@ public class BookingRequestedHandler
              Olá, {contact.ClientName}.
 
              Seu pedido de reserva com {contact.TattooerName} para {Local(message.StartsAt)} foi registrado.
-             Envie o comprovante até {Local(message.ProofDeadline)}. O link de envio ainda será implementado.
+             Envie o comprovante do sinal até {Local(message.ProofDeadline)} por este link, que é só seu:
+             {contact.ProofLink}
              """), ct);
 
         await sentEmails.AddAsync(message.EventId, ct);

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
 using Nankora.Notification.Email;
 using Nankora.Notification.Events;
 
@@ -21,6 +22,7 @@ public class NotificationTests
         Assert.Equal("cliente@nankora.test", email.To);
         // 17:00 UTC no exemplo são 14:00 em São Paulo.
         Assert.Contains("10/02/2027 às 14:00", email.Body);
+        Assert.Contains("http://web.test/comprovante#token", email.Body);
     }
 
     [Fact]
@@ -39,10 +41,23 @@ public class NotificationTests
         Assert.Contains("foi liberado", email.Body);
     }
 
+    [Fact]
+    public async Task Comprovante_enviado_avisa_o_tatuador_sem_anexo()
+    {
+        var message = JsonSerializer.Deserialize<ProofSubmitted>(
+            File.ReadAllText(Repository.File("docs/events/examples/ProofSubmitted.json")), JsonSerializerOptions.Web)!;
+        var sender = new FakeSender();
+
+        await ProofSubmittedHandler.Handle(message, new FakeContacts(), sender, new FakeSentEmails(),
+            new ConfigurationBuilder().Build(), TestContext.Current.CancellationToken);
+
+        Assert.Equal("ana@nankora.test", Assert.Single(sender.Sent).To);
+    }
+
     private sealed class FakeContacts : IBookingContacts
     {
         public Task<BookingContact> GetAsync(Guid tenantId, Guid bookingId, CancellationToken ct) =>
-            Task.FromResult(new BookingContact("Cliente", "cliente@nankora.test", "Ana Tattoo", "ana@nankora.test"));
+            Task.FromResult(new BookingContact("Cliente", "cliente@nankora.test", "Ana Tattoo", "ana@nankora.test", "http://web.test/comprovante#token"));
     }
 
     private sealed class FakeSender : IEmailSender
