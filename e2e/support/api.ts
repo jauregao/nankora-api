@@ -49,7 +49,10 @@ export async function emailsTo(request: APIRequestContext, address: string) {
 }
 
 export async function waitForEmail(request: APIRequestContext, address: string, timeout = 90_000) {
-  await expect.poll(async () => (await emailsTo(request, address)).length, { timeout }).toBeGreaterThan(0);
+  // Um Mailpit que acabou de voltar recusa conexões por um instante: erro aqui conta como "ainda não chegou".
+  await expect
+    .poll(() => emailsTo(request, address).then((messages) => messages.length, () => 0), { timeout })
+    .toBeGreaterThan(0);
   return (await emailsTo(request, address))[0];
 }
 
