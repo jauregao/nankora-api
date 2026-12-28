@@ -23,6 +23,22 @@ public class NotificationTests
         Assert.Contains("10/02/2027 às 14:00", email.Body);
     }
 
+    [Fact]
+    public async Task Reserva_expirada_avisa_o_cliente_uma_vez()
+    {
+        var message = JsonSerializer.Deserialize<BookingExpired>(
+            File.ReadAllText(Repository.File("docs/events/examples/BookingExpired.json")), JsonSerializerOptions.Web)!;
+        var sender = new FakeSender();
+        var sent = new FakeSentEmails();
+
+        for (var delivery = 0; delivery < 2; delivery++)
+            await BookingExpiredHandler.Handle(message, new FakeContacts(), sender, sent, TestContext.Current.CancellationToken);
+
+        var email = Assert.Single(sender.Sent);
+        Assert.Equal("cliente@nankora.test", email.To);
+        Assert.Contains("foi liberado", email.Body);
+    }
+
     private sealed class FakeContacts : IBookingContacts
     {
         public Task<BookingContact> GetAsync(Guid tenantId, Guid bookingId, CancellationToken ct) =>

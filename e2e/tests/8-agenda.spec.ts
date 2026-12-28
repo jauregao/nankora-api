@@ -47,8 +47,33 @@ test.describe('Agenda: casos de borda', () => {
     expect((await post(request, info, url, payload(), headers)).status).toBe(422);
   });
 
-  test.fixme('reserva sem comprovante libera o horário depois do prazo (próxima entrega)', async () => {});
   test.fixme('intervalo de limpeza entre sessões ainda não é reservado (ADR 0006)', async () => {});
+});
+
+test.describe('Agenda: expiração', () => {
+  // Prazo de segundos em vez de 2 horas, só enquanto este teste roda.
+  test.beforeAll(async ({ stack }) => {
+    process.env.Bookings__ProofDeadline = '00:00:05';
+    process.env.Bookings__ExpirationInterval = '00:00:01';
+    await stack.restart('Booking');
+  });
+  test.afterAll(async ({ stack }) => {
+    delete process.env.Bookings__ProofDeadline;
+    delete process.env.Bookings__ExpirationInterval;
+    await stack.restart('Booking');
+  });
+
+  test('sem comprovante no prazo, o cliente é avisado e o horário volta a ficar livre', async ({ request }, info) => {
+    const data = payload();
+    expect((await post(request, info, url, data)).status).toBe(201);
+    expect((await post(request, info, url, data)).status).toBe(409);
+
+    await expect
+      .poll(async () => (await emailsTo(request, data.clientEmail)).map((m) => m.Subject), { timeout: 90_000 })
+      .toContain('Seu pedido de reserva expirou');
+
+    expect((await post(request, info, url, { ...data, clientEmail: `outro-${data.clientEmail}` })).status).toBe(201);
+  });
 });
 
 test.describe('Agenda: telas', () => {

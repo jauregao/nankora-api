@@ -4,7 +4,7 @@
 
 Definir os eventos que o Booking publica e o Notification consome, para os dois evoluírem sem quebrar um ao outro.
 
-> **Estado atual:** `BookingRequested` é publicado pelo Booking e consumido pelo Notification. Os outros eventos têm só o contrato.
+> **Estado atual:** `BookingRequested` e `BookingExpired` são publicados pelo Booking e consumidos pelo Notification. Os outros eventos têm só o contrato.
 
 ## Tecnologias
 

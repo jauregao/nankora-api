@@ -45,6 +45,7 @@ public static class BookingEndpoints
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
         IDbContextOutbox<BookingDbContext> outbox,
         TimeProvider clock,
+        IConfiguration configuration,
         CancellationToken ct)
     {
         var now = clock.GetUtcNow();
@@ -68,7 +69,7 @@ public static class BookingEndpoints
             StartsAt = request.StartsAt.ToUniversalTime(),
             EndsAt = request.EndsAt.ToUniversalTime(),
             Status = "AguardandoComprovante",
-            ProofDeadline = now.AddHours(2),
+            ProofDeadline = now + configuration.GetValue("Bookings:ProofDeadline", TimeSpan.FromHours(2)),
             CreatedAt = now
         };
 
