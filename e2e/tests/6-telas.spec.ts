@@ -2,7 +2,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { emailsTo, mailpit, payload, uniqueEmail, waitForEmail } from '../support/api.ts';
 import { env, expect, test } from '../support/stack.ts';
 
-// Pelas telas do inkora-web, servidas pelo Angular com o proxy para o gateway.
+// Pelas telas do nankora-web, servidas pelo Angular com o proxy para o gateway.
 test.use({ baseURL: 'http://localhost:4200', timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
 
 const submit = (page: Page) => page.getByRole('button', { name: 'Reservar' }).click();

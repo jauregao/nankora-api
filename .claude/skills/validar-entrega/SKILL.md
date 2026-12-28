@@ -1,6 +1,6 @@
 ---
 name: validar-entrega
-description: Entrega uma funcionalidade pronta do Inkora. Escreve e valida os testes, faz commit em branch nova, push e pull request, espera o CI, baixa o zip de evidências e abre o relatório do Playwright no navegador. Use quando o usuário digitar /validar-entrega, depois de implementar uma funcionalidade.
+description: Entrega uma funcionalidade pronta do Nankora. Escreve e valida os testes, faz commit em branch nova, push e pull request, espera o CI, baixa o zip de evidências e abre o relatório do Playwright no navegador. Use quando o usuário digitar /validar-entrega, depois de implementar uma funcionalidade.
 disable-model-invocation: true
 argument-hint: "[o que foi implementado]"
 ---
@@ -13,7 +13,7 @@ Rodar esta skill autoriza: criar branch, commit, push, abrir ou atualizar o PR e
 
 Antes de começar, confirme que `gh auth status` passa e que o Docker está rodando.
 
-Os caminhos e comandos abaixo partem da raiz do repositório `inkora-api` (`D:\arquivos\PROJETOS\sistema-tatuadores\inkora-api`). Se a sessão estiver em outra pasta, entre nela primeiro.
+Os caminhos e comandos abaixo partem da raiz do repositório `nankora-api` (`D:\arquivos\PROJETOS\sistema-tatuadores\nankora-api`). Se a sessão estiver em outra pasta, entre nela primeiro.
 
 ## 1. Entender o que foi implementado
 
@@ -32,11 +32,11 @@ As evidências são geradas pelo CI, como artifact do GitHub ligado ao PR. Isso 
 
 Trabalhe num branch que não seja o `main` (crie `feat/<assunto>` se preciso).
 
-- **Integração e unidade** em `tests/Inkora.Tests`: regras, isolamento por tenant e contratos de eventos (`docs/events`).
+- **Integração e unidade** em `tests/Nankora.Tests`: regras, isolamento por tenant e contratos de eventos (`docs/events`).
 - **Comportamento** em `e2e/tests`: um `test.describe` por critério, com os nomes em português e legíveis, porque viram a tabela do comentário do PR. Reaproveite `e2e/support`.
 - **Casos de borda:** leia o código novo procurando entradas que ele aceita e não deveria. Na Fundação isso achou duas falhas reais de validação. Se achar uma falha, corrija o produto e avise o usuário.
 - **Limitações conhecidas** entram como `test.fixme`, para o relatório não parecer cobrir o que não cobre.
-- **Telas:** se a funcionalidade tem interface no `inkora-web`, teste pela interface (`e2e/tests/6-telas.spec.ts` é o exemplo). O CI baixa o branch do `inkora-web` com o **mesmo nome** do branch da API; use o mesmo nome nos dois, faça push do web primeiro e, no fim, faça o merge do web antes do da API.
+- **Telas:** se a funcionalidade tem interface no `nankora-web`, teste pela interface (`e2e/tests/6-telas.spec.ts` é o exemplo). O CI baixa o branch do `nankora-web` com o **mesmo nome** do branch da API; use o mesmo nome nos dois, faça push do web primeiro e, no fim, faça o merge do web antes do da API.
 
 Rode tudo localmente, com os serviços parados (os testes os ligam sozinhos):
 
@@ -45,7 +45,7 @@ docker compose up -d
 ```
 
 ```powershell
-dotnet test --solution Inkora.slnx
+dotnet test --solution Nankora.slnx
 ```
 
 ```powershell
@@ -64,7 +64,7 @@ O corpo do PR tem: o que muda, o que ficou fora, o critério de pronto combinado
 
 ## 5. Esperar o CI, baixar o zip e abrir o relatório
 
-Rode na raiz do `inkora-api`, **em segundo plano**, porque o script espera o CI e depois fica servindo o relatório:
+Rode na raiz do `nankora-api`, **em segundo plano**, porque o script espera o CI e depois fica servindo o relatório:
 
 ```powershell
 node .claude/skills/validar-entrega/scripts/evidencias.mjs

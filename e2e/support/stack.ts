@@ -15,7 +15,7 @@ export const env = Object.fromEntries(
 type Name = 'Booking' | 'Notification' | 'Gateway' | 'Web';
 
 /** O front fica no outro repositório: ao lado deste na máquina; no CI, onde WEB_DIR apontar. */
-const webDir = process.env.WEB_DIR ?? `${root}../inkora-web`;
+const webDir = process.env.WEB_DIR ?? `${root}../nankora-web`;
 
 const services: Record<Name, { url?: string; ready: RegExp }> = {
   Booking: { url: 'http://localhost:5292', ready: /Application started/ },
@@ -38,8 +38,8 @@ export class Stack {
             cwd: webDir,
             env: { ...process.env, NG_CLI_ANALYTICS: 'false' },
           })
-        : spawn('dotnet', [`bin/Debug/net10.0/Inkora.${name}.dll`], {
-            cwd: `${root}src/Inkora.${name}`,
+        : spawn('dotnet', [`bin/Debug/net10.0/Nankora.${name}.dll`], {
+            cwd: `${root}src/Nankora.${name}`,
             env: {
               ...process.env,
               ASPNETCORE_ENVIRONMENT: 'Development',

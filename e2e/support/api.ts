@@ -4,7 +4,7 @@ import { env, expect } from './stack.ts';
 
 export const mailpit = 'http://localhost:8025';
 
-export const uniqueEmail = () => `cliente-${randomUUID().slice(0, 8)}@inkora.test`;
+export const uniqueEmail = () => `cliente-${randomUUID().slice(0, 8)}@nankora.test`;
 
 export function payload(overrides: Record<string, unknown> = {}, daysAhead = 9, hours = 3) {
   const start = new Date(Date.now() + daysAhead * 86_400_000);

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>dotnet-Nankora.Notification-9c54ef0a-f061-44f7-9fb0-1e13c5c29104</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MailKit" Version="5.2.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.16" />
+    <PackageReference Include="Npgsql" Version="10.0.4" />
+    <PackageReference Include="Npgsql.OpenTelemetry" Version="10.0.4" />
+    <PackageReference Include="WolverineFx" Version="6.68.4" />
+    <PackageReference Include="WolverineFx.Kafka" Version="6.68.4" />
+    <PackageReference Include="WolverineFx.Postgresql" Version="6.68.4" />
+    <PackageReference Include="WolverineFx.RuntimeCompilation" Version="6.68.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Nankora.ServiceDefaults\Nankora.ServiceDefaults.csproj" />
+  </ItemGroup>
+</Project>

@@ -21,7 +21,7 @@ docker compose up -d kafka kafka-topics
 Os testes validam os exemplos contra os schemas, e o evento publicado de verdade contra o schema dele:
 
 ```powershell
-dotnet test --solution Inkora.slnx
+dotnet test --solution Nankora.slnx
 ```
 
 ## Arquitetura

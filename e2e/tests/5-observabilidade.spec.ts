@@ -29,12 +29,12 @@ test.describe('Observabilidade', () => {
         },
         { timeout: 60_000 },
       )
-      .toEqual(['inkora-booking', 'inkora-gateway', 'inkora-notification']);
+      .toEqual(['nankora-booking', 'nankora-gateway', 'nankora-notification']);
 
     const panes = { a: { datasource: 'tempo', queries: [{ refId: 'A', queryType: 'traceql', query: traceId }], range: { from: 'now-1h', to: 'now' } } };
     await page.setViewportSize({ width: 1600, height: 2000 });
     await page.goto(`http://localhost:3000/explore?schemaVersion=1&orgId=1&panes=${encodeURIComponent(JSON.stringify(panes))}`);
-    await expect(page.getByText('inkora-notification').first()).toBeVisible();
+    await expect(page.getByText('nankora-notification').first()).toBeVisible();
     await info.attach('trace no Grafana', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });

@@ -24,12 +24,12 @@ jobs:
           sed 's/=$/=somente-ci/' .env.example > .env
           docker compose config --quiet
 
-      - run: dotnet restore Inkora.slnx
+      - run: dotnet restore Nankora.slnx
 
-      - run: dotnet build Inkora.slnx --no-restore -warnaserror
+      - run: dotnet build Nankora.slnx --no-restore -warnaserror
 
       # Testes de integração sobem PostgreSQL e Kafka com Testcontainers; inclui os contratos de eventos.
-      - run: dotnet test --solution Inkora.slnx --no-build
+      - run: dotnet test --solution Nankora.slnx --no-build
 
   e2e:
     needs: build-and-test
@@ -45,17 +45,17 @@ jobs:
         with:
           global-json-file: global.json
 
-      # O front é privado: a chave é uma deploy key só de leitura do inkora-web.
-      - name: Baixar o front (inkora-web)
+      # O front é privado: a chave é uma deploy key só de leitura do nankora-web.
+      - name: Baixar o front (nankora-web)
         uses: actions/checkout@v7
         with:
-          repository: jauregao/inkora-web
+          repository: jauregao/nankora-web
           ssh-key: ${{ secrets.WEB_DEPLOY_KEY }}
-          path: inkora-web
+          path: nankora-web
 
       # Mudança que atravessa os dois repositórios usa o mesmo nome de branch; sem ele, vale o main do web.
       - name: Usar o branch correspondente do front
-        working-directory: inkora-web
+        working-directory: nankora-web
         env:
           BRANCH: ${{ github.head_ref }}
         run: |
@@ -68,10 +68,10 @@ jobs:
           cache: npm
           cache-dependency-path: |
             e2e/package-lock.json
-            inkora-web/package-lock.json
+            nankora-web/package-lock.json
 
       - name: Testes e build do front
-        working-directory: inkora-web
+        working-directory: nankora-web
         run: |
           npm ci
           npm test -- --watch=false
@@ -90,15 +90,15 @@ jobs:
       - name: Subir a infraestrutura
         run: |
           docker compose up -d
-          timeout 180 bash -c 'until curl -sf http://localhost:8080/realms/inkora > /dev/null; do sleep 3; done'
+          timeout 180 bash -c 'until curl -sf http://localhost:8080/realms/nankora > /dev/null; do sleep 3; done'
           timeout 120 bash -c 'until curl -sf http://localhost:3000/api/health > /dev/null; do sleep 3; done'
 
-      - run: dotnet build Inkora.slnx
+      - run: dotnet build Nankora.slnx
 
       - name: Testes de comportamento (Playwright)
         working-directory: e2e
         env:
-          WEB_DIR: ${{ github.workspace }}/inkora-web
+          WEB_DIR: ${{ github.workspace }}/nankora-web
         run: |
           npm ci
           npx playwright install --with-deps chromium
@@ -130,7 +130,7 @@ jobs:
           {
             cat e2e/summary.md
             echo
-            echo "Commit testado: $COMMIT · front (inkora-web): $WEB_COMMIT"
+            echo "Commit testado: $COMMIT · front (nankora-web): $WEB_COMMIT"
             echo
             echo "**Evidências:** [baixar o relatório]($ARTIFACT) · [execução no Actions]($RUN)"
             echo

@@ -1,6 +1,6 @@
-# inkora-api
+# nankora-api
 
-Back-end da Inkora. O front-end fica no repositório [inkora-web](https://github.com/jauregao/inkora-web).
+Back-end da Nankora. O front-end fica no repositório [nankora-web](https://github.com/jauregao/nankora-web).
 
 > **Estado atual:** a fundação está pronta, com um fluxo de ponta a ponta: o cliente cria uma reserva pelo gateway, o Booking publica `BookingRequested` pelo outbox, o Notification envia o e-mail e o tatuador faz login e vê só as próprias reservas. Orçamento, comprovante, exclusion constraint na agenda, `Idempotency-Key` e o assistente ainda não existem. O diagrama abaixo é a arquitetura alvo.
 
@@ -14,9 +14,9 @@ Plataforma multi-tenant de orçamento e agenda para tatuadores: o cliente calcul
 
 | Projeto | Papel | Porta local |
 |---|---|---|
-| `src/Inkora.Gateway` | Gateway e BFF | 5253 |
-| `src/Inkora.Booking` | Perfil, preços e orçamento (módulo Studio), agenda, reserva e comprovante | 5292 |
-| `src/Inkora.Notification` | Consumidor dos eventos e envio de e-mails | sem HTTP |
+| `src/Nankora.Gateway` | Gateway e BFF | 5253 |
+| `src/Nankora.Booking` | Perfil, preços e orçamento (módulo Studio), agenda, reserva e comprovante | 5292 |
+| `src/Nankora.Notification` | Consumidor dos eventos e envio de e-mails | sem HTTP |
 | Assistant (ainda não criado) | Chat e RAG | a definir |
 
 ## Tecnologias
@@ -54,21 +54,21 @@ Os bancos e usuários só são criados quando o volume do PostgreSQL está vazio
 3. Rode cada serviço em um terminal, a partir da raiz. Os serviços leem o `.env`, e o Booking aplica as migrações ao iniciar.
 
 ```powershell
-dotnet run --project src/Inkora.Booking
+dotnet run --project src/Nankora.Booking
 ```
 
 ```powershell
-dotnet run --project src/Inkora.Gateway
+dotnet run --project src/Nankora.Gateway
 ```
 
 ```powershell
-dotnet run --project src/Inkora.Notification
+dotnet run --project src/Nankora.Notification
 ```
 
 4. Crie uma reserva para a tatuadora de teste `ana`:
 
 ```powershell
-Invoke-RestMethod -Method Post -Uri http://localhost:5253/v1/public/ana/bookings -ContentType application/json -Body (@{ clientName = 'Cliente Teste'; clientEmail = 'cliente@inkora.test'; startsAt = (Get-Date).AddDays(7).ToString('o'); endsAt = (Get-Date).AddDays(7).AddHours(3).ToString('o') } | ConvertTo-Json)
+Invoke-RestMethod -Method Post -Uri http://localhost:5253/v1/public/ana/bookings -ContentType application/json -Body (@{ clientName = 'Cliente Teste'; clientEmail = 'cliente@nankora.test'; startsAt = (Get-Date).AddDays(7).ToString('o'); endsAt = (Get-Date).AddDays(7).AddHours(3).ToString('o') } | ConvertTo-Json)
 ```
 
 5. Confira o resultado:
@@ -85,12 +85,12 @@ Invoke-RestMethod -Method Post -Uri http://localhost:5253/v1/public/ana/bookings
 Precisam só do Docker: sobem PostgreSQL e Kafka próprios.
 
 ```powershell
-dotnet test --solution Inkora.slnx
+dotnet test --solution Nankora.slnx
 ```
 
 ### Testes de comportamento
 
-Os testes das telas usam o [inkora-web](https://github.com/jauregao/inkora-web) clonado ao lado deste repositório (ou onde `WEB_DIR` apontar), com `npm ci` feito. No CI ele é baixado com uma deploy key só de leitura, guardada no segredo `WEB_DEPLOY_KEY`, no branch de mesmo nome, se houver.
+Os testes das telas usam o [nankora-web](https://github.com/jauregao/nankora-web) clonado ao lado deste repositório (ou onde `WEB_DIR` apontar), com `npm ci` feito. No CI ele é baixado com uma deploy key só de leitura, guardada no segredo `WEB_DEPLOY_KEY`, no branch de mesmo nome, se houver.
 
 Playwright contra o ambiente completo: login pela tela do Keycloak, chamadas pelo gateway, e-mails no Mailpit e o trace no Grafana. Os testes ligam e desligam os serviços sozinhos; pare os que estiverem rodando antes.
 
@@ -99,7 +99,7 @@ docker compose up -d
 ```
 
 ```powershell
-dotnet build Inkora.slnx
+dotnet build Nankora.slnx
 ```
 
 ```powershell
@@ -110,7 +110,7 @@ No CI eles rodam a cada pull request. O relatório, com vídeos, capturas e trac
 
 ## Rotas
 
-Para usar pelas telas, rode o [inkora-web](https://github.com/jauregao/inkora-web) com estes serviços no ar. O realm do Keycloak precisa ser reimportado se o contêiner já existia: `docker compose up -d --force-recreate keycloak`.
+Para usar pelas telas, rode o [nankora-web](https://github.com/jauregao/nankora-web) com estes serviços no ar. O realm do Keycloak precisa ser reimportado se o contêiner já existia: `docker compose up -d --force-recreate keycloak`.
 
 | Rota no gateway | Quem acessa |
 |---|---|
