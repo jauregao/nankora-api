@@ -90,6 +90,8 @@ dotnet test --solution Inkora.slnx
 
 ### Testes de comportamento
 
+Os testes das telas usam o [inkora-web](https://github.com/jauregao/inkora-web) clonado ao lado deste repositório (ou onde `WEB_DIR` apontar), com `npm ci` feito. No CI ele é baixado com uma deploy key só de leitura, guardada no segredo `WEB_DEPLOY_KEY`, no branch de mesmo nome, se houver.
+
 Playwright contra o ambiente completo: login pela tela do Keycloak, chamadas pelo gateway, e-mails no Mailpit e o trace no Grafana. Os testes ligam e desligam os serviços sozinhos; pare os que estiverem rodando antes.
 
 ```powershell
@@ -108,11 +110,13 @@ No CI eles rodam a cada pull request. O relatório, com vídeos, capturas e trac
 
 ## Rotas
 
+Para usar pelas telas, rode o [inkora-web](https://github.com/jauregao/inkora-web) com estes serviços no ar. O realm do Keycloak precisa ser reimportado se o contêiner já existia: `docker compose up -d --force-recreate keycloak`.
+
 | Rota no gateway | Quem acessa |
 |---|---|
 | `POST /v1/public/{slug}/bookings` | Qualquer pessoa, com limite de 30 por minuto por IP |
 | `GET /v1/bookings` | Tatuador logado |
-| `GET /bff/login`, `/bff/user`, `/bff/logout` | Sessão |
+| `GET /bff/login`, `/bff/user`, `/bff/logout` | Sessão. `login?returnUrl=/caminho` volta para uma tela do front |
 
 Requisições que alteram dados com sessão aberta precisam do cabeçalho `X-CSRF`. O Booking tem ainda `/internal/...`, só para outros serviços, que o gateway não encaminha. O slug é resolvido no Booking; o gateway só repassa.
 

@@ -13,6 +13,8 @@ Rodar esta skill autoriza: criar branch, commit, push, abrir ou atualizar o PR e
 
 Antes de começar, confirme que `gh auth status` passa e que o Docker está rodando.
 
+Os caminhos e comandos abaixo partem da raiz do repositório `inkora-api` (`D:\arquivos\PROJETOS\sistema-tatuadores\inkora-api`). Se a sessão estiver em outra pasta, entre nela primeiro.
+
 ## 1. Entender o que foi implementado
 
 Leia o diff em relação ao `main` (inclusive o que ainda não foi commitado) e o que o usuário passou como argumento: $ARGUMENTS
@@ -34,7 +36,7 @@ Trabalhe num branch que não seja o `main` (crie `feat/<assunto>` se preciso).
 - **Comportamento** em `e2e/tests`: um `test.describe` por critério, com os nomes em português e legíveis, porque viram a tabela do comentário do PR. Reaproveite `e2e/support`.
 - **Casos de borda:** leia o código novo procurando entradas que ele aceita e não deveria. Na Fundação isso achou duas falhas reais de validação. Se achar uma falha, corrija o produto e avise o usuário.
 - **Limitações conhecidas** entram como `test.fixme`, para o relatório não parecer cobrir o que não cobre.
-- **Telas:** se a funcionalidade tem interface no `inkora-web`, teste pela interface. O CI hoje só sobe o back-end, então combine com o usuário como incluir o front antes de mexer no workflow.
+- **Telas:** se a funcionalidade tem interface no `inkora-web`, teste pela interface (`e2e/tests/6-telas.spec.ts` é o exemplo). O CI baixa o branch do `inkora-web` com o **mesmo nome** do branch da API; use o mesmo nome nos dois, faça push do web primeiro e, no fim, faça o merge do web antes do da API.
 
 Rode tudo localmente, com os serviços parados (os testes os ligam sozinhos):
 

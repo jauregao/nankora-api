@@ -92,8 +92,9 @@ app.Use(async (context, next) =>
 app.UseAuthorization();
 app.UseRateLimiter();
 
-app.MapGet("/bff/login", () => Results.Challenge(
-    new AuthenticationProperties { RedirectUri = "/bff/user" },
+// returnUrl só aceita caminho do próprio site, para o login não virar um redirecionamento aberto.
+app.MapGet("/bff/login", (string? returnUrl) => Results.Challenge(
+    new AuthenticationProperties { RedirectUri = IsLocalPath(returnUrl) ? returnUrl : "/bff/user" },
     [OpenIdConnectDefaults.AuthenticationScheme]));
 
 app.MapGet("/bff/user", (ClaimsPrincipal user) => Results.Ok(new
@@ -114,6 +115,9 @@ app.MapHealthChecks("/health");
 app.MapReverseProxy();
 
 app.Run();
+
+static bool IsLocalPath(string? path) =>
+    path is ['/', ..] && path is not ['/', '/' or '\\', ..] && !path.Any(char.IsControl);
 
 static Task Respond(HttpResponse response, int status)
 {
