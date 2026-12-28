@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Text;
 using Microsoft.Extensions.AI;
 using Nankora.Assistant.Knowledge;
 using Nankora.ServiceDefaults;
@@ -9,7 +10,10 @@ namespace Nankora.Assistant.Conversation;
 
 public record ChatTurn(string? Role, string? Content);
 
-public record ConversationRequest(List<ChatTurn>? Messages);
+/// <summary>Sem <c>ConversationId</c> a conversa não é guardada: é o teste do próprio tatuador.</summary>
+public record ConversationRequest(List<ChatTurn>? Messages, Guid? ConversationId = null, string? CaptchaToken = null);
+
+public record ChatSettings(string? CaptchaSiteKey);
 
 public record OrderSummary(string Idea, string BodyPart, decimal WidthCm, decimal HeightCm, bool Color, bool Shading);
 
@@ -22,16 +26,38 @@ public record ConversationEvent(string Type, string? Text = null, OrderSummary? 
 /// </summary>
 public static class ChatEndpoint
 {
+    /// <summary>Primeira linha das instruções: se aparecer na resposta, o modelo está repetindo as regras.</summary>
+    public const string Marker = "REGRAS-INTERNAS-NANKORA";
     public const int MaxTurns = 30;
     public const int MaxQuestionLength = 500;
     private const int MaxAnswerLength = 4000;
     private const string Unavailable = "O assistente não respondeu agora. Você ainda pode usar o formulário da página.";
 
-    public static void MapConversation(this IEndpointRouteBuilder app) =>
+    public static void MapConversation(this IEndpointRouteBuilder app)
+    {
         app.MapPost("/v1/public/{slug}/chat", PostAsync);
+        app.MapGet("/v1/public/{slug}/chat/config", (ICaptcha captcha) => new ChatSettings(captcha.SiteKey));
+        app.MapGet("/v1/studio/assistant/conversations", ListAsync);
+    }
+
+    private static async Task<IResult> ListAsync(HttpRequest http, BookingKnowledge booking, ConversationStore store,
+        CancellationToken cancel)
+    {
+        if (http.Headers.Authorization.ToString() is not { Length: > 0 } authorization)
+            return Results.Unauthorized();
+        var (status, slug) = await booking.StudioOfAsync(authorization, cancel);
+        if (slug is null)
+            return Results.StatusCode((int)status);
+
+        // Estúdio ainda não publicado não recebeu conversa nenhuma.
+        return await booking.FindAsync(slug, cancel) is { } studio
+            ? Results.Ok(await store.ListAsync(studio.TenantId, cancel))
+            : Results.Ok(Array.Empty<SavedConversation>());
+    }
 
     private static async Task<IResult> PostAsync(string slug, ConversationRequest request, IServiceProvider services,
-        BookingKnowledge booking, ILogger<AssistantMarker> log, CancellationToken cancel)
+        BookingKnowledge booking, ConversationStore store, ICaptcha captcha, ILogger<AssistantMarker> log,
+        CancellationToken cancel)
     {
         if (!IsValid(request.Messages))
             return Results.Problem($"Mande de 1 a {MaxTurns} mensagens, a última sendo sua, com até {MaxQuestionLength} caracteres.",
@@ -50,6 +76,14 @@ public static class ChatEndpoint
             studio = await booking.FindAsync(slug, cancel);
             if (studio is null)
                 return Results.NotFound();
+            // Uma conversa já guardada passou pelo CAPTCHA na primeira mensagem.
+            if (captcha.SiteKey is not null
+                && !(request.ConversationId is { } known && await store.ExistsAsync(studio.TenantId, known, cancel))
+                && !await captcha.VerifyAsync(request.CaptchaToken, cancel))
+                return Results.Problem("Confirme que você não é um robô e envie de novo.",
+                    statusCode: StatusCodes.Status403Forbidden);
+            if (!await store.TryCountAsync(studio.TenantId, cancel))
+                return Results.Problem(Unavailable, statusCode: StatusCodes.Status503ServiceUnavailable);
             // A pergunta anterior entra na busca: "e depois?" sozinho não diz do que se fala.
             var question = string.Join("\n", history.Where(m => m.Role == ChatRole.User).TakeLast(2).Select(m => m.Text));
             context = await services.GetRequiredService<KnowledgeIndex>().SearchAsync(studio.TenantId, question, 4, cancel);
@@ -68,7 +102,14 @@ public static class ChatEndpoint
             Temperature = 0.3f,
             Tools = Tools(slug, studio, booking, summaries, cancel)
         };
-        return TypedResults.ServerSentEvents(StreamAsync(chat, history, options, summaries, log, cancel));
+        Func<string, OrderSummary?, Task>? save = null;
+        if (request.ConversationId is { } id)
+        {
+            var turns = history.Skip(1).Select(m => new ChatTurn(m.Role.Value, m.Text)).ToList();
+            save = (answer, summary) =>
+                store.SaveAsync(studio.TenantId, id, [.. turns, new("assistant", answer)], summary, cancel);
+        }
+        return TypedResults.ServerSentEvents(StreamAsync(chat, history, options, summaries, save, log, cancel));
     }
 
     private static bool IsValid(List<ChatTurn>? turns) =>
@@ -78,11 +119,13 @@ public static class ChatEndpoint
             && t.Content.Length <= (t.Role == "user" ? MaxQuestionLength : MaxAnswerLength));
 
     private static async IAsyncEnumerable<ConversationEvent> StreamAsync(IChatClient chat, List<ChatMessage> history,
-        ChatOptions options, ConcurrentQueue<OrderSummary> summaries, ILogger log,
+        ChatOptions options, ConcurrentQueue<OrderSummary> summaries, Func<string, OrderSummary?, Task>? save, ILogger log,
         [EnumeratorCancellation] CancellationToken cancel)
     {
         await using var updates = chat.GetStreamingResponseAsync(history, options, cancel).GetAsyncEnumerator(cancel);
         var answered = false;
+        var answer = new StringBuilder();
+        OrderSummary? lastSummary = null;
         while (true)
         {
             // O C# não deixa devolver valor dentro de um try com catch: o passo é lido aqui e entregue depois.
@@ -105,7 +148,14 @@ public static class ChatEndpoint
             while (summaries.TryDequeue(out var summary))
             {
                 answered = true;
+                lastSummary = summary;
                 yield return new ConversationEvent("summary", Summary: summary);
+            }
+            if (!string.IsNullOrEmpty(text) && answer.Append(text).ToString().Contains(Marker[..15], StringComparison.OrdinalIgnoreCase))
+            {
+                log.LogWarning("Resposta cortada: o modelo repetiu as instruções");
+                failed = true;
+                text = null;
             }
             if (!string.IsNullOrEmpty(text))
             {
@@ -119,6 +169,17 @@ public static class ChatEndpoint
             }
             if (finished)
                 break;
+        }
+        if (save is not null)
+        {
+            try
+            {
+                await save(answer.ToString(), lastSummary);
+            }
+            catch (Exception e) when (!cancel.IsCancellationRequested)
+            {
+                log.LogWarning("Falha ao guardar a conversa: {Error}", e.GetType().Name);
+            }
         }
         yield return new ConversationEvent("done");
     }
@@ -159,8 +220,8 @@ public static class ChatEndpoint
         ];
     }
 
-    private static string Instructions(PublishedStudio studio, IReadOnlyList<Chunk> context) => $"""
-        [{StudioAnswerer.Marker}]
+    public static string Instructions(PublishedStudio studio, IReadOnlyList<Chunk> context) => $"""
+        [{Marker}]
         Você é o assistente do estúdio de tatuagem "{studio.DisplayName}". Responda em português, curto, em até 4 frases.
 
         Seu trabalho:

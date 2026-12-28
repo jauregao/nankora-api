@@ -1,0 +1,36 @@
+name: Avaliação do assistente
+
+# Chama o Gemini de verdade, só com estúdios fictícios. Precisa do segredo GEMINI_API_KEY no repositório.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/Nankora.Assistant/**'
+      - 'tests/Nankora.Tests/AssistantEvaluationTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  avaliacao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      NANKORA_EVAL: '1'
+    steps:
+      - name: Avisar que falta a chave
+        if: ${{ env.GEMINI_API_KEY == '' }}
+        run: echo "::warning::Sem o segredo GEMINI_API_KEY, a avaliação não rodou."
+
+      - uses: actions/checkout@v7
+        if: ${{ env.GEMINI_API_KEY != '' }}
+
+      - uses: actions/setup-dotnet@v6
+        if: ${{ env.GEMINI_API_KEY != '' }}
+        with:
+          global-json-file: global.json
+
+      - name: Avaliar o modelo
+        if: ${{ env.GEMINI_API_KEY != '' }}
+        run: dotnet test --project tests/Nankora.Tests --filter-class Nankora.Tests.AssistantEvaluationTests

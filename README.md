@@ -93,15 +93,13 @@ Invoke-RestMethod -Method Post -Uri http://localhost:5253/v1/public/ana/bookings
 
 ### Assistente
 
-Crie uma chave em https://aistudio.google.com/apikey e coloque em `GEMINI_API_KEY` no `.env`. Sem ela o serviço sobe e a pergunta responde 503.
+Crie uma chave em https://aistudio.google.com/apikey e coloque em `GEMINI_API_KEY` no `.env`. Sem ela o serviço sobe e o chat responde 503.
 
 ```powershell
 dotnet run --project src/Nankora.Assistant
 ```
 
-```powershell
-Invoke-RestMethod -Method Post -Uri http://localhost:5294/v1/dev/assistant/ask -ContentType application/json -Body (@{ studioId = 'corvo'; question = 'Qual o sinal?' } | ConvertTo-Json)
-```
+O chat é `POST /v1/public/{slug}/chat` ([contrato](docs/api/README.md)); na tela, fica na página do tatuador.
 
 Para usar o [OpenRouter](https://openrouter.ai/keys) no lugar do Gemini, preencha `OPENROUTER_API_KEY` e mude `ASSISTANT_PROVIDER` para `openrouter`. Ele é pago; o serviço nunca troca de provedor sozinho.
 
@@ -122,6 +120,8 @@ A avaliação contra o modelo de verdade gasta cota e só roda a pedido:
 ```powershell
 $env:NANKORA_EVAL = '1'; $env:GEMINI_API_KEY = Read-Host 'Chave' -MaskInput; dotnet test --solution Nankora.slnx
 ```
+
+A avaliação do modelo chama o Gemini de verdade e só roda com `NANKORA_EVAL=1` e `GEMINI_API_KEY`. No GitHub, o workflow `avaliacao` usa o segredo `GEMINI_API_KEY` quando o PR mexe no assistente.
 
 ### Testes
 
@@ -163,6 +163,7 @@ Para usar pelas telas, rode o [nankora-web](https://github.com/jauregao/nankora-
 | `POST /v1/public/{slug}/quotes` | Qualquer pessoa. `{ widthCm, heightCm, bodyPart, color, shading }` → `{ minPrice, maxPrice, estimatedMinutes }` |
 | `POST /v1/public/{slug}/bookings` | Qualquer pessoa. Horários com fuso. `Idempotency-Key` opcional, válida por 24 horas. `409` se o horário estiver ocupado, `422` se a chave já foi usada com outros dados |
 | `POST /v1/public/{slug}/chat` | Qualquer pessoa. Chat em streaming com o assistente ([contrato](docs/api/README.md)) |
+| `GET /v1/studio/assistant/conversations` | Tatuador. Conversas dos clientes nos últimos 30 dias |
 | `GET`, `POST /v1/public/proof` | Quem tem o link da reserva, no cabeçalho `X-Booking-Token`. Envio de JPEG, PNG ou PDF de até 5 MB, no campo `file` |
 | `POST /v1/bookings/{id}/approve`, `/reject` | Tatuador logado. `reject` pede `{ reasonCode }`: `payment_not_found`, `wrong_amount`, `unreadable` ou `other`. O cliente tem 24 horas para reenviar |
 | `GET /v1/bookings/{id}/proof` | Tatuador logado: baixa o comprovante de uma reserva sua |
@@ -230,6 +231,7 @@ Os bancos ficam na mesma instância PostgreSQL. Todos os serviços enviarão tra
 | Rascunho solto, publicação conferida | Parar no meio sem pôr dado incompleto no ar | [0019](docs/adr/0019-rascunho-e-publicacao-do-estudio.md) |
 | Cadastro e senha no Keycloak | Nenhuma senha passa pelo nosso código | [0017](docs/adr/0017-cadastro-no-keycloak.md) |
 | Modelo atrás de `IChatClient` | Trocar de provedor sem mexer nas regras; telemetria sem o texto | [0018](docs/adr/0018-assistente-com-gemini.md) |
+| Limite por IP, teto diário e CAPTCHA no chat; conversas guardadas por 30 dias | A cota do modelo é de todos os estúdios, e o tatuador precisa ver o que o assistente respondeu | [0022](docs/adr/0022-protecao-do-chat.md) |
 | Chat sem conversa no servidor, com o resumo por ferramenta e sem preço | O preço sai do tatuador no orçamento; nada do cliente é guardado antes do pedido | [0021](docs/adr/0021-conversa-do-cliente.md) |
 | Conteúdo do estúdio buscado pela API, indexado com o tenant em cada trecho | Nada de texto no Kafka, chave Pix fora do modelo e um estúdio nunca vê o de outro | [0020](docs/adr/0020-base-de-conhecimento.md) |
 | Docker Compose numa VPS | Menos operação; Kubernetes fica para depois | [0010](docs/adr/0010-hospedagem-e-recuperacao.md) |
