@@ -116,6 +116,8 @@ No CI eles rodam a cada pull request. O relatório, com vídeos, capturas e trac
 
 ## Rotas
 
+O tatuador também pode se cadastrar sozinho em http://localhost:4200/register: o e-mail de confirmação chega no Mailpit e o estúdio é criado no primeiro acesso. Para o login com Google, preencha `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `GOOGLE_LOGIN_ENABLED=true` no `.env` e recrie o Keycloak.
+
 Para usar pelas telas, rode o [nankora-web](https://github.com/jauregao/nankora-web) com estes serviços no ar. O realm do Keycloak precisa ser reimportado se o contêiner já existia: `docker compose up -d --force-recreate keycloak`.
 
 | Rota no gateway | Quem acessa |
@@ -153,7 +155,7 @@ Linhas tracejadas são o que só entra na fase do assistente.
 ```mermaid
 flowchart TB
     web[Angular] --> gateway[Gateway YARP / BFF]
-    gateway --> keycloak[Keycloak]
+    gateway --> keycloak[Keycloak<br/>cadastro, e-mail e senha]
     gateway --> booking[Booking<br/>inclui o módulo Studio]
     gateway -.-> assistant[Assistant]
     assistant -.-> booking
@@ -182,6 +184,7 @@ Os bancos ficam na mesma instância PostgreSQL. Todos os serviços enviarão tra
 | Comprovante em vez de pagamento | A plataforma não lida com dinheiro | [0007](docs/adr/0007-comprovante-sem-pagamento.md) |
 | Dados pessoais fora dos eventos | O Kafka guarda histórico | [0014](docs/adr/0014-dados-pessoais-fora-dos-eventos.md) |
 | Estúdio pelo usuário logado, e não por claim | Permite cadastro aberto sem escrever no Keycloak | [0016](docs/adr/0016-estudio-pelo-usuario.md) |
+| Cadastro e senha no Keycloak | Nenhuma senha passa pelo nosso código | [0017](docs/adr/0017-cadastro-no-keycloak.md) |
 | Docker Compose numa VPS | Menos operação; Kubernetes fica para depois | [0010](docs/adr/0010-hospedagem-e-recuperacao.md) |
 
 ## Documentação

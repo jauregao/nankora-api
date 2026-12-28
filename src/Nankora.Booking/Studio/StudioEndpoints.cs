@@ -39,6 +39,7 @@ public static class StudioEndpoints
 
         var studio = app.MapGroup("/v1/studio").RequireAuthorization(BookingEndpoints.TattooerPolicy);
         studio.MapGet("/me", GetMeAsync);
+        studio.MapPut("/me", CreateStudio.PutMeAsync);
         studio.MapGet("/profile", GetProfileAsync);
         studio.MapPut("/profile", PutProfileAsync);
         studio.MapGet("/price-table", GetPriceTableAsync);

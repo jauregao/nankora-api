@@ -43,6 +43,12 @@ builder.Services
         options.CorrelationCookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         options.NonceCookie.SameSite = SameSiteMode.Lax;
         options.NonceCookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.Events.OnRedirectToIdentityProvider = context =>
+        {
+            if (context.Properties.Items.TryGetValue("prompt", out var prompt))
+                context.ProtocolMessage.Prompt = prompt;
+            return Task.CompletedTask;
+        };
     });
 builder.Services.AddAuthorization();
 
@@ -91,6 +97,14 @@ app.Use(async (context, next) =>
 
 app.UseAuthorization();
 app.UseRateLimiter();
+
+// O mesmo desafio do login, abrindo direto a tela de cadastro do Keycloak.
+app.MapGet("/bff/register", (string? returnUrl) =>
+{
+    var properties = new AuthenticationProperties { RedirectUri = IsLocalPath(returnUrl) ? returnUrl : "/bff/user" };
+    properties.Items["prompt"] = "create";
+    return Results.Challenge(properties, [OpenIdConnectDefaults.AuthenticationScheme]);
+});
 
 // returnUrl só aceita caminho do próprio site, para o login não virar um redirecionamento aberto.
 app.MapGet("/bff/login", (string? returnUrl) => Results.Challenge(

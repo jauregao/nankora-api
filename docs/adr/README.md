@@ -46,3 +46,4 @@ flowchart LR
 | [0014](0014-dados-pessoais-fora-dos-eventos.md) | Dados pessoais fora dos eventos | Aceito |
 | [0015](0015-recusa-e-lembretes.md) | Horário durante a recusa e lembretes | Aceito |
 | [0016](0016-estudio-pelo-usuario.md) | Estúdio pelo usuário logado | Aceito |
+| [0017](0017-cadastro-no-keycloak.md) | Cadastro e senha no Keycloak | Aceito |
