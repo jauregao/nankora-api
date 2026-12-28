@@ -4,7 +4,9 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Nankora.Booking.Data;
+using Nankora.Booking.Events;
 using Npgsql;
+using Wolverine.EntityFrameworkCore;
 
 namespace Nankora.Booking.Studio;
 
@@ -137,9 +139,10 @@ public static partial class OnboardingEndpoints
         return Results.Ok(new PricePreview(part, 10, 15, quote.MinPrice, quote.MaxPrice, quote.EstimatedMinutes));
     }
 
-    private static async Task<IResult> SubmitAsync(SubmitOnboarding request, ClaimsPrincipal user, BookingDbContext db,
+    private static async Task<IResult> SubmitAsync(SubmitOnboarding request, ClaimsPrincipal user, IDbContextOutbox<BookingDbContext> outbox,
         TimeProvider clock, ILoggerFactory loggers, CancellationToken ct)
     {
+        var db = outbox.DbContext;
         if (await db.StudioOfAsync(user, ct) is not { } tenantId)
             return Results.Forbid();
         if (await db.Tenants.AnyAsync(t => t.Id == tenantId && t.PublishedAt != null, ct))
@@ -188,7 +191,8 @@ public static partial class OnboardingEndpoints
             INSERT INTO studio_settings (tenant_id, data, updated_at) VALUES ({tenantId}, {json}::jsonb, {now})
             ON CONFLICT (tenant_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at
             """, ct);
-        await transaction.CommitAsync(ct);
+        await outbox.PublishKnowledgeChangedAsync(tenantId, now);
+        await outbox.SaveChangesAndFlushMessagesAsync(ct);
         loggers.CreateLogger(nameof(OnboardingEndpoints)).LogInformation("Estúdio {TenantId} publicado", tenantId);
         return Results.Ok(new MyStudio(slug, name, true));
     }

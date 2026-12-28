@@ -16,4 +16,12 @@ public static class AssistantChat
             .UseOpenTelemetry(sourceName: TelemetrySource, configure: telemetry => telemetry.EnableSensitiveData = false);
         return services;
     }
+
+    public static IServiceCollection AddAssistantEmbeddings(this IServiceCollection services,
+        Func<IServiceProvider, IEmbeddingGenerator<string, Embedding<float>>> model)
+    {
+        services.AddEmbeddingGenerator(model)
+            .UseOpenTelemetry(sourceName: TelemetrySource, configure: telemetry => telemetry.EnableSensitiveData = false);
+        return services;
+    }
 }

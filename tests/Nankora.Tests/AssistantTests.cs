@@ -165,6 +165,7 @@ public class AssistantTests
         {
             builder.UseSetting("environment", environment);
             builder.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", "");
+            builder.UseSetting("Kafka:BootstrapServers", "");
             // Nunca usa a chave do .env local: o modelo é sempre trocado aqui.
             builder.ConfigureTestServices(services =>
             {

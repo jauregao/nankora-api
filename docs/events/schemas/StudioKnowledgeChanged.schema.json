@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "StudioKnowledgeChanged",
+  "description": "O que o assistente pode saber de um estúdio mudou.",
+  "type": "object",
+  "required": ["eventId", "type", "occurredAt", "tenantId"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "type": { "const": "StudioKnowledgeChanged" },
+    "occurredAt": { "type": "string", "format": "date-time", "description": "UTC, ISO 8601" },
+    "tenantId": { "type": "string", "format": "uuid" }
+  },
+  "additionalProperties": true
+}

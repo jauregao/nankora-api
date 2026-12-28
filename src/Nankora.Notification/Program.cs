@@ -19,10 +19,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
 builder.Services.AddSingleton<ISentEmails, PostgresSentEmails>();
 builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
-builder.Services.AddSingleton<ServiceTokens>();
-builder.Services.AddTransient<ServiceTokenHandler>();
-builder.Services.AddHttpClient(HttpBookingContacts.ClientName, http => http.BaseAddress = new Uri(config["Booking:BaseUrl"]!))
-    .AddHttpMessageHandler<ServiceTokenHandler>();
+builder.Services.AddServiceClient(HttpBookingContacts.ClientName, new Uri(config["Booking:BaseUrl"]!),
+    "nankora-notification", "NOTIFICATION_CLIENT_SECRET");
 // Registrado por tipo concreto: o Wolverine gera o código do handler e não aceita fábricas opacas.
 builder.Services.AddSingleton<IBookingContacts, HttpBookingContacts>();
 

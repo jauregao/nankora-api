@@ -2,9 +2,9 @@
 
 ## Objetivo
 
-Definir os eventos que o Booking publica e o Notification consome, para os dois evoluírem sem quebrar um ao outro.
+Definir os eventos que o Booking publica e o Notification e o Assistant consomem, para evoluírem sem quebrar uns aos outros.
 
-> **Estado atual:** Todos os eventos são publicados pelo Booking e consumidos pelo Notification.
+> **Estado atual:** Todos os eventos são publicados pelo Booking. Os de reserva vão para o Notification; o do estúdio, para o Assistant.
 
 ## Tecnologias
 
@@ -33,6 +33,9 @@ flowchart LR
     topic --> notification[Notification]
     notification --> inbox[(inbox)]
     notification -- consulta contato --> booking
+    outbox --> studio[[studio.events<br/>chave tenantId]]
+    studio --> assistant[Assistant]
+    assistant -- consulta conteúdo --> booking
     notification --> email[Provedor de e-mail]
 ```
 
@@ -53,6 +56,14 @@ flowchart LR
 | Partições | 3 |
 | Retenção | 7 dias (proposta) |
 | Formato | JSON, UTF-8, campos em camelCase |
+
+## Tópico `studio.events`
+
+| Evento | Quando | Consumidor |
+|---|---|---|
+| [`StudioKnowledgeChanged`](schemas/StudioKnowledgeChanged.schema.json) ([exemplo](examples/StudioKnowledgeChanged.json)) | Estúdio publicado, ou perfil ou tabela de preços alterados. | Assistant: busca o conteúdo pela API e reindexa. |
+
+Mesmas partições e retenção. A chave é o `tenantId`, e o evento não tem `bookingId` nem conteúdo.
 
 ## Campos comuns (todos obrigatórios)
 

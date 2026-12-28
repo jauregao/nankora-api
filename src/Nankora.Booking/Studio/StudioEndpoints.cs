@@ -3,6 +3,8 @@ using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Nankora.Booking.Data;
+using Nankora.Booking.Events;
+using Wolverine.EntityFrameworkCore;
 using Nankora.Booking.Endpoints;
 
 namespace Nankora.Booking.Studio;
@@ -109,8 +111,10 @@ public static class StudioEndpoints
         return tenant is null ? Results.NotFound() : Results.Ok(new Profile(tenant.DisplayName, tenant.Bio));
     }
 
-    private static async Task<IResult> PutProfileAsync(Profile profile, ClaimsPrincipal user, BookingDbContext db, CancellationToken ct)
+    private static async Task<IResult> PutProfileAsync(Profile profile, ClaimsPrincipal user, IDbContextOutbox<BookingDbContext> outbox,
+        TimeProvider clock, CancellationToken ct)
     {
+        var db = outbox.DbContext;
         if (await db.StudioOfAsync(user, ct) is not { } tenantId)
             return Results.Forbid();
 
@@ -128,7 +132,9 @@ public static class StudioEndpoints
         await using var transaction = await db.BeginTenantTransactionAsync(tenantId, ct);
         var changed = await db.Tenants.Where(t => t.Id == tenantId)
             .ExecuteUpdateAsync(set => set.SetProperty(t => t.DisplayName, name!).SetProperty(t => t.Bio, bio), ct);
-        await transaction.CommitAsync(ct);
+        if (changed > 0)
+            await outbox.PublishKnowledgeChangedAsync(tenantId, clock.GetUtcNow());
+        await outbox.SaveChangesAndFlushMessagesAsync(ct);
         return changed == 0 ? Results.NotFound() : Results.Ok(new Profile(name, bio));
     }
 
@@ -145,8 +151,10 @@ public static class StudioEndpoints
     }
 
     private static async Task<IResult> PutPriceTableAsync(
-        PriceTableDto table, ClaimsPrincipal user, BookingDbContext db, TimeProvider clock, CancellationToken ct)
+        PriceTableDto table, ClaimsPrincipal user, IDbContextOutbox<BookingDbContext> outbox, TimeProvider clock,
+        CancellationToken ct)
     {
+        var db = outbox.DbContext;
         if (await db.StudioOfAsync(user, ct) is not { } tenantId)
             return Results.Forbid();
 
@@ -156,7 +164,8 @@ public static class StudioEndpoints
 
         await using var transaction = await db.BeginTenantTransactionAsync(tenantId, ct);
         await SavePriceTableAsync(db, tenantId, table, clock.GetUtcNow(), ct);
-        await transaction.CommitAsync(ct);
+        await outbox.PublishKnowledgeChangedAsync(tenantId, clock.GetUtcNow());
+        await outbox.SaveChangesAndFlushMessagesAsync(ct);
         return Results.Ok(table);
     }
 

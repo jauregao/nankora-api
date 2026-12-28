@@ -2,8 +2,14 @@ using System.Diagnostics;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Nankora.Assistant;
+using Nankora.Assistant.Knowledge;
 using Nankora.ServiceDefaults;
 using Npgsql;
+using Wolverine;
+using Wolverine.ErrorHandling;
+using Wolverine.Kafka;
+using Wolverine.Postgresql;
+using JasperFx.CodeGeneration.Model;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults("nankora-assistant");
@@ -20,6 +26,33 @@ builder.Services.AddProblemDetails();
 if (AssistantModels.Create(config) is { } model)
     builder.Services.AddAssistantChatClient(_ => model());
 
+if (AssistantModels.CreateEmbeddings(config) is { } embeddings)
+    builder.Services.AddAssistantEmbeddings(_ => embeddings());
+builder.Services.AddSingleton<KnowledgeStore>();
+builder.Services.AddSingleton<KnowledgeIndex>();
+builder.Services.AddSingleton<IStudioContentSource, BookingKnowledge>();
+builder.Services.AddServiceClient(BookingKnowledge.ClientName,
+    new Uri(config["Booking:BaseUrl"] ?? "http://localhost:5292/"), "nankora-assistant", "ASSISTANT_CLIENT_SECRET");
+
+// Sem Kafka configurado o serviço sobe sem consumir: é o caso dos testes da pergunta.
+if (config["Kafka:BootstrapServers"] is { Length: > 0 } kafka)
+{
+    builder.Host.UseWolverine(options =>
+    {
+        options.ServiceName = "nankora-assistant";
+        options.ApplicationAssembly = typeof(AssistantMarker).Assembly;
+        options.ServiceLocationPolicy = ServiceLocationPolicy.AlwaysAllowed;
+        options.PersistMessagesWithPostgresql(database.ConnectionString, "wolverine");
+        options.UseKafka(kafka)
+            .ConfigureConsumers(consumer => consumer.AutoOffsetReset = Confluent.Kafka.AutoOffsetReset.Earliest);
+        options.ListenToKafkaTopic("studio.events").UseDurableInbox();
+        // Booking ou o modelo fora do ar, ou cota estourada: tenta de novo e, se persistir, dead-letter.
+        options.Policies.OnException<Exception>()
+            .RetryWithCooldown(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(60))
+            .Then.MoveToErrorQueue();
+    });
+}
+
 var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
@@ -29,6 +62,26 @@ app.MapHealthChecks("/health");
 if (app.Environment.IsDevelopment())
 {
     var evaluation = EvaluationSet.Load();
+
+    // Trechos que a pergunta recupera. Só em desenvolvimento: o chat do cliente chega na IA-3.
+    app.MapPost("/v1/dev/assistant/search", async (SearchRequest request, IServiceProvider services, ILogger<AssistantMarker> log, CancellationToken cancel) =>
+    {
+        if (string.IsNullOrWhiteSpace(request.Question) || request.Question.Length > 500)
+            return Results.Problem("A pergunta deve ter de 1 a 500 caracteres.", statusCode: StatusCodes.Status400BadRequest);
+        if (services.GetService<IEmbeddingGenerator<string, Embedding<float>>>() is null)
+            return Results.Problem("Assistente sem chave do modelo.", statusCode: StatusCodes.Status503ServiceUnavailable);
+
+        try
+        {
+            var index = services.GetRequiredService<KnowledgeIndex>();
+            return Results.Ok(await index.SearchAsync(request.TenantId, request.Question, 4, cancel));
+        }
+        catch (Exception e) when (!cancel.IsCancellationRequested)
+        {
+            log.LogWarning("Falha na busca: {Error}", e.GetType().Name);
+            return Results.Problem("O assistente não respondeu. Tente de novo.", statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+    });
 
     app.MapPost("/v1/dev/assistant/ask", async (AskRequest request, IServiceProvider services, ILogger<AssistantMarker> log, CancellationToken cancel) =>
     {
@@ -56,6 +109,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.Run();
+
+public sealed record SearchRequest(Guid TenantId, string Question);
 
 public sealed record AskRequest(string StudioId, string Question);
 

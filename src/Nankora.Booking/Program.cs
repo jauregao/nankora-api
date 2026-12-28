@@ -26,6 +26,7 @@ builder.Host.UseWolverine(options =>
     options.PersistMessagesWithPostgresql(appConnection, "wolverine");
     options.UseEntityFrameworkCoreTransactions();
     options.UseKafka(config["Kafka:BootstrapServers"]!);
+    options.PublishMessage<StudioKnowledgeChanged>().ToKafkaTopic("studio.events").UseDurableOutbox();
     options.PublishMessage<BookingRequested>().ToKafkaTopic("booking.events").UseDurableOutbox();
     options.PublishMessage<BookingExpired>().ToKafkaTopic("booking.events").UseDurableOutbox();
     options.PublishMessage<ProofSubmitted>().ToKafkaTopic("booking.events").UseDurableOutbox();
@@ -45,7 +46,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(BookingEndpoints.TattooerPolicy, p => p.RequireRole("tatuador"))
-    .AddPolicy(BookingEndpoints.InternalPolicy, p => p.RequireRole("booking-internal"));
+    .AddPolicy(BookingEndpoints.InternalPolicy, p => p.RequireRole("booking-internal"))
+    .AddPolicy(StudioKnowledge.Policy, p => p.RequireRole("studio-knowledge"));
 
 // Todo erro sai como application/problem+json, inclusive 401, 403 e 404 sem corpo (docs/api).
 builder.Services.AddProblemDetails();
@@ -76,6 +78,7 @@ app.UseAuthorization();
 app.MapHealthChecks("/health");
 app.MapBookingEndpoints();
 app.MapStudioEndpoints();
+app.MapStudioKnowledge();
 app.MapProofEndpoints();
 app.MapReviewEndpoints();
 
