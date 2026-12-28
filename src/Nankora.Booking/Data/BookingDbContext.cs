@@ -18,6 +18,17 @@ public class Tenant
     public string? Bio { get; set; }
 }
 
+/// <summary>
+/// Qual estúdio cada usuário do Keycloak cuida. Como <see cref="Tenant"/>, não tem RLS: é por aqui que se
+/// descobre o tenant de quem está logado.
+/// </summary>
+public class StudioMember
+{
+    /// <summary>A claim <c>sub</c> do token.</summary>
+    public required string UserId { get; set; }
+    public Guid TenantId { get; set; }
+}
+
 /// <summary>Chave de um pedido já atendido, para o reenvio devolver o mesmo resultado (ADR 0011).</summary>
 public class IdempotencyKey
 {
@@ -63,6 +74,7 @@ public class Booking
 public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbContext(options)
 {
     public DbSet<Tenant> Tenants => Set<Tenant>();
+    public DbSet<StudioMember> StudioMembers => Set<StudioMember>();
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<PriceTable> PriceTables => Set<PriceTable>();
     public DbSet<IdempotencyKey> IdempotencyKeys => Set<IdempotencyKey>();
@@ -95,6 +107,15 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
             tenant.Property(t => t.TimeZone).HasColumnName("time_zone").HasMaxLength(60);
             tenant.Property(t => t.Bio).HasColumnName("bio").HasMaxLength(500);
             tenant.HasIndex(t => t.Slug).IsUnique();
+        });
+
+        model.Entity<StudioMember>(member =>
+        {
+            member.ToTable("studio_members");
+            member.HasKey(m => m.UserId);
+            member.Property(m => m.UserId).HasColumnName("user_id").HasMaxLength(64);
+            member.Property(m => m.TenantId).HasColumnName("tenant_id");
+            member.HasOne<Tenant>().WithMany().HasForeignKey(m => m.TenantId);
         });
 
         model.Entity<Booking>(booking =>

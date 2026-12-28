@@ -1,3 +1,4 @@
+using Nankora.Booking.Studio;
 using System.Net.Mail;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -122,7 +123,7 @@ public static class BookingEndpoints
 
     private static async Task<IResult> ListAsync(int? page, string? status, ClaimsPrincipal user, BookingDbContext db, CancellationToken ct)
     {
-        if (!Guid.TryParse(user.FindFirstValue("tenant_id"), out var tenantId))
+        if (await db.StudioOfAsync(user, ct) is not { } tenantId)
             return Results.Forbid();
 
         await using var transaction = await db.BeginTenantTransactionAsync(tenantId, ct);

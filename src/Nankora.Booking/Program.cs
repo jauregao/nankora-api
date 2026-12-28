@@ -44,9 +44,11 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 });
 
 builder.Services.AddAuthorizationBuilder()
-    .AddPolicy(BookingEndpoints.TattooerPolicy, p => p.RequireAuthenticatedUser().RequireClaim("tenant_id"))
+    .AddPolicy(BookingEndpoints.TattooerPolicy, p => p.RequireRole("tatuador"))
     .AddPolicy(BookingEndpoints.InternalPolicy, p => p.RequireRole("booking-internal"));
 
+// Todo erro sai como application/problem+json, inclusive 401, 403 e 404 sem corpo (docs/api).
+builder.Services.AddProblemDetails();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ProofLinks>();
 builder.Services.AddSingleton<ProofStorage>();
@@ -63,6 +65,12 @@ if (config.GetValue<bool>("Database:MigrateOnStartup"))
 
 var app = builder.Build();
 
+// Sem o seletor, uma entrada que nem chega a ser lida viraria 500.
+app.UseExceptionHandler(new ExceptionHandlerOptions
+{
+    StatusCodeSelector = e => e is BadHttpRequestException bad ? bad.StatusCode : StatusCodes.Status500InternalServerError
+});
+app.UseStatusCodePages();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapHealthChecks("/health");

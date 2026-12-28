@@ -25,13 +25,21 @@ public static class DatabaseSetup
         if (!seedDevelopmentTenants)
             return;
 
-        // Os ids são os mesmos do atributo tenant_id dos usuários de teste no realm do Keycloak.
         var ana = Guid.Parse("0f8b6c1e-3a52-4d7e-9b0a-5c2f1e7d4a10");
         if (!await db.Tenants.AnyAsync())
         {
             db.Tenants.AddRange(
                 new Tenant { Id = ana, Slug = "ana", DisplayName = "Ana Tattoo", Email = "ana@nankora.test", TimeZone = "America/Sao_Paulo" },
                 new Tenant { Id = Guid.Parse("5b2e9a77-1c04-4f0e-8a6d-3d9c2e4b7f21"), Slug = "bruno", DisplayName = "Bruno Ink", Email = "bruno@nankora.test", TimeZone = "America/Sao_Paulo" });
+            await db.SaveChangesAsync();
+        }
+
+        // Os ids são os mesmos dos usuários de teste no realm do Keycloak.
+        if (!await db.StudioMembers.AnyAsync())
+        {
+            db.StudioMembers.AddRange(
+                new StudioMember { UserId = "a1000000-0000-4000-8000-000000000001", TenantId = ana },
+                new StudioMember { UserId = "a1000000-0000-4000-8000-000000000002", TenantId = Guid.Parse("5b2e9a77-1c04-4f0e-8a6d-3d9c2e4b7f21") });
             await db.SaveChangesAsync();
         }
 

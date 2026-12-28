@@ -100,7 +100,7 @@ app.MapGet("/bff/login", (string? returnUrl) => Results.Challenge(
 app.MapGet("/bff/user", (ClaimsPrincipal user) => Results.Ok(new
 {
     name = user.Identity!.Name,
-    tenantId = user.FindFirstValue("tenant_id"),
+    roles = user.FindAll("roles").Select(r => r.Value),
     logoutUrl = $"/bff/logout?sid={user.FindFirstValue("sid")}"
 })).RequireAuthorization();
 

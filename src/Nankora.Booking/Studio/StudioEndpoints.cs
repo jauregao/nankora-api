@@ -13,6 +13,9 @@ public record QuoteRequest(decimal WidthCm, decimal HeightCm, string? BodyPart, 
 
 public record Profile(string? DisplayName, string? Bio);
 
+/// <summary>O estúdio de quem está logado.</summary>
+public record MyStudio(string Slug, string DisplayName);
+
 public record PriceTableDto(
     decimal PricePerCm2,
     decimal MinimumPrice,
@@ -35,6 +38,7 @@ public static class StudioEndpoints
         app.MapPost("/v1/public/{slug}/quotes", QuoteAsync).AllowAnonymous();
 
         var studio = app.MapGroup("/v1/studio").RequireAuthorization(BookingEndpoints.TattooerPolicy);
+        studio.MapGet("/me", GetMeAsync);
         studio.MapGet("/profile", GetProfileAsync);
         studio.MapPut("/profile", PutProfileAsync);
         studio.MapGet("/price-table", GetPriceTableAsync);
@@ -84,9 +88,19 @@ public static class StudioEndpoints
         return Results.Ok(quote);
     }
 
+    private static async Task<IResult> GetMeAsync(ClaimsPrincipal user, BookingDbContext db, CancellationToken ct)
+    {
+        if (await db.StudioOfAsync(user, ct) is not { } tenantId)
+            return Results.Forbid();
+
+        var studio = await db.Tenants.AsNoTracking().Where(t => t.Id == tenantId)
+            .Select(t => new MyStudio(t.Slug, t.DisplayName)).SingleAsync(ct);
+        return Results.Ok(studio);
+    }
+
     private static async Task<IResult> GetProfileAsync(ClaimsPrincipal user, BookingDbContext db, CancellationToken ct)
     {
-        if (!Guid.TryParse(user.FindFirstValue("tenant_id"), out var tenantId))
+        if (await db.StudioOfAsync(user, ct) is not { } tenantId)
             return Results.Forbid();
 
         var tenant = await db.Tenants.AsNoTracking().SingleOrDefaultAsync(t => t.Id == tenantId, ct);
@@ -95,7 +109,7 @@ public static class StudioEndpoints
 
     private static async Task<IResult> PutProfileAsync(Profile profile, ClaimsPrincipal user, BookingDbContext db, CancellationToken ct)
     {
-        if (!Guid.TryParse(user.FindFirstValue("tenant_id"), out var tenantId))
+        if (await db.StudioOfAsync(user, ct) is not { } tenantId)
             return Results.Forbid();
 
         var name = profile.DisplayName?.Trim();
@@ -118,7 +132,7 @@ public static class StudioEndpoints
 
     private static async Task<IResult> GetPriceTableAsync(ClaimsPrincipal user, BookingDbContext db, CancellationToken ct)
     {
-        if (!Guid.TryParse(user.FindFirstValue("tenant_id"), out var tenantId))
+        if (await db.StudioOfAsync(user, ct) is not { } tenantId)
             return Results.Forbid();
 
         var table = await PriceTableOfAsync(db, tenantId, ct);
@@ -131,7 +145,7 @@ public static class StudioEndpoints
     private static async Task<IResult> PutPriceTableAsync(
         PriceTableDto table, ClaimsPrincipal user, BookingDbContext db, TimeProvider clock, CancellationToken ct)
     {
-        if (!Guid.TryParse(user.FindFirstValue("tenant_id"), out var tenantId))
+        if (await db.StudioOfAsync(user, ct) is not { } tenantId)
             return Results.Forbid();
 
         var errors = Validate(table);

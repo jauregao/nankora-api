@@ -1,3 +1,4 @@
+using Nankora.Booking.Studio;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
@@ -43,7 +44,7 @@ public static class ReviewEndpoints
         Guid bookingId, string? reason, string? idempotencyKey, ClaimsPrincipal user,
         IDbContextOutbox<BookingDbContext> outbox, TimeProvider clock, IConfiguration configuration, CancellationToken ct)
     {
-        if (!Guid.TryParse(user.FindFirstValue("tenant_id"), out var tenantId))
+        if (await outbox.DbContext.StudioOfAsync(user, ct) is not { } tenantId)
             return Results.Forbid();
         if (idempotencyKey is { Length: 0 or > 100 })
             return Results.ValidationProblem(new Dictionary<string, string[]>

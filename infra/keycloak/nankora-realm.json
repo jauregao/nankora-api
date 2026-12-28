@@ -8,6 +8,14 @@
       {
         "name": "booking-internal",
         "description": "Chamadas entre serviços ao Booking"
+      },
+      {
+        "name": "tatuador",
+        "description": "Cuida de um estúdio"
+      },
+      {
+        "name": "cliente",
+        "description": "Pede orçamento e agenda"
       }
     ]
   },
@@ -39,12 +47,12 @@
           }
         },
         {
-          "name": "tenant_id",
+          "name": "roles",
           "protocol": "openid-connect",
-          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
           "config": {
-            "user.attribute": "tenant_id",
-            "claim.name": "tenant_id",
+            "claim.name": "roles",
+            "multivalued": "true",
             "jsonType.label": "String",
             "access.token.claim": "true",
             "id.token.claim": "true"
@@ -88,43 +96,41 @@
   ],
   "users": [
     {
+      "id": "a1000000-0000-4000-8000-000000000001",
       "username": "ana",
       "enabled": true,
       "email": "ana@nankora.test",
       "emailVerified": true,
       "firstName": "Ana",
       "lastName": "Dev",
-      "attributes": {
-        "tenant_id": [
-          "0f8b6c1e-3a52-4d7e-9b0a-5c2f1e7d4a10"
-        ]
-      },
       "credentials": [
         {
           "type": "password",
           "value": "${DEV_USER_PASSWORD}",
           "temporary": false
         }
+      ],
+      "realmRoles": [
+        "tatuador"
       ]
     },
     {
+      "id": "a1000000-0000-4000-8000-000000000002",
       "username": "bruno",
       "enabled": true,
       "email": "bruno@nankora.test",
       "emailVerified": true,
       "firstName": "Bruno",
       "lastName": "Dev",
-      "attributes": {
-        "tenant_id": [
-          "5b2e9a77-1c04-4f0e-8a6d-3d9c2e4b7f21"
-        ]
-      },
       "credentials": [
         {
           "type": "password",
           "value": "${DEV_USER_PASSWORD}",
           "temporary": false
         }
+      ],
+      "realmRoles": [
+        "tatuador"
       ]
     },
     {

@@ -177,6 +177,24 @@ namespace Nankora.Booking.Data.Migrations
                     b.ToTable("price_tables", (string)null);
                 });
 
+            modelBuilder.Entity("Nankora.Booking.Data.StudioMember", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("studio_members", (string)null);
+                });
+
             modelBuilder.Entity("Nankora.Booking.Data.Tenant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -336,6 +354,15 @@ namespace Nankora.Booking.Data.Migrations
                     b.HasOne("Nankora.Booking.Data.Tenant", null)
                         .WithOne()
                         .HasForeignKey("Nankora.Booking.Data.PriceTable", "TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nankora.Booking.Data.StudioMember", b =>
+                {
+                    b.HasOne("Nankora.Booking.Data.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
