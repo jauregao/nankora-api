@@ -11,6 +11,7 @@ namespace Nankora.Tests;
 public class BookingTests(BookingApp app) : IClassFixture<BookingApp>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    private static int _slot;
 
     [Fact]
     public async Task Criar_reserva_publica_o_evento_no_formato_do_contrato()
@@ -154,7 +155,8 @@ public class BookingTests(BookingApp app) : IClassFixture<BookingApp>
 
     private async Task<BookingResponse> CreateAsync(string slug, int daysAhead)
     {
-        var start = DateTimeOffset.UtcNow.AddDays(daysAhead);
+        // Um horário por reserva: a agenda não aceita sobreposição.
+        var start = DateTimeOffset.UtcNow.AddDays(daysAhead).AddHours(137 * Interlocked.Increment(ref _slot));
         var response = await app.CreateClient().PostAsJsonAsync($"/v1/public/{slug}/bookings",
             new CreateBookingRequest("Cliente Teste", "cliente@nankora.test", start, start.AddHours(2)), Ct);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);

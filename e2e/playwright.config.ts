@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests',
+  globalSetup: './support/limpar-agenda.ts',
   outputDir: './results',
   // Os testes param e religam peças do mesmo ambiente: um de cada vez.
   workers: 1,

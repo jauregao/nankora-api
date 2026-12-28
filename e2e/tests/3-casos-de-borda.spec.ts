@@ -63,9 +63,4 @@ test.describe('Casos de borda', () => {
     expect((await post(request, info, '/v1/public/ninguem/bookings', payload({ clientEmail: email }))).status).toBe(404);
     expect(await emailsTo(request, email)).toHaveLength(0);
   });
-
-  // Limitações conhecidas: aparecem no relatório como não implementadas, para não parecerem cobertas.
-  test.fixme('duas reservas no mesmo horário: só uma é aceita (fase Reserva, ADR 0006)', async () => {});
-  test.fixme('envio repetido com a mesma Idempotency-Key cria uma reserva só (fase Reserva, ADR 0011)', async () => {});
-  test.fixme('horário sem fuso é recusado em vez de assumir o fuso do servidor', async () => {});
 });

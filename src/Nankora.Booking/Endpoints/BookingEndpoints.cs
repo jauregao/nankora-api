@@ -1,5 +1,10 @@
 using System.Net.Mail;
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Mvc;
+using Npgsql;
 using Nankora.Booking.Data;
 using Nankora.Booking.Events;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +13,11 @@ using Wolverine.EntityFrameworkCore;
 
 namespace Nankora.Booking.Endpoints;
 
-public record CreateBookingRequest(string? ClientName, string? ClientEmail, DateTimeOffset StartsAt, DateTimeOffset EndsAt);
+public record CreateBookingRequest(
+    string? ClientName,
+    string? ClientEmail,
+    [property: JsonConverter(typeof(RequireOffsetConverter))] DateTimeOffset StartsAt,
+    [property: JsonConverter(typeof(RequireOffsetConverter))] DateTimeOffset EndsAt);
 
 public record BookingResponse(Guid Id, string ClientName, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string Status);
 
@@ -33,12 +42,15 @@ public static class BookingEndpoints
     private static async Task<IResult> CreateAsync(
         string slug,
         CreateBookingRequest request,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
         IDbContextOutbox<BookingDbContext> outbox,
         TimeProvider clock,
         CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         var errors = Validate(request, now);
+        if (idempotencyKey is { Length: 0 or > 100 })
+            errors["Idempotency-Key"] = ["A chave pode ter de 1 a 100 caracteres."];
         if (errors.Count > 0)
             return Results.ValidationProblem(errors);
 
@@ -61,6 +73,19 @@ public static class BookingEndpoints
         };
 
         await using var transaction = await db.BeginTenantTransactionAsync(tenant.Id, ct);
+        if (idempotencyKey is not null)
+        {
+            var hash = HashOf(booking);
+            if (!await db.TryClaimKeyAsync(tenant.Id, idempotencyKey, hash, booking.Id, now, ct))
+            {
+                var first = await db.IdempotencyKeys.AsNoTracking().SingleAsync(k => k.Key == idempotencyKey, ct);
+                if (first.RequestHash != hash)
+                    return Results.Problem("Esta Idempotency-Key já foi usada com outros dados.",
+                        statusCode: StatusCodes.Status422UnprocessableEntity);
+                var original = await db.Bookings.AsNoTracking().SingleAsync(b => b.Id == first.BookingId, ct);
+                return Results.Created($"/v1/bookings/{original.Id}", ToResponse(original));
+            }
+        }
         db.Bookings.Add(booking);
 
         // O evento vai para o outbox na mesma transação da reserva; o envio ao Kafka acontece depois do commit.
@@ -68,10 +93,30 @@ public static class BookingEndpoints
             new BookingRequested(Guid.CreateVersion7(), now, tenant.Id, booking.Id,
                 booking.StartsAt, booking.EndsAt, tenant.TimeZone, booking.ProofDeadline),
             new DeliveryOptions { PartitionKey = booking.Id.ToString() });
-        await outbox.SaveChangesAndFlushMessagesAsync(ct);
+        try
+        {
+            await outbox.SaveChangesAndFlushMessagesAsync(ct);
+        }
+        catch (Exception e) when (IsTakenSlot(e))
+        {
+            // A garantia é a exclusion constraint (ADR 0006): o banco recusa, e a transação inteira é desfeita.
+            return Results.Problem("Esse horário não está mais disponível.", statusCode: StatusCodes.Status409Conflict);
+        }
 
         return Results.Created($"/v1/bookings/{booking.Id}", ToResponse(booking));
     }
+
+    private static bool IsTakenSlot(Exception? e)
+    {
+        // Sob disputa, o PostgreSQL pode acusar deadlock em vez de violação: quem perde é este pedido.
+        for (; e is not null; e = e.InnerException)
+            if (e is PostgresException { SqlState: PostgresErrorCodes.ExclusionViolation or PostgresErrorCodes.DeadlockDetected })
+                return true;
+        return false;
+    }
+
+    private static string HashOf(Data.Booking b) => Convert.ToHexString(SHA256.HashData(
+        JsonSerializer.SerializeToUtf8Bytes(new object[] { b.ClientName, b.ClientEmail, b.StartsAt, b.EndsAt })));
 
     private static async Task<IResult> ListAsync(int? page, ClaimsPrincipal user, BookingDbContext db, CancellationToken ct)
     {
@@ -112,9 +157,14 @@ public static class BookingEndpoints
         if (request.ClientEmail is not { Length: <= 254 } email
             || !MailAddress.TryCreate(email.Trim(), out var address) || address.Address != email.Trim())
             errors["clientEmail"] = ["Informe um e-mail válido."];
-        if (request.StartsAt <= now)
+        const string noOffset = "Informe o horário com o fuso, como 2027-06-15T14:00:00-03:00.";
+        if (request.StartsAt == default)
+            errors["startsAt"] = [noOffset];
+        else if (request.StartsAt <= now)
             errors["startsAt"] = ["O horário precisa estar no futuro."];
-        if (request.EndsAt <= request.StartsAt || request.EndsAt - request.StartsAt > TimeSpan.FromHours(12))
+        if (request.EndsAt == default)
+            errors["endsAt"] = [noOffset];
+        else if (request.EndsAt <= request.StartsAt || request.EndsAt - request.StartsAt > TimeSpan.FromHours(12))
             errors["endsAt"] = ["O fim precisa ser depois do início, em até 12 horas."];
         return errors;
     }

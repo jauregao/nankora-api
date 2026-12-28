@@ -1,6 +1,6 @@
 // Espera o CI do commit atual, baixa as evidências e abre o relatório do Playwright.
 // Uso, na raiz do repositório: node .claude/skills/validar-entrega/scripts/evidencias.mjs [--sem-abrir]
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -56,7 +56,13 @@ const port = await new Promise((done) => {
   });
 });
 
-// Abre o navegador e fica servindo até o processo ser encerrado. O Playwright é o do repositório.
-say(`Relatório em http://localhost:${port}. Encerre este processo para fechar.`);
-spawnSync(process.execPath, [playwright, 'show-report', report, '--port', String(port)], { stdio: 'inherit', cwd: resolve(root, 'e2e') });
+// Abre o navegador e serve o relatório num processo à parte, para este script terminar. O Playwright é o do repositório.
+const server = spawn(process.execPath, [playwright, 'show-report', report, '--port', String(port)], {
+  cwd: resolve(root, 'e2e'),
+  detached: true,
+  stdio: 'ignore',
+  windowsHide: true,
+});
+server.unref();
+say(`Relatório em http://localhost:${port}. Para encerrar o servidor: node -e "process.kill(${server.pid})"`);
 process.exit(passed ? 0 : 1);
