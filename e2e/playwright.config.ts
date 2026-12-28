@@ -10,11 +10,14 @@ export default defineConfig({
   timeout: 120_000,
   expect: { timeout: 30_000 },
   forbidOnly: !!process.env.CI,
-  reporter: [
-    ['list'],
-    ['html', { outputFolder: './report', open: 'never' }],
-    ['./support/summary-reporter.ts'],
-  ],
+  // No CI a suíte roda em partes: cada uma grava um blob, e um job junta tudo no relatório.
+  reporter: process.env.CI
+    ? [['list'], ['blob']]
+    : [
+        ['list'],
+        ['html', { outputFolder: './report', open: 'never' }],
+        ['./support/summary-reporter.ts'],
+      ],
   use: {
     ...devices['Desktop Chrome'],
     baseURL: 'http://localhost:5253',
