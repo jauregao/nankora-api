@@ -14,7 +14,7 @@ public record QuoteRequest(decimal WidthCm, decimal HeightCm, string? BodyPart, 
 public record Profile(string? DisplayName, string? Bio);
 
 /// <summary>O estúdio de quem está logado.</summary>
-public record MyStudio(string Slug, string DisplayName);
+public record MyStudio(string Slug, string DisplayName, bool Published);
 
 public record PriceTableDto(
     decimal PricePerCm2,
@@ -44,11 +44,12 @@ public static class StudioEndpoints
         studio.MapPut("/profile", PutProfileAsync);
         studio.MapGet("/price-table", GetPriceTableAsync);
         studio.MapPut("/price-table", PutPriceTableAsync);
+        studio.MapOnboarding();
     }
 
     private static async Task<IResult> PublicStudioAsync(string slug, BookingDbContext db, CancellationToken ct)
     {
-        var tenant = await db.Tenants.AsNoTracking().SingleOrDefaultAsync(t => t.Slug == slug, ct);
+        var tenant = await db.Tenants.AsNoTracking().SingleOrDefaultAsync(t => t.Slug == slug && t.PublishedAt != null, ct);
         if (tenant is null)
             return Results.NotFound();
 
@@ -70,7 +71,7 @@ public static class StudioEndpoints
         if (errors.Count > 0)
             return Results.ValidationProblem(errors);
 
-        var tenant = await db.Tenants.AsNoTracking().SingleOrDefaultAsync(t => t.Slug == slug, ct);
+        var tenant = await db.Tenants.AsNoTracking().SingleOrDefaultAsync(t => t.Slug == slug && t.PublishedAt != null, ct);
         if (tenant is null)
             return Results.NotFound();
 
@@ -95,7 +96,7 @@ public static class StudioEndpoints
             return Results.Forbid();
 
         var studio = await db.Tenants.AsNoTracking().Where(t => t.Id == tenantId)
-            .Select(t => new MyStudio(t.Slug, t.DisplayName)).SingleAsync(ct);
+            .Select(t => new MyStudio(t.Slug, t.DisplayName, t.PublishedAt != null)).SingleAsync(ct);
         return Results.Ok(studio);
     }
 
@@ -153,11 +154,18 @@ public static class StudioEndpoints
         if (errors.Count > 0)
             return Results.ValidationProblem(errors);
 
-        var parts = JsonSerializer.Serialize(table.BodyPartMultipliers);
-        var now = clock.GetUtcNow();
         await using var transaction = await db.BeginTenantTransactionAsync(tenantId, ct);
-        // Um comando só: dois envios ao mesmo tempo não disputam entre "existe?" e "insere".
-        await db.Database.ExecuteSqlAsync($"""
+        await SavePriceTableAsync(db, tenantId, table, clock.GetUtcNow(), ct);
+        await transaction.CommitAsync(ct);
+        return Results.Ok(table);
+    }
+
+    /// <summary>Dentro da transação do tenant. Um comando só: dois envios ao mesmo tempo não disputam.</summary>
+    internal static Task<int> SavePriceTableAsync(BookingDbContext db, Guid tenantId, PriceTableDto table, DateTimeOffset now,
+        CancellationToken ct)
+    {
+        var parts = JsonSerializer.Serialize(table.BodyPartMultipliers);
+        return db.Database.ExecuteSqlAsync($"""
             INSERT INTO price_tables (tenant_id, price_per_cm2, minimum_price, color_multiplier, shading_multiplier,
                                       cm2_per_hour, range_percent, body_part_multipliers, updated_at)
             VALUES ({tenantId}, {table.PricePerCm2}, {table.MinimumPrice}, {table.ColorMultiplier}, {table.ShadingMultiplier},
@@ -168,8 +176,6 @@ public static class StudioEndpoints
                 cm2_per_hour = excluded.cm2_per_hour, range_percent = excluded.range_percent,
                 body_part_multipliers = excluded.body_part_multipliers, updated_at = excluded.updated_at
             """, ct);
-        await transaction.CommitAsync(ct);
-        return Results.Ok(table);
     }
 
     private static async Task<PriceTable?> PriceTableOfAsync(BookingDbContext db, Guid tenantId, CancellationToken ct)
@@ -178,7 +184,7 @@ public static class StudioEndpoints
         return await db.PriceTables.AsNoTracking().SingleOrDefaultAsync(ct); // o RLS deixa passar só a do tenant
     }
 
-    private static Dictionary<string, string[]> Validate(PriceTableDto table)
+    internal static Dictionary<string, string[]> Validate(PriceTableDto table)
     {
         var errors = new Dictionary<string, string[]>();
         void Range(string field, decimal value, decimal min, decimal max)

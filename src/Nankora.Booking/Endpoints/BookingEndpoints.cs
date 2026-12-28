@@ -58,7 +58,7 @@ public static class BookingEndpoints
             return Results.ValidationProblem(errors);
 
         var db = outbox.DbContext;
-        var tenant = await db.Tenants.AsNoTracking().SingleOrDefaultAsync(t => t.Slug == slug, ct);
+        var tenant = await db.Tenants.AsNoTracking().SingleOrDefaultAsync(t => t.Slug == slug && t.PublishedAt != null, ct);
         if (tenant is null)
             return Results.NotFound();
 

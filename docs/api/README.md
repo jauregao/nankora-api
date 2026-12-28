@@ -22,8 +22,10 @@ Papéis: `tatuador` e `cliente`. O estúdio não vem no token.
 `GET /v1/studio/me`: `200` para tatuador com estúdio, `401` sem sessão, `403` sem o papel ou sem estúdio.
 
 ```json
-{ "slug": "ana", "displayName": "Ana Tattoo" }
+{ "slug": "ana", "displayName": "Ana Tattoo", "published": true }
 ```
+
+`published` (etapa 2) é `false` até o formulário de liberação ser enviado. Enquanto isso, o painel mostra o formulário e `/v1/public/{slug}` responde `404`.
 
 `PUT /v1/studio/me` (etapa 1): cria o estúdio de quem entrou pela primeira vez. Sem corpo. Pode repetir: nunca cria dois.
 
@@ -34,6 +36,45 @@ Papéis: `tatuador` e `cliente`. O estúdio não vem no token.
 | `403` | sem o papel `tatuador` ou com e-mail não confirmado |
 
 O `slug` e o nome nascem do e-mail e do cadastro e são provisórios: o formulário da etapa 2 escolhe os definitivos. O front chama esta rota quando o `GET` responde `403` e o usuário tem o papel.
+
+## Formulário de liberação (etapa 2)
+
+Todas exigem o papel `tatuador` e valem só para o próprio estúdio.
+
+| Rota | Para quê |
+|---|---|
+| `GET /v1/studio/onboarding` | Rascunho salvo, ou os valores iniciais |
+| `PUT /v1/studio/onboarding` | Salva o rascunho inteiro, incompleto ou não. `409` se já foi enviado |
+| `GET /v1/studio/onboarding/slug?value=` | Diz se o endereço está livre |
+| `POST /v1/studio/onboarding/preview` | Simula um orçamento com os preços digitados |
+| `POST /v1/studio/onboarding/submit` | Confere tudo, publica e libera o painel. `{ "confirmed": true }` |
+
+```json
+{
+  "submitted": false,
+  "step": 3,
+  "updatedAt": "2026-12-28T14:39:00Z",
+  "data": {
+    "displayName": "Corvo Tattoo", "city": "Recife", "slug": "corvo", "instagram": null, "bio": null, "minimumAge": 18,
+    "prices": { "minimumPrice": 200, "pricePerCm2": 4, "colorExtraPercent": 30, "shadingExtraPercent": 20,
+                "cm2PerHour": 60, "rangePercent": 15, "bodyParts": { "antebraco": 0, "costela": 30 } },
+    "deposit": { "pixKeyType": "email", "pixKey": "pix@exemplo.com", "pixName": "Marina Alves",
+                 "type": "percent", "value": 30, "deadlineHours": 48 },
+    "schedule": { "days": [{ "day": 2, "from": "10:00", "to": "19:00" }], "lunchFrom": "12:30", "lunchTo": "13:30",
+                  "breakMinutes": 30, "noticeDays": 2, "replyDays": 3 },
+    "care": { "before": null, "after": null, "warnings": null },
+    "policies": { "reschedule": null, "cancel": null, "noShow": null, "faq": [{ "question": "Dói?", "answer": "Varia." }] }
+  }
+}
+```
+
+- `PUT` recebe `{ "step": 3, "data": { ... } }` e responde `{ "updatedAt": "..." }`. Qualquer campo pode faltar. `day` vai de `0` (domingo) a `6`.
+- `pixKeyType`: `cpf`, `phone`, `email` ou `random`. `type` do sinal: `percent` (1 a 100) ou `fixed` (R$). `deadlineHours`: `24`, `48` ou `72`.
+- Endereço: `{ "available": false, "reason": "taken", "suggestions": ["corvotattoo"] }`, com `reason` `invalid`, `reserved`, `taken` ou `null`. São de 3 a 40 letras minúsculas, números e hífen.
+- Simulação: recebe o objeto `prices` e responde `{ "bodyPart": "antebraco", "widthCm": 10, "heightCm": 15, "minPrice": 510, "maxPrice": 690, "estimatedMinutes": 150 }`.
+- Envio: `200` com o estúdio. `400` com `errors` pelo caminho do campo (`deposit.pixKey`, `schedule.days`). `409` se já foi enviado ou se o endereço acabou de ser tomado.
+
+Obrigatórios para enviar: `displayName`, `city`, `slug`, `minimumAge` (18 ou mais), todos os preços com ao menos uma parte do corpo, o `deposit` inteiro e ao menos um dia em `schedule.days`, além de `noticeDays` e `replyDays`.
 
 ## Escrita com sessão
 
