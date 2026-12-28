@@ -14,7 +14,7 @@ namespace Nankora.Booking.Studio;
 public static class CreateStudio
 {
     /// <summary>Endereços que o produto usa ou pode vir a usar como subdomínio.</summary>
-    private static readonly HashSet<string> Reserved =
+    internal static readonly HashSet<string> Reserved =
         ["www", "app", "api", "auth", "admin", "painel", "login", "register", "mail", "suporte", "ajuda", "nankora", "status"];
 
     public static async Task<IResult> PutMeAsync(ClaimsPrincipal user, BookingDbContext db,
@@ -48,7 +48,7 @@ public static class CreateStudio
                 await db.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
                 loggers.CreateLogger(nameof(CreateStudio)).LogInformation("Estúdio {TenantId} criado", tenant.Id);
-                return Results.Created("/v1/studio/me", new MyStudio(tenant.Slug, tenant.DisplayName));
+                return Results.Created("/v1/studio/me", new MyStudio(tenant.Slug, tenant.DisplayName, false));
             }
             catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
             {
@@ -81,7 +81,7 @@ public static class CreateStudio
 
     private static async Task<MyStudio?> ExistingAsync(BookingDbContext db, ClaimsPrincipal user, CancellationToken ct) =>
         await db.StudioOfAsync(user, ct) is { } tenantId
-            ? await db.Tenants.Where(t => t.Id == tenantId).Select(t => new MyStudio(t.Slug, t.DisplayName)).SingleAsync(ct)
+            ? await db.Tenants.Where(t => t.Id == tenantId).Select(t => new MyStudio(t.Slug, t.DisplayName, t.PublishedAt != null)).SingleAsync(ct)
             : null;
 
     private static string DisplayName(string? name, string email)

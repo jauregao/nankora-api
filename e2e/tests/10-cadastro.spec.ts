@@ -1,40 +1,9 @@
-import type { APIRequestContext, Page } from '@playwright/test';
-import { mailpit, uniqueEmail, waitForEmail } from '../support/api.ts';
+import { mailpit, waitForEmail } from '../support/api.ts';
+import { choosePassword, confirmEmail, linkSentTo, newEmail, register, slugOf } from '../support/cadastro.ts';
 import { expect, test } from '../support/stack.ts';
 
 // Home, cadastro com confirmação de e-mail, estúdio criado no primeiro acesso e recuperação de senha.
 test.use({ baseURL: 'http://localhost:4200', locale: 'pt-BR' });
-
-const password = 'uma-senha-de-teste';
-const newEmail = () => uniqueEmail().replace('cliente-', 'novo-');
-const slugOf = (email: string) => email.split('@')[0];
-
-/** Só e-mail e nome: a senha é pedida depois que o e-mail é confirmado. */
-async function register(page: Page, email: string) {
-  await page.goto('/register');
-  await page.locator('#email').fill(email);
-  await page.locator('#firstName').fill('Rafa');
-  await page.locator('[type=submit]').click();
-}
-
-async function choosePassword(page: Page, secret = password) {
-  await page.locator('#password-new').fill(secret);
-  await page.locator('#password-confirm').fill(secret);
-  await page.locator('[type=submit]').click();
-}
-
-/** O link que o Keycloak mandou para aquele endereço. */
-async function linkSentTo(request: APIRequestContext, email: string) {
-  const message = await waitForEmail(request, email);
-  const full = await (await request.get(`${mailpit}/api/v1/message/${message.ID}`)).json();
-  return (full.Text as string).match(/http:\/\/localhost:8080\/\S+/)![0];
-}
-
-async function confirmEmail(page: Page, request: APIRequestContext, email: string) {
-  await page.goto(await linkSentTo(request, email));
-  await choosePassword(page);
-  await page.waitForURL('http://localhost:4200/painel');
-}
 
 test.beforeEach(async ({ stack }) => {
   await stack.start('Web');
@@ -66,13 +35,14 @@ test.describe('Cadastro: caminho feliz', () => {
     await info.attach('confirme o e-mail', { body: await page.screenshot(), contentType: 'image/png' });
     await confirmEmail(page, request, email);
 
+    await expect(page.getByRole('heading', { name: 'Seu estúdio' })).toBeVisible();
     await expect(page.getByText(`${slugOf(email)}.localhost:4200`).first()).toBeVisible();
-    await expect(page.getByText('Nenhuma reserva.')).toBeVisible();
     await info.attach('painel novo', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
     await page.reload();
-    await expect(page.getByText('Nenhuma reserva.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Seu estúdio' })).toBeVisible();
     expect(creations).toEqual([201]);
-    expect((await request.get(`/v1/public/${slugOf(email)}`)).status()).toBe(200);
+    // A página só vai ao ar depois do formulário de liberação (11-liberacao).
+    expect((await request.get(`/v1/public/${slugOf(email)}`)).status()).toBe(404);
   });
 
   test('quem esqueceu a senha cria outra pelo e-mail e entra', async ({ page, request, browser }) => {
@@ -92,7 +62,7 @@ test.describe('Cadastro: caminho feliz', () => {
     await other.locator('[type=submit]').click();
 
     await other.waitForURL('http://localhost:4200/painel');
-    await expect(other.getByText('Nenhuma reserva.')).toBeVisible();
+    await expect(other.getByRole('heading', { name: 'Seu estúdio' })).toBeVisible();
     await other.context().close();
   });
 });

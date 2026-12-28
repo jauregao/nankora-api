@@ -31,7 +31,8 @@ public class CreateStudioTests(BookingApp app) : IClassFixture<BookingApp>
         var created = await first.Content.ReadFromJsonAsync<MyStudio>(Ct);
         Assert.Equal(name, created!.Slug);
         Assert.Equal(created, await again.Content.ReadFromJsonAsync<MyStudio>(Ct));
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/v1/public/{name}", Ct)).StatusCode);
+        Assert.False(created.Published);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/v1/public/{name}", Ct)).StatusCode);
     }
 
     [Fact]

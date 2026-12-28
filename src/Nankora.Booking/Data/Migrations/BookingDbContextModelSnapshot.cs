@@ -195,6 +195,50 @@ namespace Nankora.Booking.Data.Migrations
                     b.ToTable("studio_members", (string)null);
                 });
 
+            modelBuilder.Entity("Nankora.Booking.Data.StudioOnboarding", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Data")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("data");
+
+                    b.Property<int>("Step")
+                        .HasColumnType("integer")
+                        .HasColumnName("step");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("TenantId");
+
+                    b.ToTable("studio_onboarding", (string)null);
+                });
+
+            modelBuilder.Entity("Nankora.Booking.Data.StudioSettings", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Data")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("data");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("TenantId");
+
+                    b.ToTable("studio_settings", (string)null);
+                });
+
             modelBuilder.Entity("Nankora.Booking.Data.Tenant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -207,6 +251,11 @@ namespace Nankora.Booking.Data.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("bio");
 
+                    b.Property<string>("City")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("city");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -218,6 +267,19 @@ namespace Nankora.Booking.Data.Migrations
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)")
                         .HasColumnName("email");
+
+                    b.Property<string>("Instagram")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("instagram");
+
+                    b.Property<int?>("MinimumAge")
+                        .HasColumnType("integer")
+                        .HasColumnName("minimum_age");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
 
                     b.Property<string>("Slug")
                         .IsRequired()
@@ -363,6 +425,24 @@ namespace Nankora.Booking.Data.Migrations
                     b.HasOne("Nankora.Booking.Data.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nankora.Booking.Data.StudioOnboarding", b =>
+                {
+                    b.HasOne("Nankora.Booking.Data.Tenant", null)
+                        .WithOne()
+                        .HasForeignKey("Nankora.Booking.Data.StudioOnboarding", "TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nankora.Booking.Data.StudioSettings", b =>
+                {
+                    b.HasOne("Nankora.Booking.Data.Tenant", null)
+                        .WithOne()
+                        .HasForeignKey("Nankora.Booking.Data.StudioSettings", "TenantId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -29,8 +29,8 @@ public static class DatabaseSetup
         if (!await db.Tenants.AnyAsync())
         {
             db.Tenants.AddRange(
-                new Tenant { Id = ana, Slug = "ana", DisplayName = "Ana Tattoo", Email = "ana@nankora.test", TimeZone = "America/Sao_Paulo" },
-                new Tenant { Id = Guid.Parse("5b2e9a77-1c04-4f0e-8a6d-3d9c2e4b7f21"), Slug = "bruno", DisplayName = "Bruno Ink", Email = "bruno@nankora.test", TimeZone = "America/Sao_Paulo" });
+                new Tenant { Id = ana, Slug = "ana", DisplayName = "Ana Tattoo", Email = "ana@nankora.test", TimeZone = "America/Sao_Paulo", PublishedAt = DateTimeOffset.UtcNow },
+                new Tenant { Id = Guid.Parse("5b2e9a77-1c04-4f0e-8a6d-3d9c2e4b7f21"), Slug = "bruno", DisplayName = "Bruno Ink", Email = "bruno@nankora.test", TimeZone = "America/Sao_Paulo", PublishedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync();
         }
 

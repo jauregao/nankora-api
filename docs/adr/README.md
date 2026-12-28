@@ -48,3 +48,4 @@ flowchart LR
 | [0016](0016-estudio-pelo-usuario.md) | Estúdio pelo usuário logado | Aceito |
 | [0017](0017-cadastro-no-keycloak.md) | Cadastro e senha no Keycloak | Aceito |
 | [0018](0018-assistente-com-gemini.md) | Assistente com Gemini atrás de `IChatClient` | Aceito |
+| [0019](0019-rascunho-e-publicacao-do-estudio.md) | Rascunho solto, publicação conferida | Aceito |

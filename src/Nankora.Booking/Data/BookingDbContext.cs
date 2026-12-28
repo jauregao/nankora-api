@@ -16,6 +16,28 @@ public class Tenant
     public required string Email { get; set; }
     public required string TimeZone { get; set; }
     public string? Bio { get; set; }
+    public string? City { get; set; }
+    public string? Instagram { get; set; }
+    public int? MinimumAge { get; set; }
+    /// <summary>Quando o formulário de liberação foi enviado. Sem isso a página pública não existe.</summary>
+    public DateTimeOffset? PublishedAt { get; set; }
+}
+
+/// <summary>Rascunho do formulário de liberação, salvo como o tatuador deixou.</summary>
+public class StudioOnboarding
+{
+    public Guid TenantId { get; set; }
+    public required string Data { get; set; }
+    public int Step { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+/// <summary>O que foi enviado no formulário: Pix, agenda, cuidados e políticas.</summary>
+public class StudioSettings
+{
+    public Guid TenantId { get; set; }
+    public required string Data { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
 }
 
 /// <summary>
@@ -78,6 +100,8 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<PriceTable> PriceTables => Set<PriceTable>();
     public DbSet<IdempotencyKey> IdempotencyKeys => Set<IdempotencyKey>();
+    public DbSet<StudioOnboarding> Onboardings => Set<StudioOnboarding>();
+    public DbSet<StudioSettings> StudioSettings => Set<StudioSettings>();
 
     /// <summary>
     /// Toma a chave para este pedido, dentro da transação dele. Falso se outro pedido já a tem; se o outro ainda
@@ -106,6 +130,10 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
             tenant.Property(t => t.Email).HasColumnName("email").HasMaxLength(254);
             tenant.Property(t => t.TimeZone).HasColumnName("time_zone").HasMaxLength(60);
             tenant.Property(t => t.Bio).HasColumnName("bio").HasMaxLength(500);
+            tenant.Property(t => t.City).HasColumnName("city").HasMaxLength(80);
+            tenant.Property(t => t.Instagram).HasColumnName("instagram").HasMaxLength(30);
+            tenant.Property(t => t.MinimumAge).HasColumnName("minimum_age");
+            tenant.Property(t => t.PublishedAt).HasColumnName("published_at");
             tenant.HasIndex(t => t.Slug).IsUnique();
         });
 
@@ -172,6 +200,27 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
             idempotency.Property(k => k.BookingId).HasColumnName("booking_id");
             idempotency.Property(k => k.CreatedAt).HasColumnName("created_at");
             idempotency.HasOne<Tenant>().WithMany().HasForeignKey(k => k.TenantId);
+        });
+
+        model.Entity<StudioOnboarding>(draft =>
+        {
+            draft.ToTable("studio_onboarding");
+            draft.HasKey(d => d.TenantId);
+            draft.Property(d => d.TenantId).HasColumnName("tenant_id");
+            draft.Property(d => d.Data).HasColumnName("data").HasColumnType("jsonb");
+            draft.Property(d => d.Step).HasColumnName("step");
+            draft.Property(d => d.UpdatedAt).HasColumnName("updated_at");
+            draft.HasOne<Tenant>().WithOne().HasForeignKey<StudioOnboarding>(d => d.TenantId);
+        });
+
+        model.Entity<StudioSettings>(settings =>
+        {
+            settings.ToTable("studio_settings");
+            settings.HasKey(s => s.TenantId);
+            settings.Property(s => s.TenantId).HasColumnName("tenant_id");
+            settings.Property(s => s.Data).HasColumnName("data").HasColumnType("jsonb");
+            settings.Property(s => s.UpdatedAt).HasColumnName("updated_at");
+            settings.HasOne<Tenant>().WithOne().HasForeignKey<StudioSettings>(s => s.TenantId);
         });
 
         // As tabelas do outbox ficam no schema do Wolverine e são criadas por ele, não pelas migrações.
