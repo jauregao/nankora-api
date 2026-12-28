@@ -11,6 +11,7 @@ services:
       BOOKING_OWNER_PASSWORD: ${BOOKING_OWNER_PASSWORD:?defina BOOKING_OWNER_PASSWORD no .env}
       BOOKING_APP_PASSWORD: ${BOOKING_APP_PASSWORD:?defina BOOKING_APP_PASSWORD no .env}
       NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?defina NOTIFICATION_DB_PASSWORD no .env}
+      ASSISTANT_DB_PASSWORD: ${ASSISTANT_DB_PASSWORD:?defina ASSISTANT_DB_PASSWORD no .env}
     ports:
       # 5433 para não disputar a porta com um PostgreSQL instalado na máquina.
       - "127.0.0.1:5433:5432"

@@ -29,7 +29,7 @@ public static class ServiceDefaults
                 .AddAspNetCoreInstrumentation(options =>
                     options.Filter = context => !context.Request.Path.StartsWithSegments("/health"))
                 .AddHttpClientInstrumentation()
-                .AddSource("Wolverine", "Npgsql", "Yarp.ReverseProxy"))
+                .AddSource("Wolverine", "Npgsql", "Yarp.ReverseProxy", "Nankora.*"))
             .WithMetrics(metrics => metrics
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation()

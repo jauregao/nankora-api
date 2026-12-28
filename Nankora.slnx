@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Nankora.Assistant/Nankora.Assistant.csproj" />
     <Project Path="src/Nankora.Booking/Nankora.Booking.csproj" />
     <Project Path="src/Nankora.Gateway/Nankora.Gateway.csproj" />
     <Project Path="src/Nankora.Notification/Nankora.Notification.csproj" />

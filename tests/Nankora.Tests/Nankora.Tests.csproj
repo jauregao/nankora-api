@@ -14,6 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Nankora.Assistant\Nankora.Assistant.csproj" />
     <ProjectReference Include="..\..\src\Nankora.Booking\Nankora.Booking.csproj" />
     <ProjectReference Include="..\..\src\Nankora.Gateway\Nankora.Gateway.csproj" />
     <ProjectReference Include="..\..\src\Nankora.Notification\Nankora.Notification.csproj" />
