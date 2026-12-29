@@ -53,12 +53,24 @@ public class ConversationTests(BookingApp app) : IClassFixture<BookingApp>
     }
 
     [Fact]
+    public async Task Sem_conta_ninguem_conversa()
+    {
+        var model = new ScriptedModel(Say("x"));
+        await using var assistant = Assistant(model);
+
+        var response = await assistant.CreateClient().PostAsJsonAsync("/v1/public/ana/chat", new { messages = new[] { User("Oi") } }, Ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Empty(model.Requests);
+    }
+
+    [Fact]
     public async Task Estudio_que_nao_existe_ou_nao_publicou_responde_404()
     {
         var model = new ScriptedModel(Say("x"));
         await using var assistant = Assistant(model);
 
-        var response = await assistant.CreateClient().PostAsJsonAsync("/v1/public/ninguem/chat", new { messages = new[] { User("Oi") } }, Ct);
+        var response = await Customer(assistant).PostAsJsonAsync("/v1/public/ninguem/chat", new { messages = new[] { User("Oi") } }, Ct);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Empty(model.Requests);
@@ -77,7 +89,7 @@ public class ConversationTests(BookingApp app) : IClassFixture<BookingApp>
         await using var assistant = Assistant(model);
         var turn = new { role, content = content == "longa" ? new string('a', 501) : content };
 
-        var response = await assistant.CreateClient().PostAsJsonAsync("/v1/public/ana/chat",
+        var response = await Customer(assistant).PostAsJsonAsync("/v1/public/ana/chat",
             new { messages = Enumerable.Repeat(turn, count) }, Ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -122,7 +134,7 @@ public class ConversationTests(BookingApp app) : IClassFixture<BookingApp>
     {
         await using var assistant = Assistant(new ScriptedModel(Say("Fazemos sim.")));
         var id = Guid.NewGuid();
-        var response = await assistant.CreateClient().PostAsJsonAsync("/v1/public/ana/chat",
+        var response = await Customer(assistant).PostAsJsonAsync("/v1/public/ana/chat",
             new { conversationId = id, messages = new[] { User("Fazem lobo? Meu e-mail é joao@exemplo.com") } }, Ct);
         await response.Content.ReadAsStringAsync(Ct);
 
@@ -144,7 +156,7 @@ public class ConversationTests(BookingApp app) : IClassFixture<BookingApp>
         var model = new ScriptedModel(Say("ok"), Say("ok"));
         await using var assistant = Assistant(model, ("Assistant:DailyLimit", "0"));
 
-        var response = await assistant.CreateClient().PostAsJsonAsync("/v1/public/ana/chat", new { messages = new[] { User("Oi") } }, Ct);
+        var response = await Customer(assistant).PostAsJsonAsync("/v1/public/ana/chat", new { messages = new[] { User("Oi") } }, Ct);
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.Contains("daily-limit", await response.Content.ReadAsStringAsync(Ct));
@@ -168,7 +180,7 @@ public class ConversationTests(BookingApp app) : IClassFixture<BookingApp>
         var model = new ScriptedModel(Say("oi"), Say("de novo"));
         await using var assistant = Assistant(model).WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services => services.AddSingleton<ICaptcha>(new FakeCaptcha())));
-        var client = assistant.CreateClient();
+        var client = Customer(assistant);
         var id = Guid.NewGuid();
         async Task<HttpStatusCode> SendAsync(string? token)
         {
@@ -198,6 +210,15 @@ public class ConversationTests(BookingApp app) : IClassFixture<BookingApp>
         return (await client.GetFromJsonAsync<List<SavedConversation>>("/v1/studio/assistant/conversations", Ct))!;
     }
 
+    /// <summary>Um cliente logado, sem estúdio: é quem usa o chat.</summary>
+    private HttpClient Customer(WebApplicationFactory<AssistantMarker> assistant)
+    {
+        var client = assistant.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            app.ClientWith(new Claim("sub", "cliente-de-teste")).DefaultRequestHeaders.Authorization;
+        return client;
+    }
+
     private static object User(string content) => new { role = "user", content };
 
     private static ChatResponseUpdate[] Say(params string[] parts) =>
@@ -206,9 +227,9 @@ public class ConversationTests(BookingApp app) : IClassFixture<BookingApp>
     private static ChatResponseUpdate[] Call(string name, Dictionary<string, object?> arguments) =>
         [new(ChatRole.Assistant, [new FunctionCallContent(Guid.NewGuid().ToString(), name, arguments)])];
 
-    private static async Task<List<ConversationEvent>> AskAsync(WebApplicationFactory<AssistantMarker> assistant, string slug, object turn)
+    private async Task<List<ConversationEvent>> AskAsync(WebApplicationFactory<AssistantMarker> assistant, string slug, object turn)
     {
-        var response = await assistant.CreateClient().PostAsJsonAsync($"/v1/public/{slug}/chat", new { messages = new[] { turn } }, Ct);
+        var response = await Customer(assistant).PostAsJsonAsync($"/v1/public/{slug}/chat", new { messages = new[] { turn } }, Ct);
         Assert.Equal("text/event-stream", response.Content.Headers.ContentType?.MediaType);
         var body = await response.Content.ReadAsStringAsync(Ct);
         return body.Split('\n').Where(l => l.StartsWith("data: "))
@@ -228,6 +249,7 @@ public class ConversationTests(BookingApp app) : IClassFixture<BookingApp>
                 builder.UseSetting(key, value);
             builder.ConfigureTestServices(services =>
             {
+                app.TrustTestTokens(services);
                 services.RemoveAll<IChatClient>();
                 services.RemoveAll<IEmbeddingGenerator<string, Embedding<float>>>();
                 services.AddAssistantChatClient(_ => model);

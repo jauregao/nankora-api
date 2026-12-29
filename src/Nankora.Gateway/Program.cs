@@ -5,6 +5,7 @@ using Nankora.ServiceDefaults;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.Mvc;
 using Yarp.ReverseProxy.Transforms;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -47,6 +48,8 @@ builder.Services
         {
             if (context.Properties.Items.TryGetValue("prompt", out var prompt))
                 context.ProtocolMessage.Prompt = prompt;
+            if (context.Properties.Items.TryGetValue("login_hint", out var hint))
+                context.ProtocolMessage.LoginHint = hint;
             return Task.CompletedTask;
         };
     });
@@ -59,9 +62,9 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("public", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
-    // O chat gasta cota do modelo: tem um limite menor, só dele.
+    // O chat gasta cota do modelo: tem um limite menor, por usuário (a rota exige sessão).
     options.AddPolicy("chat", context => RateLimitPartition.GetFixedWindowLimiter(
-        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        context.User.FindFirstValue("sub") ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
 });
 
@@ -103,10 +106,13 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 // O mesmo desafio do login, abrindo direto a tela de cadastro do Keycloak.
-app.MapGet("/bff/register", (string? returnUrl) =>
+// login_hint é o e-mail que a pessoa já digitou: o Keycloak preenche o campo com ele.
+app.MapGet("/bff/register", (string? returnUrl, [FromQuery(Name = "login_hint")] string? loginHint) =>
 {
     var properties = new AuthenticationProperties { RedirectUri = IsLocalPath(returnUrl) ? returnUrl : "/bff/user" };
     properties.Items["prompt"] = "create";
+    if (loginHint is { Length: > 0 and <= 254 } && !loginHint.Any(char.IsControl))
+        properties.Items["login_hint"] = loginHint;
     return Results.Challenge(properties, [OpenIdConnectDefaults.AuthenticationScheme]);
 });
 

@@ -14,7 +14,6 @@ public class CreateStudioTests(BookingApp app) : IClassFixture<BookingApp>
         app.Invite(email);
         return app.ClientWith(
         new Claim("sub", Guid.NewGuid().ToString()),
-        new Claim("roles", "tatuador"),
         new Claim("email", email),
         new Claim("email_verified", verified ? "true" : "false", ClaimValueTypes.Boolean));
     }
@@ -53,16 +52,20 @@ public class CreateStudioTests(BookingApp app) : IClassFixture<BookingApp>
     }
 
     [Fact]
-    public async Task Sem_email_confirmado_ou_sem_papel_nao_cria()
+    public async Task Sem_email_confirmado_nao_cria()
     {
         var unverified = await NewUser($"{Unique("novo")}@nankora.test", verified: false).PutAsync("/v1/studio/me", null, Ct);
-        var noRole = await app.ClientWith(
-            new Claim("sub", "x"),
-            new Claim("email", "x@nankora.test"),
-            new Claim("email_verified", "true", ClaimValueTypes.Boolean)).PutAsync("/v1/studio/me", null, Ct);
 
         Assert.Equal(HttpStatusCode.Forbidden, unverified.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, noRole.StatusCode);
+    }
+
+    [Fact]
+    public async Task Conta_sem_estudio_nao_entra_no_painel_ate_criar()
+    {
+        var client = NewUser($"{Unique("cliente")}@nankora.test");
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/v1/studio/me", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/v1/bookings", Ct)).StatusCode);
     }
 
     [Fact]

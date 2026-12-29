@@ -5,11 +5,11 @@
 
 ## Contexto
 
-O chat é público, gasta uma cota de modelo dividida entre todos os estúdios e responde em nome do tatuador.
+O chat é aberto a qualquer conta, gasta uma cota de modelo dividida entre todos os estúdios e responde em nome do tatuador.
 
 ## Decisão
 
-- 10 mensagens por minuto por IP no gateway.
+- Login obrigatório e 10 mensagens por minuto por usuário no gateway (ADR 0025).
 - Teto diário de 200 mensagens por estúdio e 1000 no total, contado no banco do Assistant (`Assistant:DailyLimitPerStudio`, `Assistant:DailyLimit`).
 - CAPTCHA (Cloudflare Turnstile) na primeira mensagem, ligado só com as duas chaves no ambiente.
 - A resposta é cortada se repetir as instruções. As instruções proíbem preço calculado, dado pessoal e orientação médica.
