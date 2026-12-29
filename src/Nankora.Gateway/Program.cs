@@ -48,6 +48,8 @@ builder.Services
         {
             if (context.Properties.Items.TryGetValue("prompt", out var prompt))
                 context.ProtocolMessage.Prompt = prompt;
+            if (context.Properties.Items.TryGetValue("action", out var action))
+                context.ProtocolMessage.SetParameter("kc_action", action);
             if (context.Properties.Items.TryGetValue("login_hint", out var hint))
                 context.ProtocolMessage.LoginHint = hint;
             return Task.CompletedTask;
@@ -125,9 +127,18 @@ app.MapGet("/bff/login", (string? returnUrl) => Results.Challenge(
     new AuthenticationProperties { RedirectUri = IsLocalPath(returnUrl) ? returnUrl : "/bff/user" },
     [OpenIdConnectDefaults.AuthenticationScheme]));
 
+// Trocar a senha é no Keycloak: ele pede a atual quando precisa e volta para o app.
+app.MapGet("/bff/password", (string? returnUrl) =>
+{
+    var properties = new AuthenticationProperties { RedirectUri = IsLocalPath(returnUrl) ? returnUrl : "/bff/user" };
+    properties.Items["action"] = "UPDATE_PASSWORD";
+    return Results.Challenge(properties, [OpenIdConnectDefaults.AuthenticationScheme]);
+}).RequireAuthorization();
+
 app.MapGet("/bff/user", (ClaimsPrincipal user) => Results.Ok(new
 {
     name = user.Identity!.Name,
+    email = user.FindFirstValue("email"),
     roles = user.FindAll("roles").Select(r => r.Value),
     logoutUrl = $"/bff/logout?sid={user.FindFirstValue("sid")}"
 })).RequireAuthorization();
