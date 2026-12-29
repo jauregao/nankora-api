@@ -6,7 +6,7 @@ using Wolverine.ErrorHandling;
 using Wolverine.Kafka;
 using Wolverine.Postgresql;
 
-var builder = Host.CreateApplicationBuilder(args);
+var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults("nankora-notification");
 var config = builder.Configuration;
 
@@ -15,6 +15,8 @@ if (config["NOTIFICATION_DB_PASSWORD"] is { Length: > 0 } password)
     database.Password = password;
 var connectionString = database.ConnectionString;
 
+// HTTP só para a área admin ver e reprocessar a fila morta.
+builder.Services.AddAdminTokens(config, builder.Environment.IsDevelopment());
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
 builder.Services.AddSingleton<ISentEmails, PostgresSentEmails>();
@@ -27,7 +29,7 @@ builder.Services.AddSingleton<IOrderContacts, HttpOrderContacts>();
 builder.Services.AddSingleton<IStudioFeeContacts, HttpStudioFeeContacts>();
 builder.Services.AddSingleton<IStudioAgendas, HttpStudioAgendas>();
 
-builder.UseWolverine(options =>
+builder.Host.UseWolverine(options =>
 {
     options.ServiceName = "nankora-notification";
     options.PersistMessagesWithPostgresql(connectionString, "wolverine");
@@ -43,7 +45,11 @@ builder.UseWolverine(options =>
         .Then.MoveToErrorQueue();
 });
 
-var host = builder.Build();
-await host.Services.GetRequiredService<ISentEmails>().EnsureCreatedAsync();
-host.Run();
+var app = builder.Build();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapGet("/health", () => Results.Ok());
+app.MapDeadLetters();
+await app.Services.GetRequiredService<ISentEmails>().EnsureCreatedAsync();
+app.Run();
 

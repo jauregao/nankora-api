@@ -1,3 +1,4 @@
+using Nankora.ServiceDefaults;
 using Npgsql;
 
 namespace Nankora.Assistant.Admin;
@@ -10,26 +11,8 @@ public record StudioUsage(Guid TenantId, int Messages);
 /// </summary>
 public static class UsageEndpoint
 {
-    public const string Scheme = "admin";
-
     public static void MapAdminUsage(this IEndpointRouteBuilder app) =>
-        app.MapGet("/v1/admin/assistant/usage", GetAsync).RequireAuthorization(Scheme);
-
-    public static IServiceCollection AddAdminUsage(this IServiceCollection services, IConfiguration config,
-        bool development)
-    {
-        services.AddAuthentication().AddJwtBearer(Scheme, options =>
-        {
-            options.Authority = config["Auth:AdminAuthority"];
-            options.Audience = "booking-api";
-            options.MapInboundClaims = false;
-            options.TokenValidationParameters.RoleClaimType = "roles";
-            options.RequireHttpsMetadata = !development;
-        });
-        services.AddAuthorizationBuilder().AddPolicy(Scheme, policy => policy
-            .AddAuthenticationSchemes(Scheme).RequireRole("admin").RequireClaim("azp", "nankora-admin"));
-        return services;
-    }
+        app.MapGet("/v1/admin/assistant/usage", GetAsync).RequireAuthorization(AdminTokens.Scheme);
 
     private static async Task<IReadOnlyList<StudioUsage>> GetAsync(TenantDatabase database, TimeProvider clock,
         CancellationToken ct)

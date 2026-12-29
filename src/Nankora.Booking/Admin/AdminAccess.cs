@@ -69,6 +69,7 @@ public static class AuditActions
     public const string StudioReactivated = "studio_reactivated";
     public const string PilotApproved = "pilot_approved";
     public const string PilotRevoked = "pilot_revoked";
+    public const string DeadLettersReplayed = "dead_letters_replayed";
 
-    public static readonly string[] All = [SignedIn, StudioSuspended, StudioReactivated, PilotApproved, PilotRevoked];
+    public static readonly string[] All = [SignedIn, StudioSuspended, StudioReactivated, PilotApproved, PilotRevoked, DeadLettersReplayed];
 }
