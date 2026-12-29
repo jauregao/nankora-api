@@ -1,6 +1,6 @@
 # 0030. Taxa que o tatuador paga ao estúdio
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-12-29
 
 ## Contexto
