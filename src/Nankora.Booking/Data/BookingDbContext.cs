@@ -113,6 +113,14 @@ public class Booking
     public int ProofAttempts { get; set; }
     public DateTimeOffset? ProofSubmittedAt { get; set; }
     public int RemindersSent { get; set; }
+    /// <summary>O pedido aprovado que virou esta reserva.</summary>
+    public Guid? OrderId { get; set; }
+    /// <summary>Fim da sessão mais a folga do estúdio: é até aqui que o horário fica tomado (ADR 0006).</summary>
+    public DateTimeOffset BlockedUntil { get; set; }
+    /// <summary>Sinal calculado na hora de marcar, para uma mudança nas configurações não alterar o combinado.</summary>
+    public decimal? Deposit { get; set; }
+    /// <summary>O que o tatuador escreveu ao recusar o comprovante.</summary>
+    public string? RejectionNote { get; set; }
 }
 
 /// <summary>Pedido de orçamento (ADR 0024).</summary>
@@ -240,6 +248,13 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
             booking.Property(b => b.ProofAttempts).HasColumnName("proof_attempts");
             booking.Property(b => b.ProofSubmittedAt).HasColumnName("proof_submitted_at");
             booking.Property(b => b.RemindersSent).HasColumnName("reminders_sent");
+            booking.Property(b => b.OrderId).HasColumnName("order_id");
+            booking.Property(b => b.BlockedUntil).HasColumnName("blocked_until");
+            booking.Property(b => b.Deposit).HasColumnName("deposit").HasPrecision(10, 2);
+            booking.Property(b => b.RejectionNote).HasColumnName("rejection_note").HasMaxLength(500);
+            booking.HasOne<Order>().WithMany().HasForeignKey(b => b.OrderId);
+            // Um pedido tem no máximo uma reserva viva.
+            booking.HasIndex(b => b.OrderId).IsUnique().HasFilter("status <> 'Expirada'");
             booking.HasOne<Tenant>().WithMany().HasForeignKey(b => b.TenantId);
             booking.HasIndex(b => new { b.TenantId, b.StartsAt });
         });

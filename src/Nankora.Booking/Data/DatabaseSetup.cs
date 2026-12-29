@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Nankora.Booking.Studio;
 using Npgsql;
 
 namespace Nankora.Booking.Data;
@@ -46,6 +48,21 @@ public static class DatabaseSetup
                 new StudioMember { UserId = "a1000000-0000-4000-8000-000000000001", TenantId = ana },
                 new StudioMember { UserId = "a1000000-0000-4000-8000-000000000002", TenantId = Guid.Parse("5b2e9a77-1c04-4f0e-8a6d-3d9c2e4b7f21") });
             await db.SaveChangesAsync();
+        }
+
+        // A agenda e o sinal da Ana, para o cliente conseguir marcar no desenvolvimento.
+        var settings = JsonSerializer.Serialize(new OnboardingData("Ana Tattoo", "Campinas", "ana", null, null, 18, null,
+            new DraftDeposit("email", "ana@nankora.test", "Ana Souza", "percent", 30, 48),
+            new DraftSchedule(Enumerable.Range(1, 6).Select(day => new DraftDay(day, "10:00", "19:00")).ToList(),
+                "12:00", "13:00", 30, 1, 3),
+            null, null), JsonSerializerOptions.Web);
+        await using (var seeding = await db.BeginTenantTransactionAsync(ana, default))
+        {
+            await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO studio_settings (tenant_id, data, updated_at) VALUES ({ana}, {settings}::jsonb, now())
+                ON CONFLICT DO NOTHING
+                """);
+            await seeding.CommitAsync();
         }
 
         // Só a Ana começa com preços; o Bruno serve para ver a página de quem ainda não publicou.

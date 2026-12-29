@@ -2,9 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using Confluent.Kafka;
 using Microsoft.Extensions.DependencyInjection;
-using Nankora.Booking.Endpoints;
 using Nankora.Booking.Expiration;
-using Npgsql;
+using Nankora.Booking.Orders;
 
 namespace Nankora.Tests;
 
@@ -12,47 +11,29 @@ public class ExpirationTests(BookingApp app) : IClassFixture<BookingApp>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private Task<HttpResponseMessage> Book(int day)
-    {
-        var start = new DateTimeOffset(2095, 1, 1, 14, 0, 0, TimeSpan.Zero).AddDays(day);
-        return app.CreateClient().PostAsJsonAsync("/v1/public/ana/bookings",
-            new CreateBookingRequest("Cliente Teste", "cliente@nankora.test", start, start.AddHours(2)), Ct);
-    }
-
-    private async Task<Guid> Create(int day)
-    {
-        var response = await Book(day);
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        return (await response.Content.ReadFromJsonAsync<BookingResponse>(Ct))!.Id;
-    }
-
-    /// <summary>Roda um comando como dono das tabelas, no tenant da Ana.</summary>
-    private async Task<object?> Sql(string sql)
-    {
-        await using var db = new NpgsqlConnection(app.OwnerConnectionString);
-        await db.OpenAsync(Ct);
-        await using var command = new NpgsqlCommand($"SELECT set_config('app.tenant_id', '{BookingApp.Ana}', false); {sql}", db);
-        await using var reader = await command.ExecuteReaderAsync(Ct);
-        return await reader.NextResultAsync(Ct) && await reader.ReadAsync(Ct) ? reader.GetValue(0) : null;
-    }
-
     private Task Expire() => app.Services.GetRequiredService<ExpirationService>().ExpireDueAsync(Ct);
 
-    private Task Overdue(Guid id) => Sql($"UPDATE bookings SET proof_deadline = now() - interval '1 minute' WHERE id = '{id}'");
+    private async Task<string> StatusOf(Guid booking) =>
+        (string)(await app.Sql($"SELECT status FROM bookings WHERE id = '{booking}'"))!;
 
-    private async Task<string> StatusOf(Guid id) => (string)(await Sql($"SELECT status FROM bookings WHERE id = '{id}'"))!;
+    private async Task<OrderView> Mine(HttpClient customer, Guid order) =>
+        (await customer.GetFromJsonAsync<OrderView>($"/v1/orders/{order}", Ct))!;
 
     [Fact]
-    public async Task Passado_o_prazo_o_horario_volta_a_ficar_livre_e_o_evento_sai_no_contrato()
+    public async Task Sem_novo_comprovante_o_horario_e_liberado_o_pedido_volta_e_o_evento_sai_no_contrato()
     {
-        var id = await Create(1);
-        Assert.Equal(HttpStatusCode.Conflict, (await Book(1)).StatusCode);
-        await Overdue(id);
+        var (customer, order) = await app.Reserve();
+        var id = order.Booking!.Id;
+        await app.Review(id, "reject", text: "Ilegível.");
+        await app.Sql($"UPDATE bookings SET proof_deadline = now() - interval '1 minute' WHERE id = '{id}'");
 
         await Expire();
 
         Assert.Equal("Expirada", await StatusOf(id));
-        await Create(1);
+        var back = await Mine(customer, order.Id);
+        Assert.Equal(("Aprovado", null), (back.Status, back.Booking));
+        // O mesmo horário volta a ser oferecido, e o pedido pode marcar de novo.
+        await (await customer.Book(order.Id, order.Booking.StartsAt)).OrderOf();
 
         using var consumer = new ConsumerBuilder<string, string>(new ConsumerConfig
         {
@@ -74,16 +55,30 @@ public class ExpirationTests(BookingApp app) : IClassFixture<BookingApp>
     }
 
     [Fact]
-    public async Task So_expira_quem_esta_esperando_comprovante_e_passou_do_prazo()
+    public async Task Em_analise_nao_expira()
     {
-        var onTime = await Create(2);
-        var underReview = await Create(3);
-        await Overdue(underReview);
-        await Sql($"UPDATE bookings SET status = 'EmAnalise' WHERE id = '{underReview}'");
+        var (_, order) = await app.Reserve();
+        await app.Sql($"UPDATE bookings SET proof_deadline = now() - interval '1 minute' WHERE id = '{order.Booking!.Id}'");
 
         await Expire();
 
-        Assert.Equal("AguardandoComprovante", await StatusOf(onTime));
-        Assert.Equal("EmAnalise", await StatusOf(underReview));
+        Assert.Equal("EmAnalise", await StatusOf(order.Booking.Id));
+    }
+
+    [Fact]
+    public async Task Aprovado_que_nao_marcou_em_7_dias_vence()
+    {
+        var late = app.Customer();
+        var recent = app.Customer();
+        var old = await app.ApprovedOrder(late);
+        var fresh = await app.ApprovedOrder(recent);
+        Assert.InRange(old.BookBy!.Value - DateTimeOffset.UtcNow, TimeSpan.FromDays(6.9), TimeSpan.FromDays(7));
+        await app.Sql($"UPDATE orders SET updated_at = now() - interval '8 days' WHERE id = '{old.Id}'");
+
+        await Expire();
+
+        Assert.Equal("Vencido", (await Mine(late, old.Id)).Status);
+        Assert.Equal("Aprovado", (await Mine(recent, fresh.Id)).Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await late.GetAsync($"/v1/orders/{old.Id}/availability", Ct)).StatusCode);
     }
 }

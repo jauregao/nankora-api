@@ -105,6 +105,24 @@ Do tatuador, só do próprio estúdio.
 
 Transição que não vale mais responde `409`.
 
+Cada pedido traz `bookBy` (até quando marcar, só em `Aprovado`) e `booking`, nulo ou `{ id, status, startsAt, endsAt, deposit, proofDeadline, rejectionNote }`, com `status` `EmAnalise`, `Confirmada` ou `Recusada`. As horas vêm no fuso do estúdio.
+
+## Marcar o horário (ADR 0026)
+
+Do cliente, só no próprio pedido.
+
+- `GET /v1/orders/{id}/availability`: só em `Aprovado`. `{ minutes, timeZone, deposit: { amount, pixKeyType, pixKey, pixName }, days: [{ date, starts }] }`.
+- `POST /v1/orders/{id}/booking` (`multipart`: `startsAt`, um dos `starts`, e `file`, JPEG, PNG ou PDF de até 5 MB; `Idempotency-Key` opcional). Devolve o pedido em `EmAnalise`. `409` se o horário não estiver mais livre.
+- `POST /v1/orders/{id}/proof` (`multipart`: `file`): só em `ComprovanteRecusado`, até `proofDeadline`.
+- `GET /v1/orders/{id}/proof`: baixa o comprovante enviado.
+
+Do tatuador, sobre a reserva do próprio estúdio.
+
+- `GET /v1/bookings?page=`: `items` (com `orderId`), `page` e `hasNext`.
+- `GET /v1/bookings/{id}/proof`: baixa o comprovante.
+- `POST /v1/bookings/{id}/approve`: confirma a sessão.
+- `POST /v1/bookings/{id}/reject` `{ text }`, de 1 a 500 caracteres. O cliente tem 24 horas para reenviar, sem passar do início da sessão.
+
 ## Escrita com sessão
 
 Todo método que não seja `GET`, `HEAD` ou `OPTIONS` manda o cabeçalho `X-CSRF`, com qualquer valor. Sem ele, `403`.

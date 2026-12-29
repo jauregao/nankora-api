@@ -236,7 +236,10 @@ public static class OrderEndpoints
             var tenant = await db.Tenants.AsNoTracking().SingleAsync(t => t.Id == studio.Key, ct);
             var ids = studio.Select(o => o.OrderId).ToList();
             var found = await db.Orders.AsNoTracking().Where(o => ids.Contains(o.Id) && o.UserId == userId).ToListAsync(ct);
-            orders.AddRange(found.Select(o => View(o, tenant)));
+            var bookings = await db.Bookings.AsNoTracking()
+                .Where(b => b.OrderId != null && ids.Contains(b.OrderId.Value) && b.Status != BookingStatus.Expired)
+                .ToDictionaryAsync(b => b.OrderId!.Value, ct);
+            orders.AddRange(found.Select(o => View(o, tenant, bookings.GetValueOrDefault(o.Id))));
         }
         return Results.Ok(orders.OrderByDescending(o => o.UpdatedAt));
     }
@@ -260,7 +263,7 @@ public static class OrderEndpoints
         if (order is null)
             return Results.NotFound();
         var tenant = await db.Tenants.AsNoTracking().SingleAsync(t => t.Id == tenantId, ct);
-        return Results.Ok(View(order, tenant));
+        return Results.Ok(View(order, tenant, await ScheduleEndpoints.LatestAsync(db, orderId, ct)));
     }
 
     private static async Task<IResult> ListAsync(int? page, string? status, ClaimsPrincipal user, BookingDbContext db,
@@ -322,14 +325,14 @@ public static class OrderEndpoints
     }
 
     /// <summary>O estúdio do pedido, só se ele for de quem está logado.</summary>
-    private static async Task<Guid?> OwnedAsync(BookingDbContext db, ClaimsPrincipal user, Guid orderId, CancellationToken ct)
+    internal static async Task<Guid?> OwnedAsync(BookingDbContext db, ClaimsPrincipal user, Guid orderId, CancellationToken ct)
     {
         var userId = user.FindFirstValue("sub")!;
         return await db.ClientOrders.Where(o => o.UserId == userId && o.OrderId == orderId)
             .Select(o => (Guid?)o.TenantId).SingleOrDefaultAsync(ct);
     }
 
-    private static Task<Order?> LockAsync(BookingDbContext db, Guid orderId, CancellationToken ct) =>
+    internal static Task<Order?> LockAsync(BookingDbContext db, Guid orderId, CancellationToken ct) =>
         db.Orders.FromSql($"SELECT * FROM orders WHERE id = {orderId} FOR UPDATE").SingleOrDefaultAsync(ct);
 
     private static ValueTask PublishAsync(IDbContextOutbox<BookingDbContext> outbox, Order order, string change,
@@ -337,11 +340,20 @@ public static class OrderEndpoints
         outbox.PublishAsync(new OrderChanged(Guid.CreateVersion7(), now, order.TenantId, order.Id, change),
             new DeliveryOptions { PartitionKey = order.Id.ToString() });
 
-    private static OrderView View(Order o, Tenant tenant) => new(o.Id, tenant.Slug, tenant.DisplayName, o.ClientName,
-        o.ClientEmail, o.Idea, o.BodyPart, o.WidthCm, o.HeightCm, o.Color, o.Shading, o.MinPrice, o.MaxPrice,
-        o.EstimatedMinutes, o.Status, o.Price, o.Minutes, o.Note, o.Photos.Count, o.Messages, o.CreatedAt, o.UpdatedAt);
+    internal static OrderView View(Order o, Tenant tenant, Data.Booking? booking = null)
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(tenant.TimeZone);
+        DateTimeOffset Local(DateTimeOffset moment) => TimeZoneInfo.ConvertTime(moment, zone);
+        return new(o.Id, tenant.Slug, tenant.DisplayName, o.ClientName, o.ClientEmail, o.Idea, o.BodyPart, o.WidthCm,
+            o.HeightCm, o.Color, o.Shading, o.MinPrice, o.MaxPrice, o.EstimatedMinutes, o.Status, o.Price, o.Minutes,
+            o.Note, o.Photos.Count, o.Messages, o.CreatedAt, o.UpdatedAt,
+            // O prazo para marcar conta de quando o pedido ficou aprovado, ou voltou a ficar.
+            o.Status == OrderStatus.Approved ? Local(o.UpdatedAt + OrderStatus.BookingWindow) : null,
+            booking is null ? null : new(booking.Id, booking.Status, Local(booking.StartsAt), Local(booking.EndsAt),
+                booking.Deposit, Local(booking.ProofDeadline), booking.RejectionNote));
+    }
 
-    private static async Task<IFormCollection?> ReadFormAsync(HttpRequest http, CancellationToken ct)
+    internal static async Task<IFormCollection?> ReadFormAsync(HttpRequest http, CancellationToken ct)
     {
         if (!http.HasFormContentType)
             return null;

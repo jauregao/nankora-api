@@ -20,6 +20,6 @@ O tatuador preenche muita coisa antes de abrir a página: perfil, preços, chave
 
 - Mudar um campo do formulário não pede migração.
 - Agenda, sinal e textos ficam em `jsonb` até a etapa que os usar (4) decidir se viram colunas.
-- O prazo do sinal é guardado, mas a reserva ainda usa `Bookings:ProofDeadline`.
+- O prazo do sinal é guardado, mas não é usado: o comprovante vai junto com a escolha do horário (ADR 0026).
 - Editar depois de publicar fica para as configurações (etapa 5); até lá, só perfil e preços.
 - Foto ou logo fica para a etapa das mídias (6).

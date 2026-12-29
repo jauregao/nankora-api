@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
-using System.Text.Json;
 using Confluent.Kafka;
 using Nankora.Booking.Endpoints;
 using Npgsql;
@@ -14,9 +13,10 @@ public class BookingTests(BookingApp app) : IClassFixture<BookingApp>
     private static int _slot;
 
     [Fact]
-    public async Task Criar_reserva_publica_o_evento_no_formato_do_contrato()
+    public async Task Marcar_publica_o_evento_no_formato_do_contrato_sem_dado_pessoal()
     {
-        var booking = await CreateAsync("ana", daysAhead: 10);
+        var (_, order) = await app.Reserve();
+        var id = order.Booking!.Id.ToString();
 
         using var consumer = new ConsumerBuilder<string, string>(new ConsumerConfig
         {
@@ -31,14 +31,14 @@ public class BookingTests(BookingApp app) : IClassFixture<BookingApp>
         while (message is null && DateTime.UtcNow < deadline)
         {
             var next = consumer.Consume(TimeSpan.FromSeconds(1));
-            if (next?.Message.Key == booking.Id.ToString())
+            if (next?.Message.Key == id) // a chave é o bookingId
                 message = next;
         }
 
-        Assert.NotNull(message); // a chave é o bookingId
-        Contract.AssertValid("BookingRequested", message.Message.Value);
-        Assert.DoesNotContain("cliente@nankora.test", message.Message.Value); // ADR 0014
-        Assert.DoesNotContain("Cliente Teste", message.Message.Value);
+        Assert.NotNull(message);
+        Contract.AssertValid("ProofSubmitted", message.Message.Value);
+        Assert.DoesNotContain("@exemplo.test", message.Message.Value); // ADR 0014
+        Assert.DoesNotContain("Caio", message.Message.Value);
     }
 
     [Fact]
@@ -128,38 +128,19 @@ public class BookingTests(BookingApp app) : IClassFixture<BookingApp>
         Assert.Equal("cliente@nankora.test", contact!.ClientEmail);
     }
 
-    [Fact]
-    public async Task Dados_invalidos_nao_criam_reserva()
-    {
-        var response = await app.CreateClient().PostAsJsonAsync("/v1/public/ana/bookings",
-            new CreateBookingRequest("", "sem-arroba", DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(-2)), Ct);
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
-        Assert.Equal(4, problem.GetProperty("errors").EnumerateObject().Count());
-    }
-
-    [Theory]
-    [InlineData("Cliente", "Outra Pessoa <cliente@nankora.test>", "clientEmail")]
-    [InlineData("Cliente\n\nClique aqui", "cliente@nankora.test", "clientName")]
-    public async Task Nome_e_email_nao_carregam_texto_extra(string name, string email, string field)
-    {
-        var start = DateTimeOffset.UtcNow.AddDays(20);
-        var response = await app.CreateClient().PostAsJsonAsync("/v1/public/ana/bookings",
-            new CreateBookingRequest(name, email, start, start.AddHours(1)), Ct);
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
-        Assert.True(problem.GetProperty("errors").TryGetProperty(field, out _));
-    }
-
+    /// <summary>Direto no banco: a lista não depende de como a reserva nasceu.</summary>
     private async Task<BookingResponse> CreateAsync(string slug, int daysAhead)
     {
         // Um horário por reserva: a agenda não aceita sobreposição.
         var start = DateTimeOffset.UtcNow.AddDays(daysAhead).AddHours(137 * Interlocked.Increment(ref _slot));
-        var response = await app.CreateClient().PostAsJsonAsync($"/v1/public/{slug}/bookings",
-            new CreateBookingRequest("Cliente Teste", "cliente@nankora.test", start, start.AddHours(2)), Ct);
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        return (await response.Content.ReadFromJsonAsync<BookingResponse>(Ct))!;
+        var id = Guid.CreateVersion7();
+        var tenant = slug == "ana" ? BookingApp.Ana : BookingApp.Bruno;
+        await app.Sql($"""
+            INSERT INTO bookings (id, tenant_id, client_name, client_email, starts_at, ends_at, blocked_until, status,
+                proof_deadline, created_at, proof_attempts, reminders_sent)
+            VALUES ('{id}', '{tenant}', 'Cliente Teste', 'cliente@nankora.test', '{start:O}', '{start.AddHours(2):O}',
+                '{start.AddHours(2):O}', 'Confirmada', now(), now(), 0, 0)
+            """, tenant);
+        return new BookingResponse(id, "Cliente Teste", start, start.AddHours(2), "Confirmada", null);
     }
 }

@@ -1,5 +1,6 @@
-import type { APIRequestContext, Page } from '@playwright/test';
-import { emailsTo, mailpit, nextSlot, payload, uniqueEmail, waitForEmail } from '../support/api.ts';
+import type { Page } from '@playwright/test';
+import { seedBookings } from '../support/agenda.ts';
+import { uniqueEmail } from '../support/api.ts';
 import { env, expect, test } from '../support/stack.ts';
 
 // Pelas telas do nankora-web, servidas pelo Angular com o proxy para o gateway.
@@ -7,8 +8,6 @@ test.use({ baseURL: 'http://localhost:4200', timezoneId: 'America/Sao_Paulo', lo
 
 /** A página de cada tatuador mora no próprio subdomínio. */
 const ana = 'http://ana.localhost:4200';
-
-const bookings = 'http://localhost:4200/v1/public/ana/bookings';
 
 async function signIn(page: Page, user: 'ana' | 'bruno') {
   await page.goto('/painel');
@@ -33,28 +32,14 @@ test.beforeEach(async ({ stack }) => {
 });
 
 test.describe('Telas: caminho feliz', () => {
-  test('a reserva aparece no painel no horário certo, e sair encerra a sessão', async ({ page, request }, info) => {
+  test('a reserva aparece no painel, e sair encerra a sessão', async ({ page }, info) => {
     const errors = javascriptErrors(page);
-    const email = uniqueEmail();
-    const name = `Maria Antônia ${email.slice(8, 16)}`;
-    const data = { clientName: name, clientEmail: email, startsAt: '2099-05-10T17:00:00Z', endsAt: '2099-05-10T20:00:00Z' };
-    const created = await request.post(bookings, { data });
-    expect([201, 409]).toContain(created.status());
+    const name = `Maria Antônia ${uniqueEmail().slice(8, 16)}`;
+    seedBookings([name], 600_000);
 
-    if (created.status() === 201) {
-      const message = await waitForEmail(request, email);
-      await page.goto(`${mailpit}/view/${message.ID}`);
-      await expect(page.getByText(/10\/05\/2099 às 14:00/).first()).toBeVisible();
-
-      await signIn(page, 'ana');
-      const row = page.getByRole('row').filter({ hasText: name });
-      await expect(row).toContainText('10/05/2099 14:00');
-      await expect(row).toContainText('10/05/2099 17:00');
-      await info.attach('painel da ana', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
-    } else {
-      // Numa base já usada, o horário está ocupado: sobra conferir a sessão.
-      await signIn(page, 'ana');
-    }
+    await signIn(page, 'ana');
+    await expect(page.getByRole('row').filter({ hasText: name })).toContainText('Confirmada');
+    await info.attach('painel da ana', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
 
     await page.getByRole('link', { name: 'Sair' }).click();
     await page.waitForURL('http://localhost:4200/');
@@ -65,9 +50,9 @@ test.describe('Telas: caminho feliz', () => {
 });
 
 test.describe('Telas: segurança', () => {
-  test('um tatuador não vê no painel a reserva de outro', async ({ page, request }, info) => {
+  test('um tatuador não vê no painel a reserva de outro', async ({ page }, info) => {
     const name = `Só da Ana ${uniqueEmail().slice(8, 16)}`;
-    expect((await request.post(bookings, { data: payload({ clientName: name }) })).status()).toBe(201);
+    seedBookings([name]);
 
     await signIn(page, 'bruno');
     await expect(page.getByRole('table')).toBeVisible();
@@ -82,12 +67,12 @@ test.describe('Telas: segurança', () => {
     await expect(page.getByRole('table')).toHaveCount(0);
   });
 
-  test('nome com HTML aparece como texto no painel e não é executado', async ({ page, request }, info) => {
+  test('nome com HTML aparece como texto no painel e não é executado', async ({ page }, info) => {
     let dialogs = 0;
     page.on('dialog', (dialog) => { dialogs++; void dialog.dismiss(); });
     const name = `<img src=x onerror=alert(1)> ${uniqueEmail().slice(8, 16)}`;
 
-    expect((await request.post(bookings, { data: payload({ clientName: name }) })).status()).toBe(201);
+    seedBookings([name], 700_000);
     await signIn(page, 'ana');
 
     await expect(page.getByRole('cell', { name })).toBeVisible();
@@ -123,12 +108,11 @@ test.describe('Telas: casos de borda', () => {
   });
 
   test.fixme('o painel mostra os horários no fuso do tatuador, e não no do navegador', async () => {});
-  test('o painel pagina as reservas, sem repetir, e a mais à frente aparece primeiro', async ({ page, request }, info) => {
+  test('o painel pagina as reservas, sem repetir, e a mais à frente aparece primeiro', async ({ page }, info) => {
     const errors = javascriptErrors(page);
     const name = `Página um ${uniqueEmail().slice(8, 16)}`;
-    const create = (data: object) => request.post('http://localhost:4200/v1/public/ana/bookings', { data });
-    for (let i = 0; i < 21; i++) await create(payload());
-    expect((await create(payload({ clientName: name }, 40_000))).status()).toBe(201);
+    twoPages();
+    seedBookings([name], 800_000);
 
     await signIn(page, 'ana');
     const rows = page.locator('tbody tr');
@@ -177,14 +161,13 @@ test.describe('Telas: falhas', () => {
 });
 
 /** Duas páginas garantidas para a ana. */
-async function twoPages(request: APIRequestContext) {
-  for (let i = 0; i < 21; i++) await request.post('http://localhost:4200/v1/public/ana/bookings', { data: payload() });
+function twoPages() {
+  seedBookings(Array.from({ length: 21 }, (_, i) => `Lista ${i}`));
 }
 
 test.describe('Paginação: segurança', () => {
-  test('o outro tatuador não vê a reserva em nenhuma página, nem pedindo o tenant na URL', async ({ page, request }) => {
-    const created = await request.post('http://localhost:4200/v1/public/ana/bookings', { data: payload({}, 40_000) });
-    const { id } = await created.json();
+  test('o outro tatuador não vê a reserva em nenhuma página, nem pedindo o tenant na URL', async ({ page }) => {
+    const [id] = seedBookings(['Só da Ana'], 400_000);
 
     await signIn(page, 'bruno');
     for (let number = 1, more = true; more; number++) {
@@ -199,8 +182,8 @@ test.describe('Paginação: segurança', () => {
     expect((await request.get('/v1/bookings?page=2')).status()).toBe(401);
   });
 
-  test('sessão encerrada ao trocar de página: o painel pede o login e esconde as reservas', async ({ page, context, request }, info) => {
-    await twoPages(request);
+  test('sessão encerrada ao trocar de página: o painel pede o login e esconde as reservas', async ({ page, context }, info) => {
+    twoPages();
     await signIn(page, 'ana');
     await expect(page.locator('tbody tr')).toHaveCount(20);
     await context.clearCookies();
@@ -225,8 +208,8 @@ test.describe('Paginação: casos de borda', () => {
     expect(beyond).toMatchObject({ items: [], hasNext: false });
   });
 
-  test('clique duplo em Próxima avança uma página e pede uma vez só', async ({ page, request }) => {
-    await twoPages(request);
+  test('clique duplo em Próxima avança uma página e pede uma vez só', async ({ page }) => {
+    twoPages();
     await signIn(page, 'ana');
     await expect(page.locator('tbody tr')).toHaveCount(20);
     let calls = 0;
@@ -244,8 +227,8 @@ test.describe('Paginação: casos de borda', () => {
 });
 
 test.describe('Paginação: falhas', () => {
-  test('com o Booking fora do ar, a página atual continua na tela e dá para tentar de novo', async ({ page, request, stack }, info) => {
-    await twoPages(request);
+  test('com o Booking fora do ar, a página atual continua na tela e dá para tentar de novo', async ({ page, stack }, info) => {
+    twoPages();
     await signIn(page, 'ana');
     const rows = page.locator('tbody tr');
     await expect(rows).toHaveCount(20);

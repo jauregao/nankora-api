@@ -30,6 +30,10 @@ namespace Nankora.Booking.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset>("BlockedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("blocked_until");
+
                     b.Property<string>("ClientEmail")
                         .IsRequired()
                         .HasMaxLength(254)
@@ -46,9 +50,18 @@ namespace Nankora.Booking.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<decimal?>("Deposit")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("deposit");
+
                     b.Property<DateTimeOffset>("EndsAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ends_at");
+
+                    b.Property<Guid?>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
 
                     b.Property<int>("ProofAttempts")
                         .HasColumnType("integer")
@@ -72,6 +85,11 @@ namespace Nankora.Booking.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("proof_submitted_at");
 
+                    b.Property<string>("RejectionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("rejection_note");
+
                     b.Property<int>("RemindersSent")
                         .HasColumnType("integer")
                         .HasColumnName("reminders_sent");
@@ -91,6 +109,10 @@ namespace Nankora.Booking.Data.Migrations
                         .HasColumnName("tenant_id");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique()
+                        .HasFilter("status <> 'Expirada'");
 
                     b.HasIndex("TenantId", "StartsAt");
 
@@ -565,6 +587,10 @@ namespace Nankora.Booking.Data.Migrations
 
             modelBuilder.Entity("Nankora.Booking.Data.Booking", b =>
                 {
+                    b.HasOne("Nankora.Booking.Data.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId");
+
                     b.HasOne("Nankora.Booking.Data.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")

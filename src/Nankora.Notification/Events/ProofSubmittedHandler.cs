@@ -9,7 +9,6 @@ public class ProofSubmittedHandler
         IBookingContacts contacts,
         IEmailSender sender,
         ISentEmails sentEmails,
-        IConfiguration configuration,
         CancellationToken ct)
     {
         if (await sentEmails.ContainsAsync(message.EventId, ct))
@@ -24,7 +23,7 @@ public class ProofSubmittedHandler
             $"""
              {contact.ClientName} enviou um comprovante.
 
-             Confira no seu banco e valide no painel: {configuration["Web:BaseUrl"]}/painel
+             Confira no seu banco e valide no painel: {contact.PanelLink}
              """), ct);
 
         await sentEmails.AddAsync(message.EventId, ct);
