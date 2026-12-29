@@ -1,4 +1,4 @@
-using System.IdentityModel.Tokens.Jwt;
+﻿using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Headers;
 using System.Security.Claims;
 using Amazon.Runtime;
@@ -87,14 +87,25 @@ public class BookingApp : WebApplicationFactory<BookingDbContext>, IAsyncLifetim
         command.ExecuteNonQuery();
     }
 
-    public HttpClient ClientWith(params Claim[] claims)
+    /// <summary>Quem administra: token do realm admin, com a entrada há <paramref name="signedInAgo"/>.</summary>
+    public HttpClient Admin(string sub = "admin-teste", TimeSpan? signedInAgo = null) => ClientFrom(AdminIssuer,
+        new Claim("sub", sub), new Claim("roles", "admin"), new Claim("azp", "nankora-admin"),
+        new Claim("auth_time", DateTimeOffset.UtcNow.Subtract(signedInAgo ?? TimeSpan.Zero).ToUnixTimeSeconds().ToString(),
+            ClaimValueTypes.Integer64));
+
+    public const string AdminIssuer = "nankora-admin-tests";
+    private readonly SymmetricSecurityKey _adminKey = new(Guid.NewGuid().ToByteArray().Concat(Guid.NewGuid().ToByteArray()).ToArray());
+
+    public HttpClient ClientWith(params Claim[] claims) => ClientFrom("nankora-tests", claims);
+
+    public HttpClient ClientFrom(string issuer, params Claim[] claims)
     {
         var token = new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(
-            issuer: "nankora-tests",
+            issuer: issuer,
             audience: "booking-api",
             claims: claims,
             expires: DateTime.UtcNow.AddMinutes(5),
-            signingCredentials: new SigningCredentials(_key, SecurityAlgorithms.HmacSha256)));
+            signingCredentials: new SigningCredentials(issuer == AdminIssuer ? _adminKey : _key, SecurityAlgorithms.HmacSha256)));
         var client = CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return client;
@@ -119,13 +130,19 @@ public class BookingApp : WebApplicationFactory<BookingDbContext>, IAsyncLifetim
     }
 
     /// <summary>Faz um serviço aceitar os tokens destes testes no lugar dos do Keycloak.</summary>
-    public void TrustTestTokens(IServiceCollection services) => services.PostConfigure<JwtBearerOptions>(
-        JwtBearerDefaults.AuthenticationScheme, options =>
+    public void TrustTestTokens(IServiceCollection services)
+    {
+        Trust(services, JwtBearerDefaults.AuthenticationScheme, "nankora-tests", _key);
+        Trust(services, "admin", AdminIssuer, _adminKey);
+    }
+
+    private static void Trust(IServiceCollection services, string scheme, string issuer, SecurityKey key) =>
+        services.PostConfigure<JwtBearerOptions>(scheme, options =>
         {
-            options.Configuration = new OpenIdConnectConfiguration { Issuer = "nankora-tests" };
+            options.Configuration = new OpenIdConnectConfiguration { Issuer = issuer };
             options.ConfigurationManager = null;
-            options.TokenValidationParameters.ValidIssuer = "nankora-tests";
-            options.TokenValidationParameters.IssuerSigningKey = _key;
+            options.TokenValidationParameters.ValidIssuer = issuer;
+            options.TokenValidationParameters.IssuerSigningKey = key;
         });
 
     public override async ValueTask DisposeAsync()

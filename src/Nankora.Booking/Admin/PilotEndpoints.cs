@@ -1,4 +1,5 @@
-using System.Net.Mail;
+﻿using System.Net.Mail;
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Nankora.Booking.Data;
 
@@ -12,20 +13,20 @@ public record PilotEntry(string Email, string Status, DateTimeOffset RequestedAt
 
 public record PilotEmail(string? Email);
 
-/// <summary>Quem entra no piloto (ADR 0023). Só o papel <c>admin</c>.</summary>
+/// <summary>Quem entra no piloto (ADR 0023). Só a administração, com segundo fator (ADR 0033).</summary>
 public static class PilotEndpoints
 {
-    public const string Policy = "admin";
-
     public static void MapPilotEndpoints(this IEndpointRouteBuilder app)
     {
         // O e-mail vai no corpo, nunca na URL: endereço de requisição vai para log e para trace.
-        var pilot = app.MapGroup("/v1/admin/pilot").RequireAuthorization(Policy);
+        var pilot = app.MapGroup("/v1/admin/pilot").RequireAuthorization(AdminAccess.Policy);
         pilot.MapGet("", ListAsync);
-        pilot.MapPost("/approve", (PilotEmail request, BookingDbContext db, TimeProvider clock, ILoggerFactory loggers,
-            CancellationToken ct) => DecideAsync(request, PilotAccess.Approved, db, clock, loggers, ct));
-        pilot.MapPost("/revoke", (PilotEmail request, BookingDbContext db, TimeProvider clock, ILoggerFactory loggers,
-            CancellationToken ct) => DecideAsync(request, PilotAccess.Revoked, db, clock, loggers, ct));
+        pilot.MapPost("/approve", (PilotEmail request, ClaimsPrincipal user, BookingDbContext db, TimeProvider clock,
+            ILoggerFactory loggers, CancellationToken ct) =>
+            DecideAsync(request, PilotAccess.Approved, user, db, clock, loggers, ct));
+        pilot.MapPost("/revoke", (PilotEmail request, ClaimsPrincipal user, BookingDbContext db, TimeProvider clock,
+            ILoggerFactory loggers, CancellationToken ct) =>
+            DecideAsync(request, PilotAccess.Revoked, user, db, clock, loggers, ct));
     }
 
     private static async Task<IResult> ListAsync(BookingDbContext db, CancellationToken ct)
@@ -55,8 +56,8 @@ public static class PilotEndpoints
             studios.Where(s => s.Email == a.Email).Select(s => s.Studio).ToList())));
     }
 
-    private static async Task<IResult> DecideAsync(PilotEmail request, string status, BookingDbContext db,
-        TimeProvider clock, ILoggerFactory loggers, CancellationToken ct)
+    private static async Task<IResult> DecideAsync(PilotEmail request, string status, ClaimsPrincipal user,
+        BookingDbContext db, TimeProvider clock, ILoggerFactory loggers, CancellationToken ct)
     {
         if (request.Email is not { Length: <= 254 } raw
             || !MailAddress.TryCreate(raw.Trim(), out var address) || address.Address != raw.Trim())
@@ -75,13 +76,25 @@ public static class PilotEndpoints
         {
             // Só a própria linha do tenant da transação pode ser alterada.
             await using var transaction = await db.BeginTenantTransactionAsync(tenantId, ct);
-            await db.Tenants.Where(t => t.Id == tenantId)
+            // Estúdio suspenso pela administração não volta por um convite (ADR 0033).
+            await db.Tenants.Where(t => t.Id == tenantId && (suspendedAt != null || t.BlockedAt == null))
                 .ExecuteUpdateAsync(set => set.SetProperty(t => t.SuspendedAt, suspendedAt), ct);
             await transaction.CommitAsync(ct);
         }
 
+        db.Record(user, clock,
+            status == PilotAccess.Approved ? AuditActions.PilotApproved : AuditActions.PilotRevoked, Mask(email));
+        await db.SaveChangesAsync(ct);
+
         loggers.CreateLogger(nameof(PilotEndpoints))
             .LogInformation("Acesso ao piloto alterado para {Status}, {Studios} estúdio(s)", status, tenants.Count);
         return Results.NoContent();
+    }
+
+    /// <summary>A auditoria não é apagada: guarda só o bastante do e-mail para reconhecer (ADR 0028).</summary>
+    internal static string Mask(string email)
+    {
+        var at = email.IndexOf('@');
+        return $"{email[..Math.Min(2, at)]}***{email[at..]}";
     }
 }

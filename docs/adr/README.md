@@ -62,3 +62,5 @@ flowchart LR
 | [0030](0030-taxa-do-estudio.md) | Taxa que o tatuador paga ao estúdio | Proposto |
 | [0031](0031-preferencias-de-notificacao-e-chat.md) | Preferências de e-mail e chat desligável | Proposto |
 | [0032](0032-pagina-publica-no-servidor.md) | Página do tatuador montada no servidor | Proposto |
+| [0033](0033-area-admin.md) | Área admin: realm próprio, segundo fator e auditoria | Proposto |
+| [0034](0034-cobranca-adiada.md) | Cobrança dos tatuadores fica para o MVP 2 | Proposto |

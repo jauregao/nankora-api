@@ -23,6 +23,16 @@ public class AssistantTests
     }
 
     [Fact]
+    public async Task O_consumo_por_estudio_pede_o_token_da_administracao()
+    {
+        await using var app = App().WithWebHostBuilder(builder => builder.UseSetting("GEMINI_API_KEY", "teste"));
+
+        var response = await app.CreateClient().GetAsync("/v1/admin/assistant/usage", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Saude_confere_o_banco_proprio_com_pgvector()
     {
         await using var postgres = new PostgreSqlBuilder("pgvector/pgvector:1.0.0-pg18")

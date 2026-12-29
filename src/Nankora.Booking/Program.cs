@@ -1,4 +1,4 @@
-using Nankora.Booking.Admin;
+﻿using Nankora.Booking.Admin;
 using Nankora.Booking.Data;
 using Nankora.Booking.Endpoints;
 using Nankora.Booking.Events;
@@ -56,10 +56,12 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(BookingEndpoints.TattooerPolicy, p => p.RequireAuthenticatedUser().RequireClaim("sub"))
     .AddPolicy(BookingEndpoints.InternalPolicy, p => p.RequireRole("booking-internal"))
     .AddPolicy(StudioKnowledge.Policy, p => p.RequireRole("studio-knowledge"))
-    .AddPolicy(PilotEndpoints.Policy, p => p.RequireRole("admin"))
     .AddPolicy(OrderEndpoints.ClientPolicy, p => p.RequireClaim("sub").RequireClaim("email")
         .RequireAssertion(c => string.Equals(c.User.FindFirst("email_verified")?.Value, "true",
             StringComparison.OrdinalIgnoreCase)));
+
+// Área admin: outro realm, com segundo fator obrigatório (ADR 0033).
+builder.Services.AddAdminAccess(config, builder.Environment.IsDevelopment());
 
 // Todo erro sai como application/problem+json, inclusive 401, 403 e 404 sem corpo (docs/api).
 builder.Services.AddProblemDetails();
@@ -102,6 +104,9 @@ app.MapProofEndpoints();
 app.MapReviewEndpoints();
 app.MapScheduleEndpoints();
 app.MapPilotEndpoints();
+app.MapStudioAdminEndpoints();
+app.MapAuditEndpoints();
+app.MapSystemEndpoints();
 app.MapOrderEndpoints();
 app.MapSessionEndpoints();
 app.MapPanelEndpoints();

@@ -98,6 +98,7 @@ jobs:
       - name: Esperar Keycloak e Grafana
         run: |
           timeout 180 bash -c 'until curl -sf http://localhost:8080/realms/nankora > /dev/null; do sleep 3; done'
+          timeout 60 bash -c 'until curl -sf http://localhost:8080/realms/nankora-admin > /dev/null; do sleep 3; done'
           timeout 120 bash -c 'until curl -sf http://localhost:3000/api/health > /dev/null; do sleep 3; done'
 
       - name: Testes de comportamento (Playwright)

@@ -1,4 +1,4 @@
-using System.Diagnostics.Metrics;
+﻿using System.Diagnostics.Metrics;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -38,6 +38,9 @@ public static class StudioEndpoints
     private static readonly Counter<long> Quotes = Meter.CreateCounter<long>("nankora.quotes");
     internal static readonly Counter<long> PilotRequests = Meter.CreateCounter<long>("nankora.pilot.requests");
 
+    public const string StudioSuspended = "urn:nankora:studio-suspended";
+    public const string StudioOffline = "urn:nankora:studio-offline";
+
     public static void MapStudioEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/v1/public/{slug}", PublicStudioAsync).AllowAnonymous();
@@ -59,7 +62,11 @@ public static class StudioEndpoints
     {
         var tenant = await db.Tenants.AsNoTracking().Online().SingleOrDefaultAsync(t => t.Slug == slug, ct);
         if (tenant is null)
-            return Results.NotFound();
+            // O suspenso diz que está fora do ar, sem o motivo; o resto é endereço que não existe.
+            return await db.Tenants.AnyAsync(t => t.Slug == slug && t.BlockedAt != null && t.DeletedAt == null, ct)
+                ? Results.Problem("Esta página está fora do ar.", type: StudioOffline,
+                    statusCode: StatusCodes.Status404NotFound)
+                : Results.NotFound();
 
         var table = await PriceTableOfAsync(db, tenant.Id, ct);
         // Sem tabela, a lista vem vazia e a página não oferece orçamento. Os preços em si não saem daqui.
@@ -124,7 +131,14 @@ public static class StudioEndpoints
     private static async Task<IResult> GetMeAsync(ClaimsPrincipal user, BookingDbContext db, CancellationToken ct)
     {
         if (await db.StudioOfAsync(user, ct) is not { } tenantId)
-            return Results.Forbid();
+        {
+            var userId = user.FindFirstValue("sub");
+            var blocked = await db.StudioMembers.AnyAsync(m => m.UserId == userId
+                && db.Tenants.Any(t => t.Id == m.TenantId && t.BlockedAt != null), ct);
+            return blocked
+                ? Results.Problem("O estúdio está suspenso.", type: StudioSuspended, statusCode: StatusCodes.Status403Forbidden)
+                : Results.Forbid();
+        }
 
         var studio = await db.Tenants.AsNoTracking().Where(t => t.Id == tenantId)
             .Select(t => new MyStudio(t.Slug, t.DisplayName, t.PublishedAt != null)).SingleAsync(ct);

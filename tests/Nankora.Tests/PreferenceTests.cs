@@ -84,6 +84,14 @@ public class PreferenceTests(BookingApp app) : IClassFixture<BookingApp>
         await RunAt("2027-03-10T13:00:00-03:00");
         Assert.IsType<DBNull>(await SentOn()); // fora da manhã
 
+        // Suspenso pela administração (ADR 0033): nem o resumo sai, nem o conteúdo dele é entregue.
+        await app.Sql($"UPDATE tenants SET suspended_at = now(), blocked_at = now() WHERE id = '{BookingApp.Ana}'");
+        await RunAt("2027-03-10T08:00:00-03:00");
+        Assert.IsType<DBNull>(await SentOn());
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await Internal().GetAsync($"/internal/v1/studios/{BookingApp.Ana}/agenda?date=2027-03-10", Ct)).StatusCode);
+        await app.Sql($"UPDATE tenants SET suspended_at = NULL, blocked_at = NULL WHERE id = '{BookingApp.Ana}'");
+
         await RunAt("2027-03-10T08:00:00-03:00");
         await RunAt("2027-03-10T09:00:00-03:00");
         Assert.Equal("2027-03-10", await SentOn());

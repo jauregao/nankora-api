@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
@@ -19,7 +19,7 @@ public class PilotTests(BookingApp app) : IClassFixture<BookingApp>
         new Claim("email", email),
         new Claim("email_verified", "true", ClaimValueTypes.Boolean));
 
-    private HttpClient Admin() => app.ClientWith(new Claim("sub", "admin"), new Claim("roles", "admin"));
+    private HttpClient Admin() => app.Admin();
 
     private async Task<PilotEntry> EntryAsync(string email) =>
         (await Admin().GetFromJsonAsync<List<PilotEntry>>("/v1/admin/pilot", Ct))!.Single(e => e.Email == email);
@@ -88,8 +88,9 @@ public class PilotTests(BookingApp app) : IClassFixture<BookingApp>
     {
         var tattooer = Tattooer(NewEmail());
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await tattooer.GetAsync("/v1/admin/pilot", Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden,
+        // O token do realm dos tatuadores não vale na administração: é como não ter sessão.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await tattooer.GetAsync("/v1/admin/pilot", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
             (await tattooer.PostAsJsonAsync("/v1/admin/pilot/approve", new PilotEmail(NewEmail()), Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await app.CreateClient().GetAsync("/v1/admin/pilot", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,

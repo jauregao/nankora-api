@@ -15,11 +15,11 @@ Combinado antes de cada etapa, para o front e o back andarem em paralelo. O nave
 { "name": "ana", "logoutUrl": "/bff/logout?sid=...", "roles": [] }
 ```
 
-O único papel de pessoa é `admin`. Tatuador é quem tem estúdio (ADR 0025), e o estúdio não vem no token: a mesma conta pode ser cliente e tatuador.
+As contas do site não têm papel. Tatuador é quem tem estúdio (ADR 0025), e o estúdio não vem no token: a mesma conta pode ser cliente e tatuador. A administração tem sessão própria, em [Área admin](#área-admin-adr-0033).
 
 ## Estúdio do tatuador
 
-`GET /v1/studio/me`: `200` para quem tem estúdio, `401` sem sessão, `403` sem estúdio ou suspenso.
+`GET /v1/studio/me`: `200` para quem tem estúdio, `401` sem sessão, `403` sem estúdio ou sem acesso. Suspenso pela administração, o `403` vem com `type: "urn:nankora:studio-suspended"`.
 
 ```json
 { "slug": "ana", "displayName": "Ana Tattoo", "published": true }
@@ -40,11 +40,34 @@ O `slug` e o nome nascem do e-mail e do cadastro e são provisórios: o formulá
 
 ## Página pública
 
-`GET /v1/public/{slug}`, sem sessão: `{ slug, displayName, bio, timeZone, bodyParts, city, instagram, careBefore }`. Cidade, Instagram e cuidados antes da sessão vêm do formulário de liberação e podem faltar. Preços e chave Pix não saem daqui.
+`GET /v1/public/{slug}`, sem sessão: `{ slug, displayName, bio, timeZone, bodyParts, city, instagram, careBefore }`. Cidade, Instagram e cuidados antes da sessão vêm do formulário de liberação e podem faltar. Preços e chave Pix não saem daqui. Estúdio suspenso pela administração responde `404` com `type: "urn:nankora:studio-offline"`.
 
-## Piloto por convite
+## Área admin (ADR 0033)
 
-Só com o papel `admin` (ADR 0023). O e-mail vai no corpo, nunca na URL.
+Sessão própria, do realm `nankora-admin`, com segundo fator. A sessão do site não vale aqui, nem esta vale fora de `/v1/admin`.
+
+| Rota | Para quê |
+|---|---|
+| `GET /bff/admin/login?returnUrl=&again=true` | Entrada. `again=true` pede senha e segundo fator de novo |
+| `GET /bff/admin/user` | `{ name, email, logoutUrl, accountUrl }` ou `401` |
+| `GET <logoutUrl>` | Sai |
+| `POST /v1/admin/session` | Registra a entrada na auditoria, uma vez por login |
+| `GET /v1/admin/overview` | `{ studios: { online, draft, suspended, revoked }, pilotPending, at }` |
+| `GET /v1/admin/studios?status=&q=&page=` | 20 por página: `{ items: [{ id, name, owner, slug, status, since }], counts, page, hasNext, total }` |
+| `GET /v1/admin/studios/names` | `[{ id, name }]`, para o filtro da auditoria |
+| `GET /v1/admin/studios/{id}` | `{ id, name, owner, email, slug, city, status, publishedAt, blockedAt, timeline }` |
+| `POST /v1/admin/studios/{id}/suspend` | `{ "reason": "...", "confirm": "<endereço>" }`. `204`; `409` já suspenso |
+| `POST /v1/admin/studios/{id}/unsuspend` | `{ "reason": "..." }`. `204`; `409` não estava suspenso |
+| `GET /v1/admin/audit?days=30&action=&studio=&page=` | 50 por página, só leitura |
+| `GET /v1/admin/audit.csv` | Os mesmos filtros, em CSV |
+| `GET /v1/admin/system` | Serviços, filas mortas e mensagens do assistente no mês. `null` quando não há como saber |
+| `GET /v1/admin/assistant/usage` | Do Assistant: mensagens do mês por estúdio |
+
+Suspender e reativar pedem um login de até 5 minutos: senão, `401` com `type: "urn:nankora:step-up-required"`.
+
+### Piloto por convite
+
+ADR 0023. O e-mail vai no corpo, nunca na URL.
 
 | Rota | Para quê |
 |---|---|

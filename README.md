@@ -2,13 +2,13 @@
 
 Back-end da Nankora. O front-end fica no repositório [nankora-web](https://github.com/jauregao/nankora-web).
 
-> **Estado atual:** a fundação, o orçamento e o formulário de liberação estão prontos: o tatuador novo preenche o estúdio, para quando quiser, e a página só vai ao ar no envio. O cliente vê a página pública do tatuador, recebe a faixa de preço e manda um pedido com fotos pela própria conta; o tatuador aprova o valor, pergunta ou recusa (ADR 0024). No pedido aprovado, o cliente escolhe um dos horários livres e manda o comprovante do sinal no mesmo envio (ADR 0026). A agenda recusa horários sobrepostos e o reenvio com `Idempotency-Key` não duplica a reserva. O tatuador confirma ou recusa, e o cliente é avisado; recusado, ele pode mandar outro. Sem resposta, o tatuador recebe até 3 lembretes, um a cada 4 horas. O Booking publica os eventos pelo outbox e o Notification envia os e-mails. Orçamento, envio do comprovante, validação e preços têm tela no nankora-web. O assistente já indexa o que cada estúdio publicou e busca os trechos de um estúdio por vez; o cliente, com conta, conversa com ele em `/pedir/<slug>/chat`, e a conversa termina num resumo da ideia, que preenche o pedido. No painel, o tatuador vê o dia e o calendário, remarca, cancela, conclui, bloqueia horários, divide um projeto em várias sessões (ADR 0027). Cliente e tatuador baixam os próprios dados e podem apagá-los, e os prazos de guarda são aplicados uma vez por dia (ADR 0028). Quem paga taxa a um estúdio pode anotá-la (por dia, por mês ou porcentagem), ver o que está a pagar e receber um lembrete por e-mail; o Nankora só faz a conta (ADR 0030, proposto). Nas configurações, o tatuador escolhe quais e-mails recebe, inclusive um resumo da agenda de manhã, e pode desligar o chat (ADR 0031). O piloto do MVP 1 é por convite: só e-mail liberado pela administração cria estúdio (ADR 0023). O diagrama abaixo é a arquitetura alvo.
+> **Estado atual:** a fundação, o orçamento e o formulário de liberação estão prontos: o tatuador novo preenche o estúdio, para quando quiser, e a página só vai ao ar no envio. O cliente vê a página pública do tatuador, recebe a faixa de preço e manda um pedido com fotos pela própria conta; o tatuador aprova o valor, pergunta ou recusa (ADR 0024). No pedido aprovado, o cliente escolhe um dos horários livres e manda o comprovante do sinal no mesmo envio (ADR 0026). A agenda recusa horários sobrepostos e o reenvio com `Idempotency-Key` não duplica a reserva. O tatuador confirma ou recusa, e o cliente é avisado; recusado, ele pode mandar outro. Sem resposta, o tatuador recebe até 3 lembretes, um a cada 4 horas. O Booking publica os eventos pelo outbox e o Notification envia os e-mails. Orçamento, envio do comprovante, validação e preços têm tela no nankora-web. O assistente já indexa o que cada estúdio publicou e busca os trechos de um estúdio por vez; o cliente, com conta, conversa com ele em `/pedir/<slug>/chat`, e a conversa termina num resumo da ideia, que preenche o pedido. No painel, o tatuador vê o dia e o calendário, remarca, cancela, conclui, bloqueia horários, divide um projeto em várias sessões (ADR 0027). Cliente e tatuador baixam os próprios dados e podem apagá-los, e os prazos de guarda são aplicados uma vez por dia (ADR 0028). Quem paga taxa a um estúdio pode anotá-la (por dia, por mês ou porcentagem), ver o que está a pagar e receber um lembrete por e-mail; o Nankora só faz a conta (ADR 0030, proposto). Nas configurações, o tatuador escolhe quais e-mails recebe, inclusive um resumo da agenda de manhã, e pode desligar o chat (ADR 0031). O piloto do MVP 1 é por convite: só e-mail liberado pela administração cria estúdio (ADR 0023). A área admin tem login próprio com segundo fator, visão geral, tatuadores (suspender e reativar), sistema e auditoria (ADR 0033); a cobrança fica para o MVP 2 (ADR 0034). O diagrama abaixo é a arquitetura alvo.
 
 A página do tatuador (`<slug>.<domínio>`) é montada no servidor do nankora-web, para aparecer na busca e na prévia de link ([ADR 0032](docs/adr/0032-pagina-publica-no-servidor.md), proposto).
 
 ## Objetivo
 
-Plataforma multi-tenant de orçamento e agenda para tatuadores: o cliente pede um orçamento, o tatuador aprova, o cliente marca o horário com o comprovante do sinal e o tatuador confere no painel. A plataforma não processa pagamentos.
+Plataforma multi-tenant de orçamento e agenda para tatuadores: o cliente pede um orçamento, o tatuador aprova, o cliente marca o horário com o comprovante do sinal e o tatuador confere no painel. A plataforma não processa o pagamento do cliente, e a assinatura do tatuador ainda não é cobrada.
 
 É principalmente um projeto de estudo, para praticar microsserviços, mensageria, observabilidade, multi-tenancy, concorrência, segurança e IA com RAG.
 
@@ -88,6 +88,18 @@ Invoke-RestMethod -Method Post -Uri http://localhost:5253/v1/public/ana/quotes -
 | http://localhost:5253/bff/login | Login com `ana` ou `bruno` e a senha `DEV_USER_PASSWORD` |
 | http://localhost:5253/v1/bookings | As reservas de quem está logado |
 | http://localhost:3000 | Grafana: o trace vai do gateway ao envio do e-mail |
+
+### Área admin
+
+A administração entra em http://localhost:4200/admin com o usuário `admin`, a senha `DEV_USER_PASSWORD` e um código de 6 dígitos. Preencha `ADMIN_CLIENT_SECRET` e `ADMIN_DEV_TOTP_SECRET` no `.env` (sem eles o Compose não sobe) e, se o Keycloak já existia, recrie-o com `docker compose up -d --force-recreate keycloak` (os usuários cadastrados no Keycloak local se perdem).
+
+Para o aplicativo autenticador, o segredo vai em Base32:
+
+```powershell
+python -c "import base64,getpass; print(base64.b32encode(getpass.getpass('ADMIN_DEV_TOTP_SECRET: ').encode()).decode().rstrip('='))"
+```
+
+Em produção, o usuário de desenvolvimento não existe. Crie a conta já com o segundo fator, pela API de administração ou pelo `kcadm` (credencial do tipo `otp`): conta só com senha não consegue entrar.
 
 ### Assistente
 
@@ -204,6 +216,8 @@ flowchart TB
     web[Angular] --> gateway[Gateway YARP / BFF]
     gateway --> keycloak[Keycloak<br/>cadastro, e-mail e senha]
     gateway --> booking[Booking<br/>inclui o módulo Studio]
+    admin[Área admin no Angular] --> gateway
+    gateway --> keycloakAdmin[Keycloak realm nankora-admin<br/>senha e segundo fator]
     gateway --> assistant[Assistant]
     booking -- StudioKnowledgeChanged --> studioEvents[[Kafka: studio.events]]
     studioEvents --> assistant
@@ -243,6 +257,8 @@ Os bancos ficam na mesma instância PostgreSQL. Todos os serviços enviarão tra
 | Chat sem conversa no servidor, com o resumo por ferramenta e sem preço | O preço sai do tatuador no orçamento; nada do cliente é guardado antes do pedido | [0021](docs/adr/0021-conversa-do-cliente.md) |
 | Conteúdo do estúdio buscado pela API, indexado com o tenant em cada trecho | Nada de texto no Kafka, chave Pix fora do modelo e um estúdio nunca vê o de outro | [0020](docs/adr/0020-base-de-conhecimento.md) |
 | Docker Compose numa VPS | Menos operação; Kubernetes fica para depois | [0010](docs/adr/0010-hospedagem-e-recuperacao.md) |
+| Área admin em realm próprio, com segundo fator obrigatório e auditoria que só acrescenta | A administração atravessa estúdios | [0033](docs/adr/0033-area-admin.md) |
+| Cobrança dos tatuadores no MVP 2, com as telas zeradas | Não inventar dado financeiro | [0034](docs/adr/0034-cobranca-adiada.md) |
 | Sem dado de saúde: ficha e termo em papel; o nome civil só aparece ao estúdio na conferência do comprovante | Menos dado sensível para guardar e proteger | [0029](docs/adr/0029-sem-dado-de-saude-e-cadastro-do-cliente.md) |
 | Prazos de guarda aplicados por uma tarefa diária; exclusão anonimiza e mantém valores e datas | O faturamento fechado não muda e o dado pessoal não se acumula | [0028](docs/adr/0028-guarda-e-exclusao-de-dados.md) |
 | Taxa do estúdio em períodos fechados, com o modelo e o valor da época | Mudar a taxa não muda o que já passou | [0030](docs/adr/0030-taxa-do-estudio.md) |
