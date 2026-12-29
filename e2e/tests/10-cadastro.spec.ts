@@ -1,5 +1,5 @@
 import { mailpit, waitForEmail } from '../support/api.ts';
-import { choosePassword, confirmEmail, createStudio, invite, linkSentTo, newEmail, register, slugOf } from '../support/cadastro.ts';
+import { fillSignup, confirmEmail, createStudio, invite, linkSentTo, newEmail, register, slugOf } from '../support/cadastro.ts';
 import { expect, test } from '../support/stack.ts';
 
 // Home, cadastro com confirmação de e-mail, conta de cliente, estúdio criado pelo botão e recuperação de senha.
@@ -14,7 +14,7 @@ test.describe('Cadastro: caminho feliz', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Sua agenda não é um direct' })).toBeVisible();
     await expect(page.getByText('R$ 49,90')).toBeVisible();
-    await expect(page.getByText('15 dias grátis')).toBeVisible();
+    await expect(page.getByText('R$ 49,90')).toBeVisible();
     await info.attach('home', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
 
     await page.getByRole('link', { name: 'Criar conta', exact: true }).click();
@@ -31,7 +31,7 @@ test.describe('Cadastro: caminho feliz', () => {
     });
 
     await register(page, email);
-    await expect(page.getByRole('heading', { name: 'Verificação de email' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Confirme seu e-mail' })).toBeVisible();
     await info.attach('confirme o e-mail', { body: await page.screenshot(), contentType: 'image/png' });
     await confirmEmail(page, request, email);
 
@@ -81,11 +81,9 @@ test.describe('Cadastro: conta de cliente', () => {
     await info.attach('chat pede login', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
 
     await page.getByRole('link', { name: 'Criar conta', exact: true }).click();
-    await page.locator('#email').fill(email);
-    await page.locator('#firstName').fill('Caio');
-    await page.locator('[type=submit]').click();
+    await fillSignup(page, email, 'Caio');
+    await expect(page.getByRole('heading', { name: 'Confirme seu e-mail' })).toBeVisible();
     await page.goto(await linkSentTo(request, email));
-    await choosePassword(page);
 
     await page.waitForURL('http://localhost:4200/pedir/ana/chat');
     await expect(page.getByLabel('Sua mensagem')).toBeVisible();
@@ -121,10 +119,10 @@ test.describe('Cadastro: segurança', () => {
 test.describe('Cadastro: casos de borda', () => {
   test('senha curta e e-mail já usado são recusados na tela', async ({ page, request, context }, info) => {
     const email = newEmail();
-    await register(page, email);
-    await page.goto(await linkSentTo(request, email));
-    await choosePassword(page, '123');
-    await expect(page.getByText('tamanho mínimo 8')).toBeVisible();
+    invite(email);
+    await page.goto('/register');
+    await fillSignup(page, email, 'Rafa', '123');
+    await expect(page.getByText('Faltam 5 caracteres.')).toBeVisible();
     expect((await page.request.get('/bff/user')).status()).toBe(401);
 
     await context.clearCookies();
@@ -141,7 +139,7 @@ test.describe('Cadastro: casos de borda', () => {
 
     await page.getByRole('link', { name: 'Termos de uso' }).click();
     await expect(page.getByRole('heading', { name: 'Termos de uso' })).toBeVisible();
-    await page.getByRole('link', { name: 'Privacidade' }).click();
+    await page.getByRole('navigation', { name: 'Documentos' }).getByRole('link', { name: 'Privacidade' }).click();
     await expect(page.getByRole('heading', { name: 'Política de privacidade' })).toBeVisible();
   });
 

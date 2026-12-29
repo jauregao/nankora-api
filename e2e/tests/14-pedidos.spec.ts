@@ -1,6 +1,6 @@
 import type { APIRequestContext, Browser, Page } from '@playwright/test';
 import { emailsTo, uniqueEmail } from '../support/api.ts';
-import { choosePassword, linkSentTo, newEmail } from '../support/cadastro.ts';
+import { fillSignup, linkSentTo, newEmail } from '../support/cadastro.ts';
 import { env, expect, test } from '../support/stack.ts';
 
 // Pedido de orçamento (ADR 0024): o cliente pede na própria conta e o tatuador responde no painel.
@@ -26,11 +26,9 @@ async function fill(page: Page, idea: string) {
 /** Cria a conta a partir do botão da tela e volta para o caminho pedido. */
 async function createAccount(page: Page, request: APIRequestContext, email: string, back: string) {
   await page.getByRole('link', { name: 'Criar conta' }).click();
-  await page.locator('#email').fill(email);
-  await page.locator('#firstName').fill('Caio');
-  await page.locator('[type=submit]').click();
+  await fillSignup(page, email, 'Caio');
+  await expect(page.getByRole('heading', { name: 'Confirme seu e-mail' })).toBeVisible();
   await page.goto(await linkSentTo(request, email));
-  await choosePassword(page);
   await page.waitForURL(`http://localhost:4200${back}`);
 }
 

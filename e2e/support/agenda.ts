@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import type { APIResponse, Browser, BrowserContextOptions, Page } from '@playwright/test';
 import { login } from './api.ts';
-import { choosePassword, linkSentTo, newEmail } from './cadastro.ts';
+import { fillSignup, linkSentTo, newEmail } from './cadastro.ts';
 import { expect, root } from './stack.ts';
 
 // Do pedido ao horário marcado, pela API do gateway, para os testes que começam no meio do caminho.
@@ -22,11 +22,9 @@ export async function newClient(browser: Browser): Promise<Person> {
   const page = await (await browser.newContext(gateway)).newPage();
   const email = newEmail();
   await page.goto('/bff/register?returnUrl=/bff/user');
-  await page.locator('#email').fill(email);
-  await page.locator('#firstName').fill('Caio');
-  await page.locator('[type=submit]').click();
+  await fillSignup(page, email, 'Caio');
+  await page.getByRole('heading', { name: 'Confirme seu e-mail' }).waitFor();
   await page.goto(await linkSentTo(page.request, email));
-  await choosePassword(page);
   await page.waitForURL('**/bff/user');
   return { page, email };
 }

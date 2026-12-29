@@ -18,13 +18,20 @@ export function invite(email: string) {
   );
 }
 
-/** Só e-mail e nome: a senha é pedida depois que o e-mail é confirmado. */
+/** Nome, e-mail, senha e o aceite dos termos, tudo na mesma tela. */
 export async function register(page: Page, email: string, { invited = true } = {}) {
   if (invited) invite(email);
   await page.goto('/register');
   await page.locator('#email').fill(email);
-  await page.locator('#firstName').fill('Rafa');
-  await page.locator('[type=submit]').click();
+  await fillSignup(page, email, 'Rafa');
+}
+
+export async function fillSignup(page: Page, email: string, name: string, secret = password) {
+  await page.locator('#firstName').fill(name);
+  await page.locator('#email').fill(email);
+  await page.locator('#password').fill(secret);
+  await page.locator('#termsAccepted').check();
+  await page.locator('#kc-submit').click();
 }
 
 export async function choosePassword(page: Page, secret = password) {
@@ -42,7 +49,6 @@ export async function linkSentTo(request: APIRequestContext, email: string) {
 
 export async function confirmEmail(page: Page, request: APIRequestContext, email: string) {
   await page.goto(await linkSentTo(request, email));
-  await choosePassword(page);
   await page.waitForURL('http://localhost:4200/painel');
 }
 

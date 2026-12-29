@@ -14,6 +14,8 @@ Cadastro aberto no realm, com e-mail como usuário, confirmação obrigatória e
 ## Consequências
 
 - Nenhuma senha passa pelo nosso código.
-- No Keycloak 26.8 a senha é pedida depois de confirmar o e-mail, e não no formulário como no desenho. O tema muda as cores, não o leiaute, e o aceite dos termos é um aviso na página do app.
+- As telas são as do desenho: o tema `nankora` tem páginas próprias (`nk.ftl` e um `.ftl` por tela) em vez do leiaute do Keycloak. A cada atualização do Keycloak, conferir se os campos que o servidor espera mudaram.
+- A senha e o aceite dos termos são pedidos no próprio cadastro (fluxo `cadastro` do realm, decidido em 2026-12-29). Para a senha, ligamos `always_set_password_on_register_form`, que o Keycloak marca como obsoleto: se sumir, a senha volta a ser pedida depois da confirmação do e-mail. A conta continua sem sessão até o e-mail ser confirmado.
+- O e-mail de confirmação tem um link "Confirmar" (tema de e-mail `nankora`).
 - Na etapa 4 a conta de cliente não pode cair no grupo `tatuadores`: o cadastro dela precisa de outro caminho.
-- Login com Google fica desligado até existir a credencial no `.env`.
+- Login com Google só aparece com a credencial no `.env` e `GOOGLE_LOGIN_ENABLED=true`.

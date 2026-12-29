@@ -1,0 +1,116 @@
+/* Medidas copiadas dos quadros do grupo A no Doop. */
+@import url('https://fonts.googleapis.com/css2?family=Pirata+One&family=Archivo:wght@400;500;700&display=swap');
+* { margin: 0; box-sizing: border-box; }
+html { color-scheme: dark; }
+body { min-height: 100dvh; display: flex; flex-direction: column; background: #0b0a0a; color: #e8e1d3; font: 15px/1.5 Archivo, sans-serif; }
+h1, h2, .frase { font-family: 'Pirata One', serif; font-weight: 400; line-height: 1.02; }
+a { color: #e8e1d3; text-decoration: underline; text-underline-offset: 3px; }
+.forte, .centro .forte { font-weight: 700; }
+.logo { display: block; align-self: flex-start; }
+.logo-celular, .so-celular { display: none; }
+
+.nk-entrar, .nk-cadastro { flex-direction: row; }
+.lado { position: relative; overflow: hidden; width: 520px; flex: none; padding: 48px; background: #161414; border-right: 1px solid #332e2b; }
+.lado .logo { height: 96px; }
+.arte { position: absolute; width: 440px; right: -20px; top: 150px; transform: rotate(40deg); }
+.frase { position: absolute; left: 48px; bottom: 48px; width: 380px; font-size: 76px; line-height: 0.95; }
+.lado h2 { font-size: 52px; margin: 72px 0 28px; }
+.passo { display: flex; gap: 18px; padding: 20px 0; border-top: 1px solid #332e2b; }
+.passo b { font: 400 34px/1 'Pirata One', serif; color: #e10600; width: 22px; flex: none; }
+
+.nk-entrar main, .nk-cadastro main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.nk-entrar .caixa, .nk-cadastro .caixa { width: 400px; max-width: 100%; }
+h1 { font-size: 56px; }
+.sub { color: #a89f92; margin: 6px 0 28px; }
+.nk-cadastro .sub { margin-bottom: 22px; }
+
+label { display: block; font-weight: 500; font-size: 14px; margin: 18px 0 6px; }
+label.primeiro { margin-top: 0; }
+.nk-entrar .sub + .alerta + .b.g, .alerta.neutro { margin-bottom: 0; }
+.nk-cadastro label { margin-top: 16px; }
+.nk-cartao label { margin-top: 24px; }
+.rotulo { display: flex; justify-content: space-between; align-items: baseline; }
+.esqueci { font-size: 14px; color: #a89f92; }
+input:not([type='checkbox']):not([type='hidden']) { display: block; width: 100%; height: 52px; padding: 0 14px; background: #0b0a0a; color: #e8e1d3; border: 1px solid #4a433f; border-radius: 0; font: inherit; }
+input::placeholder { color: #a89f92; opacity: 1; }
+input.x { border-color: #ff5a52 !important; }
+input:focus-visible, a:focus-visible, button:focus-visible { outline: 2px solid #e8e1d3; outline-offset: 2px; }
+.dica { color: #a89f92; font-size: 13px; margin-top: 6px; }
+.e { color: #ff5a52; font-size: 13px; margin-top: 6px; }
+.e a { color: inherit; }
+.alerta { border: 1px solid #ff5a52; border-left: 6px solid #e10600; padding: 12px 14px; margin: 18px 0; }
+.alerta.neutro { border-color: #4a433f; margin-bottom: 18px; }
+
+.b { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 52px; margin-top: 24px; border: 0; background: #e10600; color: #0b0a0a; font: 700 16px Archivo, sans-serif; text-decoration: none; cursor: pointer; }
+.nk-cadastro .b { margin-top: 18px; }
+.b.g, .nk-cadastro .b.g { margin-top: 0; background: #fff; color: #1f1f1f; }
+.b.g img { height: 18px; }
+.b.o { background: none; border: 2px solid #e8e1d3; color: #e8e1d3; }
+.b:disabled { cursor: progress; }
+.ou { display: flex; gap: 12px; align-items: center; color: #a89f92; margin: 18px 0; }
+.ou::before, .ou::after { content: ''; flex: 1; border-top: 1px solid #332e2b; }
+.nk-cadastro .ou { margin: 14px 0 0; }
+.centro { text-align: center; margin-top: 22px; }
+.nk-cadastro .centro { margin-top: 18px; }
+.aceite { display: flex; gap: 12px; align-items: center; font-weight: 400; font-size: 15px; }
+.nk-cadastro label.aceite { margin-top: 18px; }
+.aceite input { appearance: none; width: 20px; height: 20px; flex: none; border: 1px solid #e8e1d3; display: grid; place-content: center; cursor: pointer; }
+.aceite input:checked::after { content: ''; width: 12px; height: 12px; background: #e10600; }
+.enviando .antes { display: none; }
+.enviando form label, .enviando form input, .enviando form .dica { opacity: 0.5; }
+
+.topo { padding: 24px 48px; border-bottom: 1px solid #332e2b; }
+.topo .logo { height: 72px; }
+.nk-cartao .caixa { width: 460px; max-width: calc(100% - 40px); margin: 110px auto 40px; background: #161414; border: 1px solid #332e2b; padding: 40px; box-shadow: 12px 12px 0 #6e0300; }
+.nk-cartao h1 { font-size: 48px; }
+.texto { margin-top: 12px; }
+.nk-cartao .centro { margin-top: 20px; }
+
+.nk-centro .caixa { width: 560px; max-width: calc(100% - 48px); margin: 80px auto 40px; text-align: center; }
+.pena > img { display: block; width: 180px; margin: 0 auto; transform: rotate(40deg); }
+.pena h1 { margin-top: 12px; }
+.pena p { font-size: 18px; margin-top: 14px; }
+.pena .grande { margin-top: 14px; }
+.pena .grande + .segunda { margin-top: 0; }
+.pena .b { width: 320px; max-width: 100%; margin: 28px auto 0; }
+.pena .mudo { color: #a89f92; font-size: 15px; margin-top: 20px; }
+
+@media (max-width: 800px) {
+  .lado, .topo, .so-computador { display: none; }
+  .so-celular { display: inline; }
+  .logo-celular { display: block; height: 64px; }
+  body.nk-entrar, body.nk-cadastro { flex-direction: column; }
+  .nk-entrar main, .nk-cadastro main { display: block; padding: 24px; }
+  .nk-entrar .caixa, .nk-cadastro .caixa { width: auto; }
+  .nk-entrar h1 { font-size: 52px; margin-top: 48px; }
+  .nk-entrar .sub { margin: 4px 0 28px; }
+  .nk-entrar label { margin-top: 16px; }
+  .nk-entrar label.primeiro { margin-top: 0; }
+  .nk-entrar .centro { margin-top: 24px; }
+  .nk-cadastro .logo-celular { height: 60px; }
+  .nk-cadastro h1 { font-size: 48px; margin-top: 28px; }
+  .nk-cadastro .sub { margin: 4px 0 20px; }
+  .nk-cadastro label { margin-top: 14px; }
+  .nk-cadastro input:not([type='checkbox']):not([type='hidden']) { height: 50px; }
+  .nk-cadastro .b { margin-top: 16px; }
+  .nk-cadastro .b.g { margin-top: 0; }
+  .nk-cadastro label.aceite { margin-top: 16px; align-items: flex-start; }
+  .aceite input { margin-top: 2px; }
+  .nk-cartao .caixa, .nk-centro .caixa { width: auto; max-width: none; margin: 0; padding: 24px; background: none; border: 0; box-shadow: none; }
+  .nk-cartao h1 { font-size: 44px; margin-top: 64px; }
+  .nk-cartao .centro { margin-top: 24px; }
+  .nk-centro { font-size: 16px; }
+  .pena > img { width: 170px; margin-top: 88px; }
+  .pena h1 { font-size: 44px; margin-top: 16px; }
+  .pena p { font-size: 16px; }
+  .pena .grande b { display: block; }
+  .pena .grande + .segunda { margin-top: 8px; }
+  .pena .b { width: 100%; }
+  .pena .mudo { font-size: 14px; }
+  .pena .mudo a { display: block; }
+}
+
+/* No desenho o logo é uma imagem em linha, que deixa 7px abaixo dela. */
+.lado .logo, .topo .logo, .logo-celular { margin-bottom: 7px; }
+.passo b { flex: 0 1 auto; }
+.nk-cartao input:not([type='checkbox']):not([type='hidden']) { background: transparent; }
