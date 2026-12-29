@@ -14,12 +14,13 @@ test.beforeEach(async ({ stack }) => {
 });
 
 async function fill(page: Page, idea: string) {
-  await page.getByLabel('Seu nome').fill('Caio Cliente');
+  await page.getByLabel('Nome civil').fill('Caio Cliente');
+  await page.getByLabel('Celular com DDD').fill('(19) 99999-0000');
+  await page.getByLabel('Data de nascimento').fill('1995-04-12');
   await page.getByLabel('O que você quer tatuar?').fill(idea);
   await page.getByRole('group', { name: 'Local do corpo' }).getByRole('button', { name: 'Braço', exact: true }).click();
   await page.getByLabel('Largura (cm)').fill('10');
   await page.getByLabel('Altura (cm)').fill('15');
-  await page.getByLabel(/Tenho 18 anos/).check();
   await page.getByLabel(/Li a política/).check();
 }
 

@@ -38,8 +38,6 @@ async function bookOnScreen(page: Page, orderId: string) {
   await page.locator('app-month-calendar .livre').first().click();
   await page.locator('app-month-calendar .horarios button').first().click();
   await expect(page.getByRole('heading', { name: 'Pague o sinal' })).toBeVisible();
-  await page.getByLabel('Nenhuma das opções').check();
-  await page.getByLabel(/Aceito o termo/).check();
   await page.getByLabel(/Comprovante/).setInputFiles(proof);
   await page.getByRole('button', { name: 'Marcar e enviar comprovante' }).click();
 }

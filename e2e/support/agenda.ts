@@ -48,7 +48,8 @@ export function createOrder(
     heightCm: 15,
     color: false,
     shading: false,
-    adultConfirmed: true,
+    phone: '(19) 99999-0000',
+    birthDate: '1995-04-12',
     ...fields,
   };
   return client.page.request.post('/v1/orders/ana', {
