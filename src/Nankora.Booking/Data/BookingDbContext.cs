@@ -119,8 +119,43 @@ public class Booking
     public DateTimeOffset BlockedUntil { get; set; }
     /// <summary>Sinal calculado na hora de marcar, para uma mudança nas configurações não alterar o combinado.</summary>
     public decimal? Deposit { get; set; }
-    /// <summary>O que o tatuador escreveu ao recusar o comprovante.</summary>
+    /// <summary>O que o tatuador escreveu ao recusar o comprovante ou ao cancelar a sessão.</summary>
     public string? RejectionNote { get; set; }
+    /// <summary>Qual sessão do pedido, a partir de 1.</summary>
+    public int SessionNumber { get; set; } = 1;
+    /// <summary>Horário que o tatuador propôs e o cliente ainda não respondeu.</summary>
+    public DateTimeOffset? ProposedStartsAt { get; set; }
+    public DateTimeOffset? ProposedEndsAt { get; set; }
+}
+
+/// <summary>Período em que ninguém consegue marcar.</summary>
+public class AgendaBlock
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public DateTimeOffset StartsAt { get; set; }
+    public DateTimeOffset EndsAt { get; set; }
+    /// <summary>Anotação que só o tatuador vê.</summary>
+    public string? Note { get; set; }
+}
+
+/// <summary>Ficha de saúde de um pedido. O conteúdo é gravado cifrado (ADR 0027).</summary>
+public class HealthRecord
+{
+    public Guid OrderId { get; set; }
+    public Guid TenantId { get; set; }
+    public required byte[] Data { get; set; }
+    public DateTimeOffset AcceptedAt { get; set; }
+}
+
+/// <summary>Cada vez que o estúdio abre uma ficha.</summary>
+public class HealthAccess
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid OrderId { get; set; }
+    public required string UserId { get; set; }
+    public DateTimeOffset At { get; set; }
 }
 
 /// <summary>Pedido de orçamento (ADR 0024).</summary>
@@ -145,6 +180,8 @@ public class Order
     public required string Status { get; set; }
     public decimal? Price { get; set; }
     public int? Minutes { get; set; }
+    /// <summary>Em quantas sessões o preço combinado se divide.</summary>
+    public int Sessions { get; set; } = 1;
     /// <summary>Recado da aprovação ou motivo da recusa.</summary>
     public string? Note { get; set; }
     public List<OrderPhoto> Photos { get; set; } = [];
@@ -176,6 +213,9 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
     public DbSet<PilotAccess> PilotAccesses => Set<PilotAccess>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<ClientOrder> ClientOrders => Set<ClientOrder>();
+    public DbSet<AgendaBlock> AgendaBlocks => Set<AgendaBlock>();
+    public DbSet<HealthRecord> HealthRecords => Set<HealthRecord>();
+    public DbSet<HealthAccess> HealthAccesses => Set<HealthAccess>();
 
     /// <summary>
     /// Toma a chave para este pedido, dentro da transação dele. Falso se outro pedido já a tem; se o outro ainda
@@ -253,8 +293,12 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
             booking.Property(b => b.Deposit).HasColumnName("deposit").HasPrecision(10, 2);
             booking.Property(b => b.RejectionNote).HasColumnName("rejection_note").HasMaxLength(500);
             booking.HasOne<Order>().WithMany().HasForeignKey(b => b.OrderId);
-            // Um pedido tem no máximo uma reserva viva.
-            booking.HasIndex(b => b.OrderId).IsUnique().HasFilter("status <> 'Expirada'");
+            booking.Property(b => b.SessionNumber).HasColumnName("session_number").HasDefaultValue(1);
+            booking.Property(b => b.ProposedStartsAt).HasColumnName("proposed_starts_at");
+            booking.Property(b => b.ProposedEndsAt).HasColumnName("proposed_ends_at");
+            // Cada sessão de um pedido tem no máximo uma reserva viva.
+            booking.HasIndex(b => new { b.OrderId, b.SessionNumber }).IsUnique()
+                .HasFilter("status NOT IN ('Expirada', 'Cancelada')");
             booking.HasOne<Tenant>().WithMany().HasForeignKey(b => b.TenantId);
             booking.HasIndex(b => new { b.TenantId, b.StartsAt });
         });
@@ -335,6 +379,7 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
             order.Property(o => o.Status).HasColumnName("status").HasMaxLength(20);
             order.Property(o => o.Price).HasColumnName("price").HasPrecision(10, 2);
             order.Property(o => o.Minutes).HasColumnName("minutes");
+            order.Property(o => o.Sessions).HasColumnName("sessions").HasDefaultValue(1);
             order.Property(o => o.Note).HasColumnName("note").HasMaxLength(500);
             order.Property(o => o.Photos).HasColumnName("photos").HasColumnType("jsonb").HasConversion(
                 list => JsonSerializer.Serialize(list, JsonSerializerOptions.Default),
@@ -358,6 +403,40 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
             mine.Property(o => o.OrderId).HasColumnName("order_id");
             mine.Property(o => o.TenantId).HasColumnName("tenant_id");
             mine.HasOne<Order>().WithMany().HasForeignKey(o => o.OrderId);
+        });
+
+        model.Entity<AgendaBlock>(block =>
+        {
+            block.ToTable("agenda_blocks");
+            block.Property(b => b.Id).HasColumnName("id");
+            block.Property(b => b.TenantId).HasColumnName("tenant_id");
+            block.Property(b => b.StartsAt).HasColumnName("starts_at");
+            block.Property(b => b.EndsAt).HasColumnName("ends_at");
+            block.Property(b => b.Note).HasColumnName("note").HasMaxLength(120);
+            block.HasOne<Tenant>().WithMany().HasForeignKey(b => b.TenantId);
+            block.HasIndex(b => new { b.TenantId, b.StartsAt });
+        });
+
+        model.Entity<HealthRecord>(record =>
+        {
+            record.ToTable("health_records");
+            record.HasKey(r => r.OrderId);
+            record.Property(r => r.OrderId).HasColumnName("order_id");
+            record.Property(r => r.TenantId).HasColumnName("tenant_id");
+            record.Property(r => r.Data).HasColumnName("data");
+            record.Property(r => r.AcceptedAt).HasColumnName("accepted_at");
+            record.HasOne<Order>().WithOne().HasForeignKey<HealthRecord>(r => r.OrderId);
+        });
+
+        model.Entity<HealthAccess>(access =>
+        {
+            access.ToTable("health_accesses");
+            access.Property(a => a.Id).HasColumnName("id");
+            access.Property(a => a.TenantId).HasColumnName("tenant_id");
+            access.Property(a => a.OrderId).HasColumnName("order_id");
+            access.Property(a => a.UserId).HasColumnName("user_id").HasMaxLength(64);
+            access.Property(a => a.At).HasColumnName("at");
+            access.HasOne<Order>().WithMany().HasForeignKey(a => a.OrderId);
         });
 
         // As tabelas do outbox ficam no schema do Wolverine e são criadas por ele, não pelas migrações.

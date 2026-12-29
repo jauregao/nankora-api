@@ -56,3 +56,4 @@ flowchart LR
 | [0024](0024-pedido-antes-do-horario.md) | O pedido é aprovado antes de haver horário | Aceito |
 | [0025](0025-contas-e-enderecos.md) | Uma conta para cliente e tatuador; pedido e chat no endereço principal | Aceito |
 | [0026](0026-marcar-horario.md) | Horário marcado no pedido aprovado, com o comprovante junto | Aceito |
+| [0027](0027-sessoes-agenda-e-ficha.md) | Várias sessões, agenda do tatuador e ficha de saúde | Proposto |

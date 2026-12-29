@@ -177,6 +177,8 @@ public static class OrderEndpoints
     {
         if (approval.Minutes is < 30 or > 720 || approval.Minutes % 30 != 0)
             return Invalid("minutes", "A duração vai de 30 minutos a 12 horas, de meia em meia hora.");
+        if (approval.Sessions is < 1 or > OrderStatus.MaxSessions)
+            return Invalid("sessions", $"O pedido pode ter de 1 a {OrderStatus.MaxSessions} sessões.");
         if (!string.IsNullOrWhiteSpace(approval.Message) && !IsText(approval.Message, 500))
             return Invalid("message", "O recado pode ter até 500 caracteres.");
 
@@ -189,6 +191,7 @@ public static class OrderEndpoints
                     $"O valor fica entre {order.MinPrice} e {order.MaxPrice}, a faixa que o cliente viu."));
             order.Price = approval.Price;
             order.Minutes = approval.Minutes;
+            order.Sessions = approval.Sessions ?? 1;
             order.Note = string.IsNullOrWhiteSpace(approval.Message) ? null : approval.Message.Trim();
             order.Status = OrderStatus.Approved;
             return null;
@@ -236,10 +239,12 @@ public static class OrderEndpoints
             var tenant = await db.Tenants.AsNoTracking().SingleAsync(t => t.Id == studio.Key, ct);
             var ids = studio.Select(o => o.OrderId).ToList();
             var found = await db.Orders.AsNoTracking().Where(o => ids.Contains(o.Id) && o.UserId == userId).ToListAsync(ct);
-            var bookings = await db.Bookings.AsNoTracking()
-                .Where(b => b.OrderId != null && ids.Contains(b.OrderId.Value) && b.Status != BookingStatus.Expired)
-                .ToDictionaryAsync(b => b.OrderId!.Value, ct);
-            orders.AddRange(found.Select(o => View(o, tenant, bookings.GetValueOrDefault(o.Id))));
+            var bookings = (await db.Bookings.AsNoTracking()
+                    .Where(b => b.OrderId != null && ids.Contains(b.OrderId.Value))
+                    .ToListAsync(ct))
+                .ToLookup(b => b.OrderId!.Value);
+            var health = await db.HealthRecords.Where(r => ids.Contains(r.OrderId)).Select(r => r.OrderId).ToListAsync(ct);
+            orders.AddRange(found.Select(o => View(o, tenant, [.. bookings[o.Id]], health.Contains(o.Id))));
         }
         return Results.Ok(orders.OrderByDescending(o => o.UpdatedAt));
     }
@@ -263,7 +268,7 @@ public static class OrderEndpoints
         if (order is null)
             return Results.NotFound();
         var tenant = await db.Tenants.AsNoTracking().SingleAsync(t => t.Id == tenantId, ct);
-        return Results.Ok(View(order, tenant, await ScheduleEndpoints.LatestAsync(db, orderId, ct)));
+        return Results.Ok(await FullViewAsync(db, order, tenant, ct));
     }
 
     private static async Task<IResult> ListAsync(int? page, string? status, ClaimsPrincipal user, BookingDbContext db,
@@ -276,12 +281,20 @@ public static class OrderEndpoints
         var number = Math.Clamp(page ?? 1, 1, 100_000);
         var tenant = await db.Tenants.AsNoTracking().SingleAsync(t => t.Id == tenantId, ct);
         var counts = await db.Orders.GroupBy(o => o.Status).ToDictionaryAsync(g => g.Key, g => g.Count(), ct);
+        // Uma ou várias situações, separadas por vírgula.
+        var statuses = status?.Split(',', StringSplitOptions.RemoveEmptyEntries);
         var orders = await db.Orders.AsNoTracking()
-            .Where(o => status == null || o.Status == status)
+            .Where(o => statuses == null || statuses.Contains(o.Status))
             .OrderByDescending(o => o.UpdatedAt).ThenByDescending(o => o.Id)
             .Skip((number - 1) * BookingEndpoints.PageSize).Take(BookingEndpoints.PageSize + 1)
             .ToListAsync(ct);
-        return Results.Ok(new OrderPage(orders.Take(BookingEndpoints.PageSize).Select(o => View(o, tenant)).ToList(),
+        var ids = orders.Select(o => o.Id).ToList();
+        var bookings = (await db.Bookings.AsNoTracking()
+                .Where(b => b.OrderId != null && ids.Contains(b.OrderId.Value))
+                .ToListAsync(ct))
+            .ToLookup(b => b.OrderId!.Value);
+        return Results.Ok(new OrderPage(
+            orders.Take(BookingEndpoints.PageSize).Select(o => View(o, tenant, [.. bookings[o.Id]])).ToList(),
             number, orders.Count > BookingEndpoints.PageSize, counts));
     }
 
@@ -340,7 +353,20 @@ public static class OrderEndpoints
         outbox.PublishAsync(new OrderChanged(Guid.CreateVersion7(), now, order.TenantId, order.Id, change),
             new DeliveryOptions { PartitionKey = order.Id.ToString() });
 
-    internal static OrderView View(Order o, Tenant tenant, Data.Booking? booking = null)
+    /// <summary>
+    /// O pedido com as sessões e se há ficha de saúde. Depois de gravar, a transação já fechou: abre outra, ou o
+    /// Row-Level Security esconderia tudo.
+    /// </summary>
+    internal static async Task<OrderView> FullViewAsync(BookingDbContext db, Order order, Tenant tenant, CancellationToken ct)
+    {
+        await using var transaction = db.Database.CurrentTransaction is null
+            ? await db.BeginTenantTransactionAsync(order.TenantId, ct)
+            : null;
+        return View(order, tenant, await db.Bookings.AsNoTracking().Where(b => b.OrderId == order.Id).ToListAsync(ct),
+            await db.HealthRecords.AnyAsync(r => r.OrderId == order.Id, ct));
+    }
+
+    internal static OrderView View(Order o, Tenant tenant, IReadOnlyList<Data.Booking>? bookings = null, bool hasHealth = false)
     {
         var zone = TimeZoneInfo.FindSystemTimeZoneById(tenant.TimeZone);
         DateTimeOffset Local(DateTimeOffset moment) => TimeZoneInfo.ConvertTime(moment, zone);
@@ -349,8 +375,13 @@ public static class OrderEndpoints
             o.Note, o.Photos.Count, o.Messages, o.CreatedAt, o.UpdatedAt,
             // O prazo para marcar conta de quando o pedido ficou aprovado, ou voltou a ficar.
             o.Status == OrderStatus.Approved ? Local(o.UpdatedAt + OrderStatus.BookingWindow) : null,
-            booking is null ? null : new(booking.Id, booking.Status, Local(booking.StartsAt), Local(booking.EndsAt),
-                booking.Deposit, Local(booking.ProofDeadline), booking.RejectionNote));
+            Sessions.Current(bookings) is { } current ? Booked(current) : null, o.Sessions,
+            [.. (bookings ?? []).Where(b => b.Status != BookingStatus.Expired).OrderBy(b => b.StartsAt).Select(Booked)],
+            hasHealth);
+
+        OrderBooking Booked(Data.Booking b) => new(b.Id, b.Status, Local(b.StartsAt), Local(b.EndsAt), b.Deposit,
+            Local(b.ProofDeadline), b.RejectionNote, b.SessionNumber,
+            b.ProposedStartsAt is { } from ? Local(from) : null, b.ProposedEndsAt is { } to ? Local(to) : null);
     }
 
     internal static async Task<IFormCollection?> ReadFormAsync(HttpRequest http, CancellationToken ct)

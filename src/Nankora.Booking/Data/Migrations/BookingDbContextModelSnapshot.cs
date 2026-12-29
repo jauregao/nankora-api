@@ -23,6 +23,37 @@ namespace Nankora.Booking.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Nankora.Booking.Data.AgendaBlock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("note");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "StartsAt");
+
+                    b.ToTable("agenda_blocks", (string)null);
+                });
+
             modelBuilder.Entity("Nankora.Booking.Data.Booking", b =>
                 {
                     b.Property<Guid>("Id")
@@ -85,6 +116,14 @@ namespace Nankora.Booking.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("proof_submitted_at");
 
+                    b.Property<DateTimeOffset?>("ProposedEndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("proposed_ends_at");
+
+                    b.Property<DateTimeOffset?>("ProposedStartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("proposed_starts_at");
+
                     b.Property<string>("RejectionNote")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -93,6 +132,12 @@ namespace Nankora.Booking.Data.Migrations
                     b.Property<int>("RemindersSent")
                         .HasColumnType("integer")
                         .HasColumnName("reminders_sent");
+
+                    b.Property<int>("SessionNumber")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("session_number");
 
                     b.Property<DateTimeOffset>("StartsAt")
                         .HasColumnType("timestamp with time zone")
@@ -110,9 +155,9 @@ namespace Nankora.Booking.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("OrderId")
+                    b.HasIndex("OrderId", "SessionNumber")
                         .IsUnique()
-                        .HasFilter("status <> 'Expirada'");
+                        .HasFilter("status NOT IN ('Expirada', 'Cancelada')");
 
                     b.HasIndex("TenantId", "StartsAt");
 
@@ -139,6 +184,62 @@ namespace Nankora.Booking.Data.Migrations
                     b.HasIndex("OrderId");
 
                     b.ToTable("client_orders", (string)null);
+                });
+
+            modelBuilder.Entity("Nankora.Booking.Data.HealthAccess", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId");
+
+                    b.ToTable("health_accesses", (string)null);
+                });
+
+            modelBuilder.Entity("Nankora.Booking.Data.HealthRecord", b =>
+                {
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<DateTimeOffset>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("accepted_at");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("data");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("OrderId");
+
+                    b.ToTable("health_records", (string)null);
                 });
 
             modelBuilder.Entity("Nankora.Booking.Data.IdempotencyKey", b =>
@@ -252,6 +353,12 @@ namespace Nankora.Booking.Data.Migrations
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)")
                         .HasColumnName("price");
+
+                    b.Property<int>("Sessions")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("sessions");
 
                     b.Property<bool>("Shading")
                         .HasColumnType("boolean")
@@ -585,6 +692,15 @@ namespace Nankora.Booking.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Nankora.Booking.Data.AgendaBlock", b =>
+                {
+                    b.HasOne("Nankora.Booking.Data.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Nankora.Booking.Data.Booking", b =>
                 {
                     b.HasOne("Nankora.Booking.Data.Order", null)
@@ -603,6 +719,24 @@ namespace Nankora.Booking.Data.Migrations
                     b.HasOne("Nankora.Booking.Data.Order", null)
                         .WithMany()
                         .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nankora.Booking.Data.HealthAccess", b =>
+                {
+                    b.HasOne("Nankora.Booking.Data.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nankora.Booking.Data.HealthRecord", b =>
+                {
+                    b.HasOne("Nankora.Booking.Data.Order", null)
+                        .WithOne()
+                        .HasForeignKey("Nankora.Booking.Data.HealthRecord", "OrderId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

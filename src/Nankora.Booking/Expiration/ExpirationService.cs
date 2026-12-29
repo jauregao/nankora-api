@@ -49,6 +49,7 @@ public class ExpirationService(
         foreach (var tenantId in tenants)
         {
             await ExpireAsync(tenantId, ct);
+            await ExpireUnansweredAsync(tenantId, ct);
             await LapseAsync(tenantId, ct);
             await RemindAsync(tenantId, ct);
         }
@@ -108,9 +109,37 @@ public class ExpirationService(
             // O horário é liberado e o cliente pode escolher outro.
             if (booking.OrderId is { } orderId && await OrderEndpoints.LockAsync(db, orderId, ct) is { } order)
             {
-                order.Status = OrderStatus.Approved;
+                order.Status = await Sessions.StatusOfAsync(db, order, booking, ct);
                 order.UpdatedAt = now;
             }
+        }
+        await outbox.SaveChangesAndFlushMessagesAsync(ct);
+    }
+
+    /// <summary>Pedido que o tatuador não respondeu no prazo informado no formulário.</summary>
+    private async Task ExpireUnansweredAsync(Guid tenantId, CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var outbox = scope.ServiceProvider.GetRequiredService<IDbContextOutbox<BookingDbContext>>();
+        var db = outbox.DbContext;
+        var now = clock.GetUtcNow();
+
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, ct);
+        var before = now - TimeSpan.FromDays(await Sessions.ReplyDaysAsync(db, ct));
+        var due = await db.Orders.FromSql($"""
+            SELECT * FROM orders WHERE status = {OrderStatus.Sent} AND updated_at <= {before}
+            ORDER BY updated_at LIMIT 100 FOR UPDATE SKIP LOCKED
+            """).ToListAsync(ct);
+        if (due.Count == 0)
+            return;
+
+        foreach (var order in due)
+        {
+            order.Status = OrderStatus.Expired;
+            order.UpdatedAt = now;
+            await outbox.PublishAsync(
+                new OrderChanged(Guid.CreateVersion7(), now, tenantId, order.Id, OrderChanged.Expired),
+                new DeliveryOptions { PartitionKey = order.Id.ToString() });
         }
         await outbox.SaveChangesAndFlushMessagesAsync(ct);
     }
@@ -127,7 +156,8 @@ public class ExpirationService(
         // Quem está marcando agora tem o pedido travado e não é pego no meio.
         await db.Database.ExecuteSqlAsync($"""
             UPDATE orders SET status = {OrderStatus.Lapsed}, updated_at = {now} WHERE id IN (
-                SELECT id FROM orders WHERE status = {OrderStatus.Approved} AND updated_at <= {before}
+                SELECT id FROM orders o WHERE status = {OrderStatus.Approved} AND updated_at <= {before}
+                AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.order_id = o.id AND b.status IN ('Concluida', 'Falta'))
                 LIMIT 100 FOR UPDATE SKIP LOCKED)
             """, ct);
         await transaction.CommitAsync(ct);

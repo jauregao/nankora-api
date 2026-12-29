@@ -35,7 +35,11 @@ export async function tattooer(browser: Browser, user: 'ana' | 'bruno' = 'ana'):
   return page;
 }
 
-export function createOrder(client: Person, headers: Record<string, string> = {}): Promise<APIResponse> {
+export function createOrder(
+  client: Person,
+  headers: Record<string, string> = {},
+  fields: Record<string, unknown> = {},
+): Promise<APIResponse> {
   const data = {
     clientName: 'Caio Cliente',
     idea: `Serpente ${randomUUID().slice(0, 8)}`,
@@ -45,6 +49,7 @@ export function createOrder(client: Person, headers: Record<string, string> = {}
     color: false,
     shading: false,
     adultConfirmed: true,
+    ...fields,
   };
   return client.page.request.post('/v1/orders/ana', {
     headers: { ...csrf, ...headers },

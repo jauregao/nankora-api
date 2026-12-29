@@ -11,6 +11,12 @@ public record OrderChanged(Guid EventId, DateTimeOffset OccurredAt, Guid TenantI
     public const string Answered = "answered";
     public const string Approved = "approved";
     public const string Rejected = "rejected";
+    public const string Expired = "expired";
+    public const string RescheduleProposed = "reschedule_proposed";
+    public const string RescheduleAccepted = "reschedule_accepted";
+    public const string RescheduleDeclined = "reschedule_declined";
+    public const string SessionCanceled = "session_canceled";
+    public const string SessionScheduled = "session_scheduled";
 
     public string Type => "OrderChanged";
 }

@@ -99,9 +99,9 @@ Do cliente, com sessão e e-mail confirmado. Só os próprios pedidos; os dos ou
 
 Do tatuador, só do próprio estúdio.
 
-- `GET /v1/studio/orders?page=&status=`: `items` e `counts` por situação.
+- `GET /v1/studio/orders?page=&status=`: `items` e `counts` por situação. `status` aceita várias, separadas por vírgula.
 - `GET /v1/studio/orders/{id}` e `.../photos/{n}`.
-- `POST .../{id}/approve` `{ price, minutes, message? }`: `price` dentro de `minPrice`–`maxPrice`; `minutes` de 30 a 720, de 30 em 30.
+- `POST .../{id}/approve` `{ price, minutes, message?, sessions? }`: `price` dentro de `minPrice`–`maxPrice`; `minutes` de 30 a 720, de 30 em 30; `sessions` é o número de sessões do projeto (1 se omitido).
 - `POST .../{id}/ask` `{ text }` e `POST .../{id}/reject` `{ text }`.
 
 Transição que não vale mais responde `409`.
@@ -123,6 +123,32 @@ Do tatuador, sobre a reserva do próprio estúdio.
 - `GET /v1/bookings/{id}/proof`: baixa o comprovante.
 - `POST /v1/bookings/{id}/approve`: confirma a sessão.
 - `POST /v1/bookings/{id}/reject` `{ text }`, de 1 a 500 caracteres. O cliente tem 24 horas para reenviar, sem passar do início da sessão.
+
+## Painel e sessões (ADR 0027)
+
+Do tatuador, só do próprio estúdio. As horas vêm no fuso do estúdio; as enviadas são um instante com deslocamento, como os de `/v1/studio/slots`.
+
+| Rota | Para quê |
+|---|---|
+| `GET /v1/studio/home` | Comprovantes para conferir, pedidos sem resposta, sessões de hoje e resumo da semana |
+| `GET /v1/studio/calendar?month=2027-01` | `{ month, timeZone, sessions, blocks }` |
+| `GET /v1/studio/slots?date=&minutes=` | Horários livres num dia, sem a antecedência mínima |
+| `POST /v1/studio/sessions/{id}/reschedule` | `{ startsAt }`: propõe um horário; vale quando o cliente aceita |
+| `POST /v1/studio/sessions/{id}/cancel` | `{ reason }`, até 500 caracteres |
+| `POST /v1/studio/sessions/{id}/complete` e `.../no-show` | Depois que a sessão começou |
+| `POST /v1/studio/orders/{id}/sessions` | `{ startsAt }`: marca a próxima sessão de um projeto |
+| `POST /v1/studio/blocks` | `{ from, to, fromTime?, toTime?, note? }`, até 90 dias. `409` se houver sessão no período |
+| `DELETE /v1/studio/blocks/{id}` | Desbloqueia |
+| `GET /v1/studio/orders/{id}/health` | Ficha de saúde; cada leitura fica registrada |
+
+Do cliente, só no próprio pedido.
+
+| Rota | Para quê |
+|---|---|
+| `POST /v1/orders/{id}/reschedule` | `{ accept }`: aceita o horário proposto ou fica com o atual |
+| `GET` `PUT` `DELETE /v1/orders/{id}/health` | `{ allergy, diabetes, keloid, anticoagulant, pregnancy, notes, accepted }`. Só depois do orçamento aprovado |
+
+Cada pedido traz também `sessions`, `history` (as sessões) e `hasHealth`.
 
 ## Escrita com sessão
 

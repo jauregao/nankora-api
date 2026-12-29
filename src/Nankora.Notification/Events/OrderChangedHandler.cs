@@ -30,6 +30,18 @@ public class OrderChangedHandler
                 $"Olá, {order.ClientName}.\n\n{order.TattooerName} aprovou o seu pedido por {price}. Veja os detalhes:\n{order.ClientLink}"),
             "rejected" => (order.ClientEmail, "Resposta ao seu pedido",
                 $"Olá, {order.ClientName}.\n\n{order.TattooerName} não vai fazer este pedido. Veja o motivo:\n{order.ClientLink}"),
+            "expired" => (order.ClientEmail, "Seu pedido expirou",
+                $"Olá, {order.ClientName}.\n\n{order.TattooerName} não respondeu a tempo. Você pode pedir de novo:\n{order.ClientLink}"),
+            "reschedule_proposed" => (order.ClientEmail, "Novo horário para a sua sessão",
+                $"Olá, {order.ClientName}.\n\n{order.TattooerName} propôs outro horário. Aceite ou mantenha o atual:\n{order.ClientLink}"),
+            "reschedule_accepted" => (order.TattooerEmail, "O cliente aceitou o novo horário",
+                $"{order.ClientName} aceitou o novo horário.\n\nVeja no painel: {order.PanelLink}"),
+            "reschedule_declined" => (order.TattooerEmail, "O cliente manteve o horário",
+                $"{order.ClientName} prefere o horário que já estava marcado.\n\nVeja no painel: {order.PanelLink}"),
+            "session_canceled" => (order.ClientEmail, "Sessão cancelada",
+                $"Olá, {order.ClientName}.\n\n{order.TattooerName} cancelou a sessão. Veja o motivo e marque outro horário:\n{order.ClientLink}"),
+            "session_scheduled" => (order.ClientEmail, "Sua próxima sessão foi marcada",
+                $"Olá, {order.ClientName}.\n\n{order.TattooerName} marcou a próxima sessão. Veja o dia e a hora:\n{order.ClientLink}"),
             // Mudança que este consumidor ainda não conhece: sem e-mail (ADR 0005).
             _ => null
         };

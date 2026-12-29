@@ -1,6 +1,5 @@
-import type { Page } from '@playwright/test';
-import { seedBookings } from '../support/agenda.ts';
-import { uniqueEmail } from '../support/api.ts';
+import type { Browser, Page } from '@playwright/test';
+import { createOrder, newClient, seedBookings } from '../support/agenda.ts';
 import { env, expect, test } from '../support/stack.ts';
 
 // Pelas telas do nankora-web, servidas pelo Angular com o proxy para o gateway.
@@ -32,16 +31,17 @@ test.beforeEach(async ({ stack }) => {
 });
 
 test.describe('Telas: caminho feliz', () => {
-  test('a reserva aparece no painel, e sair encerra a sessão', async ({ page }, info) => {
+  test('o pedido aparece no painel, e sair encerra a sessão', async ({ page, browser }, info) => {
     const errors = javascriptErrors(page);
-    const name = `Maria Antônia ${uniqueEmail().slice(8, 16)}`;
-    seedBookings([name], 600_000);
+    const idea = await newOrder(browser, 'Maria Antônia');
 
     await signIn(page, 'ana');
-    await expect(page.getByRole('row').filter({ hasText: name })).toContainText('Confirmada');
+    await expect(page.getByRole('heading', { name: /^Oi, / })).toBeVisible();
+    await page.getByRole('link', { name: /^Orçamentos/ }).first().click();
+    await expect(page.getByRole('link', { name: idea })).toContainText('Novo · para responder');
     await info.attach('painel da ana', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
 
-    await page.getByRole('link', { name: 'Sair' }).click();
+    await page.getByRole('link', { name: 'Sair' }).first().click();
     await page.waitForURL('http://localhost:4200/');
     await page.goto('/painel');
     await expect(page.getByRole('link', { name: 'Entrar' })).toBeVisible();
@@ -50,33 +50,34 @@ test.describe('Telas: caminho feliz', () => {
 });
 
 test.describe('Telas: segurança', () => {
-  test('um tatuador não vê no painel a reserva de outro', async ({ page }, info) => {
-    const name = `Só da Ana ${uniqueEmail().slice(8, 16)}`;
-    seedBookings([name]);
+  test('um tatuador não vê no painel o pedido de outro', async ({ page, browser }, info) => {
+    const idea = await newOrder(browser, 'Só da Ana');
 
     await signIn(page, 'bruno');
-    await expect(page.getByRole('table')).toBeVisible();
-    await expect(page.getByRole('cell', { name })).toHaveCount(0);
+    await page.goto('/painel/orcamentos');
+    await expect(page.getByRole('heading', { name: 'Orçamentos' })).toBeVisible();
+    await expect(page.getByText(idea)).toHaveCount(0);
     await info.attach('painel do bruno', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
-  test('sem sessão, o painel só oferece o login e não mostra reservas', async ({ page }) => {
-    await page.goto('/painel');
+  test('sem sessão, o painel só oferece o login e não mostra pedidos', async ({ page }) => {
+    await page.goto('/painel/orcamentos');
 
     await expect(page.getByRole('link', { name: 'Entrar' })).toBeVisible();
-    await expect(page.getByRole('table')).toHaveCount(0);
+    await expect(page.locator('main ul li')).toHaveCount(0);
   });
 
-  test('nome com HTML aparece como texto no painel e não é executado', async ({ page }, info) => {
+  test('nome com HTML aparece como texto no painel e não é executado', async ({ page, browser }, info) => {
     let dialogs = 0;
     page.on('dialog', (dialog) => { dialogs++; void dialog.dismiss(); });
-    const name = `<img src=x onerror=alert(1)> ${uniqueEmail().slice(8, 16)}`;
+    const name = '<img src=x onerror=alert(1)>';
+    const idea = await newOrder(browser, name);
 
-    seedBookings([name], 700_000);
     await signIn(page, 'ana');
+    await page.goto('/painel/orcamentos');
 
-    await expect(page.getByRole('cell', { name })).toBeVisible();
-    await expect(page.locator('td img')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: idea })).toContainText(name);
+    await expect(page.locator('main ul img')).toHaveCount(0);
     expect(dialogs).toBe(0);
     await info.attach('HTML como texto', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
@@ -108,33 +109,6 @@ test.describe('Telas: casos de borda', () => {
   });
 
   test.fixme('o painel mostra os horários no fuso do tatuador, e não no do navegador', async () => {});
-  test('o painel pagina as reservas, sem repetir, e a mais à frente aparece primeiro', async ({ page }, info) => {
-    const errors = javascriptErrors(page);
-    const name = `Página um ${uniqueEmail().slice(8, 16)}`;
-    twoPages();
-    seedBookings([name], 800_000);
-
-    await signIn(page, 'ana');
-    const rows = page.locator('tbody tr');
-    await expect(rows).toHaveCount(20);
-    await expect(rows.first()).toContainText(name);
-    await expect(page.getByRole('button', { name: 'Anterior' })).toBeDisabled();
-    const firstPage = await rows.allInnerTexts();
-
-    await page.getByRole('button', { name: 'Próxima' }).click();
-    await expect(page.getByText('Página 2')).toBeVisible();
-    await expect(page.getByRole('cell', { name })).toHaveCount(0);
-    await expect(rows.first()).toBeVisible();
-    const all = await page.request.get('/v1/bookings?page=1');
-    const next = await page.request.get('/v1/bookings?page=2');
-    const ids = [...(await all.json()).items, ...(await next.json()).items].map((b: { id: string }) => b.id);
-    expect(new Set(ids).size).toBe(ids.length);
-    await info.attach('segunda página', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
-
-    await page.getByRole('button', { name: 'Anterior' }).click();
-    await expect(rows).toHaveText(firstPage, { useInnerText: true });
-    expect(errors).toEqual([]);
-  });
 });
 
 test.describe('Telas: falhas', () => {
@@ -160,10 +134,62 @@ test.describe('Telas: falhas', () => {
   });
 });
 
-/** Duas páginas garantidas para a ana. */
-function twoPages() {
-  seedBookings(Array.from({ length: 21 }, (_, i) => `Lista ${i}`));
+/** Um pedido novo à `ana`, pela API. Devolve a ideia, que dá nome à linha da lista. */
+async function newOrder(browser: Browser, clientName: string): Promise<string> {
+  const client = await newClient(browser);
+  const response = await createOrder(client, {}, { clientName });
+  expect(response.status()).toBe(201);
+  const { idea } = await response.json();
+  await client.page.context().close();
+  return idea;
 }
+
+/** A lista em duas páginas, respondida pelo teste: criar 21 pedidos passaria do limite por cliente. */
+async function twoPages(page: Page) {
+  const calls: number[] = [];
+  await page.route('**/v1/studio/orders?page=*', async (route) => {
+    const number = Number(new URL(route.request().url()).searchParams.get('page'));
+    calls.push(number);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const items = Array.from({ length: number === 1 ? 20 : 1 }, (_, i) => ({
+      id: `${number}-${i}`,
+      clientName: `Cliente ${number}-${i}`,
+      idea: `Ideia ${number}-${i}`,
+      bodyPart: 'braco',
+      widthCm: 10,
+      heightCm: 10,
+      minPrice: 100,
+      maxPrice: 200,
+      price: null,
+      status: 'Enviado',
+      booking: null,
+      history: [],
+    }));
+    await route.fulfill({ json: { items, page: number, hasNext: number === 1, counts: { Enviado: 21 } } });
+  });
+  return calls;
+}
+
+test.describe('Paginação: caminho feliz', () => {
+  test('vai e volta, e o clique duplo pede uma vez só', async ({ page }, info) => {
+    await signIn(page, 'ana');
+    const calls = await twoPages(page);
+    await page.goto('/painel/orcamentos');
+    const rows = page.locator('main ul li');
+    await expect(rows).toHaveCount(20);
+    await expect(page.getByRole('button', { name: 'Anterior' })).toBeDisabled();
+
+    const before = calls.length;
+    await page.getByRole('button', { name: 'Próxima' }).dblclick();
+    await expect(page.getByText('Página 2')).toBeVisible();
+    await expect(rows).toHaveCount(1);
+    expect(calls.slice(before).filter((n) => n === 2)).toHaveLength(1);
+    await info.attach('segunda página', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+
+    await page.getByRole('button', { name: 'Anterior' }).click();
+    await expect(rows).toHaveCount(20);
+  });
+});
 
 test.describe('Paginação: segurança', () => {
   test('o outro tatuador não vê a reserva em nenhuma página, nem pedindo o tenant na URL', async ({ page }) => {
@@ -182,17 +208,18 @@ test.describe('Paginação: segurança', () => {
     expect((await request.get('/v1/bookings?page=2')).status()).toBe(401);
   });
 
-  test('sessão encerrada ao trocar de página: o painel pede o login e esconde as reservas', async ({ page, context }, info) => {
-    twoPages();
+  test('sessão encerrada ao trocar de página: o painel pede o login e esconde a lista', async ({ page, context }, info) => {
     await signIn(page, 'ana');
-    await expect(page.locator('tbody tr')).toHaveCount(20);
+    await twoPages(page);
+    await page.goto('/painel/orcamentos');
+    await expect(page.locator('main ul li')).toHaveCount(20);
     await context.clearCookies();
+    await page.unroute('**/v1/studio/orders?page=*');
 
     await page.getByRole('button', { name: 'Próxima' }).click();
 
     await expect(page.getByRole('link', { name: 'Entrar' })).toBeVisible();
-    await expect(page.getByRole('table')).toHaveCount(0);
-    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.locator('main ul li')).toHaveCount(0);
     await info.attach('sessão encerrada', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
@@ -207,44 +234,29 @@ test.describe('Paginação: casos de borda', () => {
     const beyond = await (await get('2000000000')).json();
     expect(beyond).toMatchObject({ items: [], hasNext: false });
   });
-
-  test('clique duplo em Próxima avança uma página e pede uma vez só', async ({ page }) => {
-    twoPages();
-    await signIn(page, 'ana');
-    await expect(page.locator('tbody tr')).toHaveCount(20);
-    let calls = 0;
-    await page.route('**/v1/bookings?**', async (route) => {
-      calls++;
-      await new Promise((resolve) => setTimeout(resolve, 1_000));
-      await route.continue();
-    });
-
-    await page.getByRole('button', { name: 'Próxima' }).dblclick();
-
-    await expect(page.getByText('Página 2')).toBeVisible();
-    expect(calls).toBe(1);
-  });
 });
 
 test.describe('Paginação: falhas', () => {
   test('com o Booking fora do ar, a página atual continua na tela e dá para tentar de novo', async ({ page, stack }, info) => {
-    twoPages();
     await signIn(page, 'ana');
-    const rows = page.locator('tbody tr');
+    await twoPages(page);
+    await page.goto('/painel/orcamentos');
+    const rows = page.locator('main ul li');
     await expect(rows).toHaveCount(20);
-    const first = await rows.first().innerText();
+    await page.unroute('**/v1/studio/orders?page=*');
 
     await stack.stop('Booking');
     try {
       await page.getByRole('button', { name: 'Próxima' }).click();
       await expect(page.getByRole('alert')).toContainText('Não foi possível carregar');
       await expect(page.getByText('Página 1')).toBeVisible();
-      await expect(rows.first()).toHaveText(first, { useInnerText: true });
+      await expect(rows).toHaveCount(20);
       await info.attach('falha ao trocar de página', { body: await page.screenshot(), contentType: 'image/png' });
     } finally {
       await stack.start('Booking');
     }
 
+    await twoPages(page);
     await page.getByRole('button', { name: 'Próxima' }).click();
     await expect(page.getByText('Página 2')).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);

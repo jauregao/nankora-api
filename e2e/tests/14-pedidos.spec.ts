@@ -82,7 +82,7 @@ test.describe('Pedidos: caminho feliz', () => {
     await expect(studio.getByText('Não tenho.')).toBeVisible();
     await studio.getByLabel(/Valor certo/).fill('600');
     await studio.getByRole('button', { name: 'Aprovar e avisar o cliente' }).click();
-    await expect(studio.getByRole('status')).toContainText('O cliente foi avisado');
+    await expect(studio.getByRole('heading', { name: 'Caio foi avisado' })).toBeVisible();
     await info.attach('aprovado no painel', { body: await studio.screenshot({ fullPage: true }), contentType: 'image/png' });
     await expect.poll(subjects(request, email), { timeout: 90_000 }).toContain('Seu orçamento foi aprovado');
 
