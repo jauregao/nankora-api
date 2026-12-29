@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OrderChanged",
+  "description": "Pedido de orçamento criado ou respondido (ADR 0024).",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "occurredAt",
+    "tenantId",
+    "orderId",
+    "change"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "const": "OrderChanged"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC, ISO 8601"
+    },
+    "tenantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "change": {
+      "type": "string",
+      "description": "submitted, answered, info_requested, approved ou rejected. Valor desconhecido não gera e-mail"
+    }
+  },
+  "additionalProperties": true
+}

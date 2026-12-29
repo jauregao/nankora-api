@@ -85,6 +85,30 @@ public class NotificationTests
         Assert.Equal("ana@nankora.test", Assert.Single(sender.Sent).To);
     }
 
+    [Theory]
+    [InlineData("submitted", "Novo pedido de orçamento", "Recebemos seu pedido de orçamento")]
+    [InlineData("approved", "Seu orçamento foi aprovado", null)]
+    [InlineData("algo_novo", null, null)]
+    public async Task Pedido_avisa_quem_precisa_uma_vez_so(string change, string? subject, string? second)
+    {
+        var sender = new FakeSender();
+        var sent = new FakeSentEmails();
+        var message = JsonSerializer.Deserialize<OrderChanged>(
+            File.ReadAllText(Repository.File("docs/events/examples/OrderChanged.json")), JsonSerializerOptions.Web)! with { Change = change };
+
+        for (var i = 0; i < 2; i++)
+            await OrderChangedHandler.Handle(message, new FakeOrderContacts(), sender, sent, TestContext.Current.CancellationToken);
+
+        Assert.Equal(new[] { subject, second }.OfType<string>(), sender.Sent.Select(e => e.Subject));
+    }
+
+    private sealed class FakeOrderContacts : IOrderContacts
+    {
+        public Task<OrderContact> GetAsync(Guid tenantId, Guid orderId, CancellationToken ct) =>
+            Task.FromResult(new OrderContact("Caio", "caio@exemplo.test", "Ana", "ana@nankora.test",
+                "http://web.test/meus-pedidos/1", "http://web.test/painel/orcamentos/1", 600));
+    }
+
     private sealed class FakeContacts : IBookingContacts
     {
         public Task<BookingContact> GetAsync(Guid tenantId, Guid bookingId, CancellationToken ct) =>
