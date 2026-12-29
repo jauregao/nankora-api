@@ -6,23 +6,6 @@ export const mailpit = 'http://localhost:8025';
 
 export const uniqueEmail = () => `cliente-${randomUUID().slice(0, 8)}@nankora.test`;
 
-// A agenda não aceita sobreposição: cada pedido ganha o próprio dia. O índice do worker separa os blocos
-// quando o Playwright reinicia o processo depois de uma falha.
-let slot = Number(process.env.TEST_WORKER_INDEX ?? 0) * 500;
-export const nextSlot = () => ++slot;
-
-export function payload(overrides: Record<string, unknown> = {}, daysAhead = 9, hours = 3) {
-  const start = new Date(Date.now() + (daysAhead + 137 * nextSlot()) * 86_400_000);
-  start.setUTCHours(17, 0, 0, 0); // 14:00 em São Paulo
-  return {
-    clientName: 'Cliente Teste',
-    clientEmail: uniqueEmail(),
-    startsAt: start.toISOString(),
-    endsAt: new Date(start.getTime() + hours * 3_600_000).toISOString(),
-    ...overrides,
-  };
-}
-
 /** Faz a chamada e anexa pedido e resposta ao relatório, como evidência. */
 export async function post(
   request: APIRequestContext,

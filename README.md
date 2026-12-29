@@ -2,11 +2,11 @@
 
 Back-end da Nankora. O front-end fica no repositório [nankora-web](https://github.com/jauregao/nankora-web).
 
-> **Estado atual:** a fundação, o orçamento e o formulário de liberação estão prontos: o tatuador novo preenche o estúdio, para quando quiser, e a página só vai ao ar no envio. O cliente vê a página pública do tatuador, recebe a faixa de preço e manda um pedido com fotos pela própria conta; o tatuador aprova o valor, pergunta ou recusa (ADR 0024). Marcar o horário do pedido aprovado é a próxima etapa. Na API de reserva, o cliente cria uma reserva pelo gateway, o Booking publica `BookingRequested` pelo outbox, o Notification envia o e-mail e o tatuador faz login e vê só as próprias reservas. A agenda recusa horários sobrepostos e o reenvio com `Idempotency-Key` não duplica a reserva. Sem comprovante no prazo (2 horas, configurável em `Bookings:ProofDeadline`), a reserva expira, o horário é liberado e o cliente é avisado. O cliente envia o comprovante por um link que recebe no e-mail, e o tatuador é avisado. O tatuador aprova ou recusa, e o cliente é avisado. Sem resposta, o tatuador recebe até 3 lembretes, um a cada 4 horas. Orçamento, envio do comprovante, validação e preços têm tela no nankora-web. O assistente já indexa o que cada estúdio publicou e busca os trechos de um estúdio por vez; o cliente, com conta, conversa com ele em `/pedir/<slug>/chat`, e a conversa termina num resumo da ideia, que preenche o pedido. O piloto do MVP 1 é por convite: só e-mail liberado pela administração cria estúdio (ADR 0023). O diagrama abaixo é a arquitetura alvo.
+> **Estado atual:** a fundação, o orçamento e o formulário de liberação estão prontos: o tatuador novo preenche o estúdio, para quando quiser, e a página só vai ao ar no envio. O cliente vê a página pública do tatuador, recebe a faixa de preço e manda um pedido com fotos pela própria conta; o tatuador aprova o valor, pergunta ou recusa (ADR 0024). No pedido aprovado, o cliente escolhe um dos horários livres e manda o comprovante do sinal no mesmo envio (ADR 0026). A agenda recusa horários sobrepostos e o reenvio com `Idempotency-Key` não duplica a reserva. O tatuador confirma ou recusa, e o cliente é avisado; recusado, ele pode mandar outro. Sem resposta, o tatuador recebe até 3 lembretes, um a cada 4 horas. O Booking publica os eventos pelo outbox e o Notification envia os e-mails. Orçamento, envio do comprovante, validação e preços têm tela no nankora-web. O assistente já indexa o que cada estúdio publicou e busca os trechos de um estúdio por vez; o cliente, com conta, conversa com ele em `/pedir/<slug>/chat`, e a conversa termina num resumo da ideia, que preenche o pedido. O piloto do MVP 1 é por convite: só e-mail liberado pela administração cria estúdio (ADR 0023). O diagrama abaixo é a arquitetura alvo.
 
 ## Objetivo
 
-Plataforma multi-tenant de orçamento e agenda para tatuadores: o cliente calcula o orçamento, reserva um horário e envia o comprovante do sinal; o tatuador valida no painel. A plataforma não processa pagamentos.
+Plataforma multi-tenant de orçamento e agenda para tatuadores: o cliente pede um orçamento, o tatuador aprova, o cliente marca o horário com o comprovante do sinal e o tatuador confere no painel. A plataforma não processa pagamentos.
 
 É principalmente um projeto de estudo, para praticar microsserviços, mensageria, observabilidade, multi-tenancy, concorrência, segurança e IA com RAG.
 
@@ -24,9 +24,9 @@ Plataforma multi-tenant de orçamento e agenda para tatuadores: o cliente calcul
 | Área | Em uso | Planejado |
 |---|---|---|
 | Aplicação | .NET 10, ASP.NET Core, Worker Service, YARP 2.3, Wolverine 6 | OpenAPI |
-| Dados | PostgreSQL 18 com pgvector, EF Core 10, Row-Level Security | Exclusion constraint |
+| Dados | PostgreSQL 18 com pgvector, EF Core 10, Row-Level Security, exclusion constraint |  |
 | Mensageria | Kafka 4.4, outbox, inbox, retry e dead-letter | Runbook de reprocessamento |
-| Identidade | Keycloak 26.8, OIDC com PKCE e BFF, client credentials entre serviços | Renovação de sessão, link mágico |
+| Identidade | Keycloak 26.8, OIDC com PKCE e BFF, client credentials entre serviços | Renovação de sessão |
 | IA | Gemini 3.5 Flash-Lite pelo SDK `Google.GenAI`, atrás de `IChatClient`; OpenRouter como segundo provedor; `gemini-embedding-2` e busca no pgvector | Limites e avaliações no CI |
 | Observabilidade | OpenTelemetry e Grafana (imagem `otel-lgtm`) | Alertas, Grafana Cloud |
 | Arquivos e e-mail | MailKit (SMTP) e Mailpit local | Cloudflare R2 (SeaweedFS local), Resend ou Brevo |
@@ -76,17 +76,13 @@ dotnet run --project src/Nankora.Assistant
 Invoke-RestMethod -Method Post -Uri http://localhost:5253/v1/public/ana/quotes -ContentType application/json -Body (@{ widthCm = 10; heightCm = 15; bodyPart = 'braco' } | ConvertTo-Json)
 ```
 
-5. Crie uma reserva para ela:
-
-```powershell
-Invoke-RestMethod -Method Post -Uri http://localhost:5253/v1/public/ana/bookings -ContentType application/json -Body (@{ clientName = 'Cliente Teste'; clientEmail = 'cliente@nankora.test'; startsAt = (Get-Date).AddDays(7).ToString('o'); endsAt = (Get-Date).AddDays(7).AddHours(3).ToString('o') } | ConvertTo-Json)
-```
+5. Para ir do pedido à sessão confirmada, use as telas do [nankora-web](https://github.com/jauregao/nankora-web): o cliente pede em http://localhost:4200/pedir/ana, a `ana` aprova no painel, o cliente marca o horário com o comprovante e a `ana` confirma.
 
 6. Confira o resultado:
 
 | Onde | O que ver |
 |---|---|
-| http://localhost:8025 | O e-mail enviado ao cliente (Mailpit) |
+| http://localhost:8025 | Os e-mails enviados (Mailpit) |
 | http://localhost:5253/bff/login | Login com `ana` ou `bruno` e a senha `DEV_USER_PASSWORD` |
 | http://localhost:5253/v1/bookings | As reservas de quem está logado |
 | http://localhost:3000 | Grafana: o trace vai do gateway ao envio do e-mail |
@@ -161,12 +157,11 @@ Para usar pelas telas, rode o [nankora-web](https://github.com/jauregao/nankora-
 |---|---|
 | `GET /v1/public/{slug}` | Qualquer pessoa. Nome, apresentação, fuso e partes do corpo atendidas |
 | `POST /v1/public/{slug}/quotes` | Qualquer pessoa. `{ widthCm, heightCm, bodyPart, color, shading }` → `{ minPrice, maxPrice, estimatedMinutes }` |
-| `POST /v1/public/{slug}/bookings` | Qualquer pessoa. Horários com fuso. `Idempotency-Key` opcional, válida por 24 horas. `409` se o horário estiver ocupado, `422` se a chave já foi usada com outros dados |
 | `POST /v1/public/{slug}/chat` | Cliente com conta. Chat em streaming com o assistente ([contrato](docs/api/README.md)) |
 | `/v1/orders`, `/v1/studio/orders` | Pedido de orçamento, do lado do cliente e do tatuador ([contrato](docs/api/README.md)) |
 | `GET /v1/studio/assistant/conversations` | Tatuador. Conversas dos clientes nos últimos 30 dias |
-| `GET`, `POST /v1/public/proof` | Quem tem o link da reserva, no cabeçalho `X-Booking-Token`. Envio de JPEG, PNG ou PDF de até 5 MB, no campo `file` |
-| `POST /v1/bookings/{id}/approve`, `/reject` | Tatuador logado. `reject` pede `{ reasonCode }`: `payment_not_found`, `wrong_amount`, `unreadable` ou `other`. O cliente tem 24 horas para reenviar |
+| `GET /v1/orders/{id}/availability`, `POST .../booking`, `POST .../proof` | Cliente dono do pedido: horários livres, marcar com o comprovante e reenviar ([contrato](docs/api/README.md)) |
+| `POST /v1/bookings/{id}/approve`, `/reject` | Tatuador logado. `reject` pede `{ text }`. O cliente tem 24 horas para reenviar |
 | `GET /v1/bookings/{id}/proof` | Tatuador logado: baixa o comprovante de uma reserva sua |
 | `GET`, `PUT /v1/studio/onboarding`, `POST .../submit` | Tatuador logado: formulário de liberação. Detalhes no [contrato](docs/api/README.md) |
 | `GET`, `PUT /v1/studio/profile` | Tatuador logado: `{ displayName, bio }` |

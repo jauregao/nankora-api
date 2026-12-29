@@ -1,77 +1,81 @@
-import { emailsTo, payload, post, waitForEmail } from '../support/api.ts';
+import { approvedOrder, book, freeSlots, newClient, pdf, review, reserve, sql, statusOf, tattooer } from '../support/agenda.ts';
+import { emailsTo } from '../support/api.ts';
 import { expect, test } from '../support/stack.ts';
 
-const url = '/v1/public/ana/bookings';
-
+// Marcar o horário de um pedido aprovado (ADR 0026).
 test.beforeEach(async ({ stack }) => stack.restart('Gateway')); // zera o limite de requisições
 
 test.describe('Agenda: caminho feliz', () => {
-  test('quem repete o pedido com a mesma Idempotency-Key recebe a mesma reserva e um e-mail só', async ({ request }, info) => {
-    const data = payload();
+  test('o horário marcado some da lista, e repetir a chave não marca duas vezes', async ({ browser }) => {
+    const client = await newClient(browser);
+    const studio = await tattooer(browser);
+    const orderId = await approvedOrder(client, studio);
+    const [startsAt] = await freeSlots(client, orderId);
     const headers = { 'Idempotency-Key': crypto.randomUUID() };
 
-    const first = await post(request, info, url, data, headers);
-    const again = await post(request, info, url, data, headers);
+    const first = await book(client, orderId, startsAt, pdf, headers);
+    const again = await book(client, orderId, startsAt, pdf, headers);
 
-    expect([first.status, again.status]).toEqual([201, 201]);
-    expect(again.body.id).toBe(first.body.id);
-    await waitForEmail(request, data.clientEmail);
-    expect(await emailsTo(request, data.clientEmail)).toHaveLength(1);
+    expect([first.status(), again.status()]).toEqual([200, 200]);
+    expect((await again.json()).booking.id).toBe((await first.json()).booking.id);
+    expect(await statusOf(client, orderId)).toBe('EmAnalise');
+
+    const other = await approvedOrder(client, studio);
+    expect(await freeSlots(client, other)).not.toContain(startsAt);
   });
 });
 
 test.describe('Agenda: casos de borda', () => {
-  test('de dez pedidos simultâneos no mesmo horário, só um é aceito', async ({ request }, info) => {
-    const data = payload();
+  test('de cinco envios simultâneos para o mesmo horário, só um é aceito', async ({ browser }, info) => {
+    const client = await newClient(browser);
+    const studio = await tattooer(browser);
+    const orders: string[] = [];
+    for (let i = 0; i < 5; i++) orders.push(await approvedOrder(client, studio));
+    const [startsAt] = await freeSlots(client, orders[0]);
 
-    const statuses = await Promise.all(
-      Array.from({ length: 10 }, () => request.post(url, { data }).then((r) => r.status())),
-    );
+    const statuses = await Promise.all(orders.map((id) => book(client, id, startsAt).then((r) => r.status())));
 
     await info.attach('respostas', { body: JSON.stringify(statuses), contentType: 'application/json' });
-    expect(statuses.filter((s) => s === 201)).toHaveLength(1);
-    expect(statuses.filter((s) => s === 409)).toHaveLength(9);
+    expect(statuses.filter((s) => s === 200)).toHaveLength(1);
+    expect(statuses.filter((s) => s === 409)).toHaveLength(4);
   });
 
-  test('horário sem fuso é recusado em vez de assumir o fuso do servidor', async ({ request }, info) => {
-    const response = await post(request, info, url, payload({ startsAt: '2090-01-01T14:00:00' }));
+  test('um horário fora da agenda é recusado, e a mesma chave com outros dados também', async ({ browser }) => {
+    const client = await newClient(browser);
+    const studio = await tattooer(browser);
+    const orderId = await approvedOrder(client, studio);
+    const [first, second] = await freeSlots(client, orderId);
 
-    expect(response.status).toBe(400);
-    expect(Object.keys(response.body.errors)).toContain('startsAt');
-  });
-
-  test('a mesma chave com outros dados é recusada', async ({ request }, info) => {
+    expect((await book(client, orderId, '2099-01-05T03:00:00-03:00')).status()).toBe(409);
     const headers = { 'Idempotency-Key': crypto.randomUUID() };
-    expect((await post(request, info, url, payload(), headers)).status).toBe(201);
-
-    expect((await post(request, info, url, payload(), headers)).status).toBe(422);
+    expect((await book(client, orderId, first, pdf, headers)).status()).toBe(200);
+    expect((await book(client, orderId, second, pdf, headers)).status()).toBe(422);
   });
-
-  test.fixme('intervalo de limpeza entre sessões ainda não é reservado (ADR 0006)', async () => {});
 });
 
 test.describe('Agenda: expiração', () => {
-  // Prazo de segundos em vez de 2 horas, só enquanto este teste roda.
   test.beforeAll(async ({ stack }) => {
-    process.env.Bookings__ProofDeadline = '00:00:05';
     process.env.Bookings__ExpirationInterval = '00:00:01';
     await stack.restart('Booking');
   });
   test.afterAll(async ({ stack }) => {
-    delete process.env.Bookings__ProofDeadline;
     delete process.env.Bookings__ExpirationInterval;
     await stack.restart('Booking');
   });
 
-  test('sem comprovante no prazo, o cliente é avisado e o horário volta a ficar livre', async ({ request }, info) => {
-    const data = payload();
-    expect((await post(request, info, url, data)).status).toBe(201);
-    expect((await post(request, info, url, data)).status).toBe(409);
+  test('recusado e sem reenvio no prazo, o horário volta a ficar livre e o cliente é avisado', async ({ browser }) => {
+    const client = await newClient(browser);
+    const studio = await tattooer(browser);
+    const { orderId, startsAt, bookingId } = await reserve(client, studio);
+    expect((await review(studio, bookingId, 'reject', { text: 'Valor errado.' })).status()).toBe(200);
+
+    // O prazo de reenvio é de 24 horas: o teste o traz para agora.
+    sql(`UPDATE bookings SET proof_deadline = now() WHERE id = '${bookingId}'`);
 
     await expect
-      .poll(async () => (await emailsTo(request, data.clientEmail)).map((m) => m.Subject), { timeout: 90_000 })
-      .toContain('Seu pedido de reserva expirou');
-
-    expect((await post(request, info, url, { ...data, clientEmail: `outro-${data.clientEmail}` })).status).toBe(201);
+      .poll(async () => (await emailsTo(client.page.request, client.email)).map((m) => m.Subject), { timeout: 90_000 })
+      .toContain('Seu horário foi liberado');
+    expect(await statusOf(client, orderId)).toBe('Aprovado');
+    expect(await freeSlots(client, orderId)).toContain(startsAt);
   });
 });

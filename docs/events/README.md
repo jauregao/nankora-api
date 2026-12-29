@@ -81,10 +81,9 @@ O contexto de trace vai no cabeçalho `traceparent` (W3C), fora do corpo.
 
 | Evento | Quando | Campos próprios | E-mail |
 |---|---|---|---|
-| [`BookingRequested`](schemas/BookingRequested.schema.json) ([exemplo](examples/BookingRequested.json)) | Reserva criada em AguardandoComprovante. | `startsAt`, `endsAt`, `timeZone`, `proofDeadline` | Cliente: link para enviar o comprovante. |
-| [`ProofSubmitted`](schemas/ProofSubmitted.schema.json) ([exemplo](examples/ProofSubmitted.json)) | Comprovante enviado; reserva em EmAnalise. | `attempt` | Tatuador: link para validar no painel. |
+| [`ProofSubmitted`](schemas/ProofSubmitted.schema.json) ([exemplo](examples/ProofSubmitted.json)) | Horário marcado com comprovante, ou comprovante reenviado; reserva em EmAnalise. | `attempt` | Tatuador: link para validar no painel. |
 | [`ProofReviewReminderDue`](schemas/ProofReviewReminderDue.schema.json) ([exemplo](examples/ProofReviewReminderDue.json)) | Reserva parada em EmAnalise além do prazo de lembrete. | `waitingSince`, `reminderNumber` | Tatuador: lembrete. |
-| [`ProofRejected`](schemas/ProofRejected.schema.json) ([exemplo](examples/ProofRejected.json)) | Tatuador recusou o comprovante; reserva em Recusada. | `reasonCode`, `resubmitUntil` | Cliente: motivo e novo prazo. |
+| [`ProofRejected`](schemas/ProofRejected.schema.json) ([exemplo](examples/ProofRejected.json)) | Tatuador recusou o comprovante; reserva em Recusada. | `reasonCode` (hoje sempre `other`), `resubmitUntil` | Cliente: aviso e novo prazo; o motivo fica no pedido. |
 | [`BookingConfirmed`](schemas/BookingConfirmed.schema.json) ([exemplo](examples/BookingConfirmed.json)) | Tatuador aprovou; reserva em Confirmada. | `startsAt`, `endsAt`, `timeZone` | Cliente: confirmação. |
 | [`BookingExpired`](schemas/BookingExpired.schema.json) ([exemplo](examples/BookingExpired.json)) | Prazo de envio venceu; o horário é liberado. | `previousStatus` | Cliente: aviso de expiração. |
 | [`OrderChanged`](schemas/OrderChanged.schema.json) ([exemplo](examples/OrderChanged.json)) | Pedido de orçamento criado ou respondido (ADR 0024). Chave de partição: `orderId`. | `orderId`, `change` | Cliente e tatuador: conforme a mudança. |

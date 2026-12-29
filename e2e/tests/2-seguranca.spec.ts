@@ -1,12 +1,12 @@
-import { login, payload, post } from '../support/api.ts';
+import { seedBookings } from '../support/agenda.ts';
+import { login } from '../support/api.ts';
 import { env, expect, test } from '../support/stack.ts';
 
 test.describe('Segurança', () => {
   test.beforeAll(async ({ stack }) => stack.restart('Gateway'));
 
-  test('um tatuador não vê a reserva de outro', async ({ browser, request }, info) => {
-    const created = await post(request, info, '/v1/public/ana/bookings', payload({}, 30_000)); // na primeira página
-    expect(created.status).toBe(201);
+  test('um tatuador não vê a reserva de outro', async ({ browser }, info) => {
+    const [id] = seedBookings(['Só da Ana'], 400_000); // bem à frente: fica na primeira página
 
     for (const user of ['ana', 'bruno'] as const) {
       const context = await browser.newContext({ baseURL: 'http://localhost:5253' });
@@ -14,7 +14,7 @@ test.describe('Segurança', () => {
       await login(page, user);
       await page.goto('/v1/bookings');
       const { items }: { items: { id: string }[] } = JSON.parse(await page.locator('body').innerText());
-      expect(items.some((b) => b.id === created.body.id)).toBe(user === 'ana');
+      expect(items.some((b) => b.id === id)).toBe(user === 'ana');
       await info.attach(`lista vista por ${user}`, { body: await page.screenshot(), contentType: 'image/png' });
       await context.close();
     }
@@ -82,7 +82,7 @@ test.describe('Segurança: limite de requisições', () => {
   test('a 31ª chamada pública no mesmo minuto recebe 429', async ({ request }, info) => {
     const statuses: number[] = [];
     for (let i = 0; i < 31; i++) {
-      statuses.push((await request.post('/v1/public/nao-existe/bookings', { data: payload() })).status());
+      statuses.push((await request.post('/v1/public/nao-existe/quotes', { data: { widthCm: 10, heightCm: 15, bodyPart: 'braco' } })).status());
     }
     await info.attach('respostas', { body: JSON.stringify(statuses), contentType: 'application/json' });
 
