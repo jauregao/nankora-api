@@ -154,6 +154,12 @@ Do cliente, só no próprio pedido.
 
 Cada pedido traz também `sessions`, `history` (as sessões) e `hasHealth`.
 
+## Minha página
+
+`GET /v1/studio/page` devolve `{ draft, published, publishedAt, savedAt }`. `PUT /v1/studio/page` salva o rascunho: `sections` (as sete, na ordem escolhida, cada uma com `visible`), `cover` (`texto`, `foto`, `dividida`), `font` (`gotica`, `classica`, `limpa`) e `colors` (`#rrggbb`). `POST /v1/studio/page/publish` põe o rascunho no ar.
+
+`GET /v1/public/{slug}` passa a devolver também `minimumAge`, `faq`, `policies` (o sinal e as regras em frases, sem a chave Pix) e `page`, só com o que foi publicado.
+
 ## Flashes e galeria
 
 | Rota | O que faz |

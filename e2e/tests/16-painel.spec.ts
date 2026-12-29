@@ -231,3 +231,50 @@ test.describe('Painel: vitrine', () => {
     await expect(flash).toHaveCount(0);
   });
 });
+
+test.describe('Painel: minha página', () => {
+  test('o rascunho só aparece na página pública depois de publicado', async ({ browser }, info) => {
+    test.setTimeout(120_000);
+    const studio = await (await browser.newContext(browserOptions)).newPage();
+    await signIn(studio);
+    const visitor = await (await browser.newContext(browserOptions)).newPage();
+    const open = async () => {
+      await visitor.goto('http://ana.localhost:4200/');
+      await expect(visitor.getByRole('heading', { level: 1 })).toBeVisible();
+    };
+    const contact = visitor.getByRole('heading', { name: 'Contato' });
+
+    await studio.goto('/painel/pagina');
+    const toggle = studio.getByRole('switch', { name: 'Contato' });
+    // Parte sempre da página com o contato ligado e publicado.
+    if (!(await toggle.isChecked())) await toggle.check();
+    await publish();
+    await open();
+    await expect(contact).toBeVisible();
+
+    await toggle.uncheck();
+    await expect(studio.getByText('Rascunho salvo, ainda não publicado')).toBeVisible();
+    await open();
+    await expect(contact).toBeVisible();
+    await info.attach('editor da página', { body: await studio.screenshot({ fullPage: true }), contentType: 'image/png' });
+
+    await publish();
+    await open();
+    await expect(contact).toHaveCount(0);
+    await info.attach('página do tatuador', { body: await visitor.screenshot({ fullPage: true }), contentType: 'image/png' });
+    await visitor.setViewportSize({ width: 390, height: 844 });
+    await info.attach('página do tatuador no celular', { body: await visitor.screenshot({ fullPage: true }), contentType: 'image/png' });
+
+    await toggle.check();
+    await publish();
+
+    async function publish() {
+      await expect(studio.getByText(/Tudo publicado|ainda não publicado/)).toBeVisible();
+      const button = studio.getByRole('button', { name: 'Publicar' }).first();
+      if (await button.isDisabled()) return;
+      await button.click();
+      await studio.getByRole('dialog').getByRole('button', { name: 'Publicar' }).click();
+      await expect(studio.getByText(/Tudo publicado/)).toBeVisible();
+    }
+  });
+});

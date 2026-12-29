@@ -104,7 +104,7 @@ test.describe('Telas: casos de borda', () => {
     const errors = javascriptErrors(page);
     await page.goto(`${ana}/nada/aqui`);
 
-    await expect(page.getByRole('link', { name: 'Pedir orçamento' })).toHaveAttribute('href', 'http://localhost:4200/pedir/ana');
+    await expect(page.getByRole('link', { name: 'Pedir orçamento' }).first()).toHaveAttribute('href', 'http://localhost:4200/pedir/ana');
     expect(errors).toEqual([]);
   });
 
