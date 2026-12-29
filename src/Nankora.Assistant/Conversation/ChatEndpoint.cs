@@ -56,7 +56,7 @@ public static class ChatEndpoint
             : Results.Ok(Array.Empty<SavedConversation>());
     }
 
-    private static async Task<IResult> PostAsync(string slug, ConversationRequest request, IServiceProvider services,
+    private static async Task<IResult> PostAsync(string slug, ConversationRequest request, HttpRequest http, IServiceProvider services,
         BookingKnowledge booking, ConversationStore store, ICaptcha captcha, ILogger<AssistantMarker> log,
         CancellationToken cancel)
     {
@@ -77,6 +77,11 @@ public static class ChatEndpoint
             studio = await booking.FindAsync(slug, cancel);
             if (studio is null)
                 return Results.NotFound();
+            // Chat desligado: só quem cuida do estúdio ainda testa o próprio assistente (ADR 0031).
+            if (!studio.Chat
+                && (await booking.StudioOfAsync(http.Headers.Authorization.ToString(), cancel)).Slug != slug)
+                return Results.Problem("Este estúdio não está atendendo pelo chat. Use o formulário.",
+                    statusCode: StatusCodes.Status404NotFound, type: "chat-off");
             // Uma conversa já guardada passou pelo CAPTCHA na primeira mensagem.
             if (captcha.SiteKey is not null
                 && !(request.ConversationId is { } known && await store.ExistsAsync(studio.TenantId, known, cancel))

@@ -88,6 +88,7 @@ O contexto de trace vai no cabeçalho `traceparent` (W3C), fora do corpo.
 | [`BookingConfirmed`](schemas/BookingConfirmed.schema.json) ([exemplo](examples/BookingConfirmed.json)) | Tatuador aprovou; reserva em Confirmada. | `startsAt`, `endsAt`, `timeZone` | Cliente: confirmação. |
 | [`BookingExpired`](schemas/BookingExpired.schema.json) ([exemplo](examples/BookingExpired.json)) | Prazo de envio venceu; o horário é liberado. | `previousStatus` | Cliente: aviso de expiração. |
 | [`OrderChanged`](schemas/OrderChanged.schema.json) ([exemplo](examples/OrderChanged.json)) | Pedido criado, respondido ou vencido, e mudanças na agenda dele (ADRs 0024 e 0027). Chave de partição: `orderId`. | `orderId`, `change` | Cliente e tatuador: conforme a mudança. |
+| [`DailyAgendaDue`](schemas/DailyAgendaDue.schema.json) ([exemplo](examples/DailyAgendaDue.json)) | De manhã, para quem ligou o resumo e tem sessão confirmada no dia (ADR 0031). Chave de partição: `tenantId`; não tem `bookingId`. | `date` | Tatuador: a agenda do dia. |
 
 `ProofReviewReminderDue` não estava na lista aprovada: ver [ADR 0015](../adr/0015-recusa-e-lembretes.md).
 

@@ -83,11 +83,54 @@ public class NotificationTests
         Assert.Equal(new[] { subject, second }.OfType<string>(), sender.Sent.Select(e => e.Subject));
     }
 
-    private sealed class FakeOrderContacts : IOrderContacts
+    [Theory]
+    [InlineData("submitted", "newOrder", "caio@exemplo.test")]
+    [InlineData("client_canceled", "changes", null)]
+    [InlineData("answered", "newOrder", "ana@nankora.test")]
+    [InlineData("approved", "newOrder", "caio@exemplo.test")]
+    public async Task O_tatuador_nao_recebe_o_que_desligou(string change, string muted, string? only)
+    {
+        var sender = new FakeSender();
+        var message = JsonSerializer.Deserialize<OrderChanged>(
+            File.ReadAllText(Repository.File("docs/events/examples/OrderChanged.json")), JsonSerializerOptions.Web)! with { Change = change };
+
+        await OrderChangedHandler.Handle(message, new FakeOrderContacts(muted), sender, new FakeSentEmails(),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(new[] { only }.OfType<string>(), sender.Sent.Select(e => e.To));
+    }
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task Resumo_da_agenda_lista_as_sessoes_do_dia(bool wanted, int count)
+    {
+        var message = JsonSerializer.Deserialize<DailyAgendaDue>(
+            File.ReadAllText(Repository.File("docs/events/examples/DailyAgendaDue.json")), JsonSerializerOptions.Web)!;
+        var sender = new FakeSender();
+        var sent = new FakeSentEmails();
+
+        for (var delivery = 0; delivery < 2; delivery++)
+            await DailyAgendaDueHandler.Handle(message, new FakeAgendas(wanted), sender, sent, TestContext.Current.CancellationToken);
+
+        Assert.Equal(count, sender.Sent.Count);
+        if (wanted)
+            Assert.Contains("14:00  Caio", sender.Sent[0].Body);
+    }
+
+    private sealed class FakeAgendas(bool wanted) : IStudioAgendas
+    {
+        public Task<StudioAgenda?> GetAsync(Guid tenantId, DateOnly date, CancellationToken ct) =>
+            Task.FromResult<StudioAgenda?>(new StudioAgenda("ana@nankora.test", "http://web.test/painel/calendario",
+                "America/Sao_Paulo", wanted, [new AgendaEntry(DateTimeOffset.Parse("2027-02-01T14:00:00-03:00"), "Caio")]));
+    }
+
+    private sealed class FakeOrderContacts(string? muted = null) : IOrderContacts
     {
         public Task<OrderContact> GetAsync(Guid tenantId, Guid orderId, CancellationToken ct) =>
             Task.FromResult(new OrderContact("Caio", "caio@exemplo.test", "Ana", "ana@nankora.test",
-                "http://web.test/meus-pedidos/1", "http://web.test/painel/orcamentos/1", 600));
+                "http://web.test/meus-pedidos/1", "http://web.test/painel/orcamentos/1", 600,
+                muted is null ? null : [muted]));
     }
 
     private sealed class FakeContacts : IBookingContacts

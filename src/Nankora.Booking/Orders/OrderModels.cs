@@ -27,7 +27,7 @@ public record Approval(decimal Price, int Minutes, string? Message, int? Session
 public record TextRequest(string? Text);
 
 public record OrderContact(string ClientName, string ClientEmail, string TattooerName, string TattooerEmail,
-    string ClientLink, string PanelLink, decimal? Price);
+    string ClientLink, string PanelLink, decimal? Price, IReadOnlyList<string> Muted);
 
 public static class OrderStatus
 {

@@ -191,6 +191,17 @@ JPG ou PNG de até 5 MB; local e aparelho saem antes de guardar. Até 60 flashes
 
 `GET /bff/password?returnUrl=…`, com sessão, leva à troca de senha do Keycloak e volta. `GET /bff/user` passa a devolver o `email`.
 
+## Preferências (ADR 0031)
+
+`GET` e `PUT /v1/studio/preferences`, só o tatuador. O `PUT` manda o conjunto inteiro (`400` sem um dos dois campos) e devolve o mesmo corpo.
+
+```json
+{ "chatEnabled": true,
+  "emails": { "newOrder": true, "proofSubmitted": true, "proofReminder": true, "changes": true, "agendaSummary": false } }
+```
+
+`GET /v1/public/{slug}` passa a devolver `chat`. Com `false`, a página não oferece o chat e `POST /v1/public/{slug}/chat` responde `404` com `type: "chat-off"`, menos para o próprio tatuador.
+
 ## Faturamento
 
 `GET /v1/studio/billing?from=2027-01-01&to=2027-01-31`, só o tatuador. As duas datas entram, no fuso do estúdio, com no máximo dois anos entre elas. Devolve `{ from, to, total, groups: [{ status, sessions, value }], clients: [{ name, sessions, total, lastSession }] }`; `status` é `aguardando`, `confirmado` ou `realizado`. O valor de cada sessão é o orçamento aprovado dividido pelo número de sessões. Falta e sessão cancelada ou expirada não entram, e o e-mail do cliente não sai.
@@ -249,7 +260,8 @@ O gateway não encaminha `/internal`. Cada serviço entra no Keycloak com o pró
 
 | Rota no Booking | Papel | Resposta |
 |---|---|---|
-| `GET /internal/v1/bookings/{bookingId}/contact?tenantId=` | `booking-internal` (Notification) | Contato para o e-mail |
+| `GET /internal/v1/bookings/{bookingId}/contact?tenantId=` | `booking-internal` (Notification) | Contato para o e-mail, com `muted` (o que o tatuador desligou) |
 | `GET /internal/v1/orders/{orderId}/contact?tenantId=` | `booking-internal` (Notification) | Contato para o e-mail |
-| `GET /internal/v1/studios/by-slug/{slug}` | `studio-knowledge` | `{ tenantId, displayName, bodyParts }` |
+| `GET /internal/v1/studios/by-slug/{slug}` | `studio-knowledge` | `{ tenantId, displayName, bodyParts, chat }` |
+| `GET /internal/v1/studios/{tenantId}/agenda?date=` | `booking-internal` (Notification) | Sessões confirmadas do dia, para o resumo |
 | `GET /internal/v1/studios/{tenantId}/knowledge` | `studio-knowledge` (Assistant) | `{ studioName, sections: [{ title, text }] }`; `404` se o estúdio não foi publicado. Sem chave Pix |
