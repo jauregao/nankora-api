@@ -31,6 +31,12 @@ test.describe('Liberação: caminho feliz', () => {
     await field(page, 'displayName').fill('Corvo Tattoo');
     await field(page, 'city').fill('Recife');
     await expect(page.getByText('Disponível')).toBeVisible();
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'logo.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpVHwAAAABJRU5ErkJggg==', 'base64'),
+    });
+    await expect(page.getByAltText('Foto ou logo do estúdio')).toBeVisible();
     await shot(page, info, 'etapa 1');
     await next(page);
     await field(page, 'minimumPrice').fill('200');
@@ -50,17 +56,17 @@ test.describe('Liberação: caminho feliz', () => {
     await expect(heading(page, 'Sinal e Pix')).toBeVisible();
     await expect(field(page, 'pixName')).toHaveValue('Marina Alves');
 
-    await field(page, 'pixKeyType').selectOption('email');
+    await page.getByRole('radio', { name: 'E-mail' }).check({ force: true });
     await field(page, 'pixKey').fill('pix@exemplo.com');
     await shot(page, info, 'etapa 3');
     await next(page);
-    await page.getByRole('checkbox', { name: 'Terça' }).check();
+    await page.getByRole('switch', { name: 'Terça' }).check();
     await shot(page, info, 'etapa 4');
     await next(page);
     await page.getByRole('button', { name: 'Usar texto modelo para antes' }).click();
     await shot(page, info, 'etapa 5');
     await next(page);
-    await page.getByRole('button', { name: 'Adicionar pergunta' }).click();
+    await page.getByRole('button', { name: '+ Adicionar pergunta' }).click();
     await page.getByLabel('Pergunta 1').fill('Dói muito?');
     await page.getByLabel('Resposta 1').fill('Depende do local.');
     await shot(page, info, 'etapa 6');
@@ -94,8 +100,7 @@ test.describe('Liberação: casos de borda', () => {
     await newStudio(page, request);
     for (const label of ['Continuar', 'Continuar', 'Continuar', 'Continuar', 'Continuar', 'Revisar']) await next(page, label);
 
-    await expect(page.getByText('Falta corrigir antes de enviar')).toBeVisible();
-    await page.getByRole('checkbox', { name: 'Conferi minha chave Pix e meus preços.' }).check();
+    await expect(page.getByText(/Faltam? \d+ (item|itens) obrigatórios? para enviar\./)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Enviar e abrir minha página' })).toBeDisabled();
     await shot(page, info, 'falta preencher');
     await page.getByRole('button', { name: 'Preencher agora' }).first().click();
@@ -146,7 +151,7 @@ test.describe('Liberação: falhas', () => {
 
     await stack.start('Booking');
     await page.getByRole('button', { name: 'Tentar de novo' }).click();
-    await expect(page.getByText('Salvo às')).toBeVisible();
+    await expect(page.getByText(/Salvo automaticamente às/)).toBeVisible();
     await page.reload();
     await next(page, 'Continuar de onde parei');
     await expect(field(page, 'city')).toHaveValue('Olinda');

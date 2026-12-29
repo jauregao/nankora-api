@@ -66,6 +66,33 @@ public class OnboardingTests(BookingApp app) : IClassFixture<BookingApp>
         Assert.NotNull(again.UpdatedAt);
     }
 
+    private static MultipartFormDataContent Image(params byte[] content) =>
+        new() { { new ByteArrayContent(content), "photo", "../foto.jpg" } };
+
+    [Fact]
+    public async Task Foto_do_estudio_so_aceita_imagem_e_so_o_dono_ve()
+    {
+        var (client, _) = await NewStudioAsync();
+        var (other, _) = await NewStudioAsync();
+        byte[] jpeg = [0xFF, 0xD8, 0xFF, 0xD9];
+
+        var empty = await client.GetAsync($"{Form}/photo", Ct);
+        var fake = await client.PutAsync($"{Form}/photo", Image("<svg/>"u8.ToArray()), Ct);
+        var saved = await client.PutAsync($"{Form}/photo", Image(jpeg), Ct);
+        var mine = await client.GetAsync($"{Form}/photo", Ct);
+        var theirs = await other.GetAsync($"{Form}/photo", Ct);
+        await client.DeleteAsync($"{Form}/photo", Ct);
+        var removed = await client.GetAsync($"{Form}/photo", Ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, empty.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, fake.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
+        Assert.Equal("image/jpeg", mine.Content.Headers.ContentType!.MediaType);
+        Assert.Equal(jpeg, await mine.Content.ReadAsByteArrayAsync(Ct));
+        Assert.Equal(HttpStatusCode.NotFound, theirs.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, removed.StatusCode);
+    }
+
     [Fact]
     public async Task Incompleto_nao_libera_e_diz_o_que_falta()
     {
