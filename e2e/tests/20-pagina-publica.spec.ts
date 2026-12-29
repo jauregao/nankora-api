@@ -66,6 +66,25 @@ test.describe('Página do tatuador montada no servidor', () => {
     }
   });
 
+  test('com o chat desligado, o HTML do servidor já vem sem a conversa', async ({ browser }) => {
+    const studio = await (await browser.newContext({ baseURL: 'http://localhost:4200', locale: 'pt-BR' })).newPage();
+    await signIn(studio);
+    const before = await (await studio.request.get('/v1/studio/preferences')).json();
+    const save = async (data: object) =>
+      expect((await studio.request.put('/v1/studio/preferences', { headers: csrf, data })).status()).toBe(200);
+
+    await save({ ...before, chatEnabled: false });
+    try {
+      const page = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
+      await page.goto(`${ana}/`);
+
+      await expect(page.getByRole('link', { name: 'Pedir orçamento' }).first()).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Conversar sobre a ideia' })).toHaveCount(0);
+    } finally {
+      await save(before);
+    }
+  });
+
   test('estúdio que não existe responde 404', async ({ page }) => {
     const response = await page.goto('http://ninguem.localhost:4200/');
 

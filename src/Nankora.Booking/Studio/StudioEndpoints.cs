@@ -12,7 +12,7 @@ namespace Nankora.Booking.Studio;
 /// <summary>O que a página pública mostra. Cidade, Instagram e cuidados vêm do formulário de liberação.</summary>
 public record PublicStudio(string Slug, string DisplayName, string? Bio, string TimeZone, IReadOnlyList<string> BodyParts,
     string? City, string? Instagram, string? CareBefore, string? WhatsApp = null, int? MinimumAge = null, IReadOnlyList<Faq>? Faq = null,
-    IReadOnlyList<string>? Policies = null, PageConfig? Page = null, string? CareAfter = null);
+    IReadOnlyList<string>? Policies = null, PageConfig? Page = null, string? CareAfter = null, bool Chat = true);
 
 public record QuoteRequest(decimal WidthCm, decimal HeightCm, string? BodyPart, bool Color, bool Shading);
 
@@ -52,6 +52,7 @@ public static class StudioEndpoints
         studio.MapPut("/price-table", PutPriceTableAsync);
         studio.MapOnboarding();
         studio.MapSettings();
+        studio.MapPreferences();
     }
 
     private static async Task<IResult> PublicStudioAsync(string slug, BookingDbContext db, CancellationToken ct)
@@ -71,7 +72,7 @@ public static class StudioEndpoints
         var faq = data?.Policies?.Faq?.Where(f => !string.IsNullOrWhiteSpace(f.Question) && !string.IsNullOrWhiteSpace(f.Answer))
             .ToList();
         return Results.Ok(new PublicStudio(tenant.Slug, tenant.DisplayName, tenant.Bio, tenant.TimeZone, parts,
-            data?.City, data?.Instagram, data?.Care?.Before, data?.WhatsApp, tenant.MinimumAge, faq ?? [], Policies(data), page, data?.Care?.After));
+            data?.City, data?.Instagram, data?.Care?.Before, data?.WhatsApp, tenant.MinimumAge, faq ?? [], Policies(data), page, data?.Care?.After, tenant.ChatEnabled));
     }
 
     /// <summary>O sinal e as regras do estúdio, em frases. A chave Pix não entra.</summary>

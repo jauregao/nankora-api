@@ -51,7 +51,15 @@ public class OrderChangedHandler
             // Mudança que este consumidor ainda não conhece: sem e-mail (ADR 0005).
             _ => null
         };
-        if (email is { } send)
+        // O que o tatuador desligou não sai; o que vai para o cliente, sempre (ADR 0031).
+        var choice = message.Change switch
+        {
+            "submitted" => "newOrder",
+            "reschedule_accepted" or "reschedule_declined" or "client_canceled" or "client_rescheduled" => "changes",
+            _ => null
+        };
+        var muted = choice is not null && order.Muted?.Contains(choice) == true;
+        if (email is { } send && !muted)
             await sender.SendAsync(new Email.Email(message.EventId, send.To, send.Subject, send.Body), ct);
 
         // O cliente também fica sabendo que o pedido chegou. Se este falhar, a nova tentativa repete o de cima.

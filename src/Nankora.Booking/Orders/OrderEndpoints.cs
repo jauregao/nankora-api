@@ -342,7 +342,8 @@ public static class OrderEndpoints
         var tenant = await db.Tenants.AsNoTracking().SingleAsync(t => t.Id == tenantId, ct);
         var web = configuration["Web:BaseUrl"];
         return Results.Ok(new OrderContact(order.ClientName, order.ClientEmail, tenant.DisplayName, tenant.Email,
-            $"{web}/meus-pedidos/{order.Id}", $"{web}/painel/orcamentos/{order.Id}", order.Price));
+            $"{web}/meus-pedidos/{order.Id}", $"{web}/painel/orcamentos/{order.Id}", order.Price,
+            Studio.EmailChoices.Of(tenant.EmailChoices).Muted()));
     }
 
     /// <summary>O estúdio do pedido, só se ele for de quem está logado.</summary>
