@@ -40,7 +40,7 @@ test.describe('Cadastro: caminho feliz', () => {
     expect(creations).toEqual([]);
     await createStudio(page);
     await expect(page.getByRole('heading', { name: 'Seu estúdio' })).toBeVisible();
-    await expect(page.getByText(`${slugOf(email)}.localhost:4200`).first()).toBeVisible();
+    await expect(page.getByLabel('Endereço da sua página')).toHaveValue(slugOf(email));
     await info.attach('painel novo', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Seu estúdio' })).toBeVisible();
