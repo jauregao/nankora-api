@@ -15,6 +15,9 @@ public class ProofSubmittedHandler
             return;
 
         var contact = await contacts.GetAsync(message.TenantId, message.BookingId, ct);
+        // O tatuador desligou este e-mail nas configurações (ADR 0031).
+        if (contact.Muted?.Contains("proofSubmitted") == true)
+            return;
         // Sem anexo: o arquivo só é aberto no painel, com login.
         await sender.SendAsync(new Email.Email(
             message.EventId,

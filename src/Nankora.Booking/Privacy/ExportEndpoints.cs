@@ -81,7 +81,8 @@ public static class ExportEndpoints
             studio = new
             {
                 tenant.Slug, tenant.DisplayName, tenant.Email, tenant.City, tenant.Bio, tenant.Instagram,
-                tenant.MinimumAge, tenant.TimeZone, tenant.PublishedAt
+                tenant.MinimumAge, tenant.TimeZone, tenant.PublishedAt, tenant.ChatEnabled,
+                emails = Studio.EmailChoices.Of(tenant.EmailChoices)
             },
             settings = Parse(settings?.Data),
             draft = Parse(draft?.Data),

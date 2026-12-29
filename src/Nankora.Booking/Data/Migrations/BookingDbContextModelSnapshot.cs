@@ -654,6 +654,10 @@ namespace Nankora.Booking.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateOnly?>("AgendaSummarySentOn")
+                        .HasColumnType("date")
+                        .HasColumnName("agenda_summary_sent_on");
+
                     b.Property<string>("Bio")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -662,6 +666,10 @@ namespace Nankora.Booking.Data.Migrations
                     b.Property<DateTimeOffset?>("BlockedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("blocked_at");
+
+                    b.Property<bool>("ChatEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("chat_enabled");
 
                     b.Property<string>("City")
                         .HasMaxLength(80)
@@ -683,6 +691,10 @@ namespace Nankora.Booking.Data.Migrations
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)")
                         .HasColumnName("email");
+
+                    b.Property<string>("EmailChoices")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("email_choices");
 
                     b.Property<string>("Instagram")
                         .HasMaxLength(30)

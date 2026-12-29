@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Nankora.Assistant;
 using Nankora.Assistant.Conversation;
 using Nankora.Assistant.Knowledge;
+using Nankora.Booking.Studio;
 
 namespace Nankora.Tests;
 
@@ -94,6 +95,33 @@ public class ConversationTests(BookingApp app) : IClassFixture<BookingApp>
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Empty(model.Requests);
+    }
+
+    [Fact]
+    public async Task Com_o_chat_desligado_so_o_dono_do_estudio_ainda_testa()
+    {
+        var model = new ScriptedModel(Say("Teste."));
+        await using var assistant = Assistant(model);
+        var ana = app.ClientFor(BookingApp.Ana);
+        Task Chat(bool on) => ana.PutAsJsonAsync("/v1/studio/preferences",
+            new Preferences(on, new EmailChoices()), Ct);
+        await Chat(false);
+        try
+        {
+            var refused = await Customer(assistant).PostAsJsonAsync("/v1/public/ana/chat", new { messages = new[] { User("Oi") } }, Ct);
+            Assert.Equal(HttpStatusCode.NotFound, refused.StatusCode);
+            Assert.Contains("chat-off", await refused.Content.ReadAsStringAsync(Ct));
+            Assert.Empty(model.Requests);
+
+            var owner = assistant.CreateClient();
+            owner.DefaultRequestHeaders.Authorization = ana.DefaultRequestHeaders.Authorization;
+            var test = await owner.PostAsJsonAsync("/v1/public/ana/chat", new { messages = new[] { User("Oi") } }, Ct);
+            Assert.Contains("Teste.", await test.Content.ReadAsStringAsync(Ct));
+        }
+        finally
+        {
+            await Chat(true);
+        }
     }
 
     [Fact]

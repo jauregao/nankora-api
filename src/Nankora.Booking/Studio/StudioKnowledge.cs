@@ -10,7 +10,7 @@ public record KnowledgeSection(string Title, string Text);
 
 public record Knowledge(string StudioName, IReadOnlyList<KnowledgeSection> Sections);
 
-public record PublishedStudio(Guid TenantId, string DisplayName, IReadOnlyList<string> BodyParts);
+public record PublishedStudio(Guid TenantId, string DisplayName, IReadOnlyList<string> BodyParts, bool Chat = true);
 
 /// <summary>
 /// O que o assistente pode saber de um estúdio. A chave Pix e o nome do recebedor ficam de fora, e telefone,
@@ -45,7 +45,7 @@ public static class StudioKnowledge
         await using var transaction = await db.BeginTenantTransactionAsync(tenant.Id, ct);
         var table = await db.PriceTables.AsNoTracking().SingleOrDefaultAsync(ct);
         return Results.Ok(new PublishedStudio(tenant.Id, PersonalData.Redact(tenant.DisplayName),
-            table?.BodyPartMultipliers.Keys.Order().ToList() ?? []));
+            table?.BodyPartMultipliers.Keys.Order().ToList() ?? [], tenant.ChatEnabled));
     }
 
     private static async Task<IResult> GetAsync(Guid tenantId, BookingDbContext db, CancellationToken ct)

@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 namespace Nankora.Notification.Email;
 
 public record BookingContact(string ClientName, string ClientEmail, string TattooerName, string TattooerEmail,
-    string ClientLink, string PanelLink, string TimeZone);
+    string ClientLink, string PanelLink, string TimeZone, IReadOnlyList<string>? Muted = null);
 
 public interface IBookingContacts
 {

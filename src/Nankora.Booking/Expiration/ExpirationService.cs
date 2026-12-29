@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Nankora.Booking.Data;
 using Nankora.Booking.Events;
 using Nankora.Booking.Orders;
+using Nankora.Booking.Studio;
 using Wolverine;
 using Wolverine.EntityFrameworkCore;
 
@@ -52,6 +53,43 @@ public class ExpirationService(
             await ExpireUnansweredAsync(tenantId, ct);
             await LapseAsync(tenantId, ct);
             await RemindAsync(tenantId, ct);
+        }
+        await SummarizeAsync(ct);
+    }
+
+    /// <summary>De manhã, a agenda do dia para quem ligou o resumo. Depois do meio-dia já não sai.</summary>
+    private async Task SummarizeAsync(CancellationToken ct)
+    {
+        var from = configuration.GetValue("Notifications:AgendaSummaryHour", 7);
+        List<Tenant> chosen;
+        await using (var scope = scopes.CreateAsyncScope())
+            chosen = await scope.ServiceProvider.GetRequiredService<BookingDbContext>()
+                .Tenants.AsNoTracking().Online().Where(t => t.EmailChoices != null).ToListAsync(ct);
+
+        foreach (var tenant in chosen.Where(t => EmailChoices.Of(t.EmailChoices).AgendaSummary))
+        {
+            var now = clock.GetUtcNow();
+            var local = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(now, tenant.TimeZone);
+            var today = DateOnly.FromDateTime(local.DateTime);
+            if (local.Hour < from || local.Hour >= 12 || tenant.AgendaSummarySentOn == today)
+                continue;
+
+            await using var scope = scopes.CreateAsyncScope();
+            var outbox = scope.ServiceProvider.GetRequiredService<IDbContextOutbox<BookingDbContext>>();
+            var db = outbox.DbContext;
+            await using var transaction = await db.BeginTenantTransactionAsync(tenant.Id, ct);
+            // Dia sem sessão não fica marcado: uma confirmada ainda de manhã entra no resumo.
+            if ((await AgendaSummary.SessionsAsync(db, tenant, today, ct)).Count == 0)
+                continue;
+            // Só uma réplica marca o dia, e só ela publica.
+            var mine = await db.Tenants
+                .Where(t => t.Id == tenant.Id && (t.AgendaSummarySentOn == null || t.AgendaSummarySentOn < today))
+                .ExecuteUpdateAsync(set => set.SetProperty(t => t.AgendaSummarySentOn, today), ct);
+            if (mine == 0)
+                continue;
+            await outbox.PublishAsync(new DailyAgendaDue(Guid.CreateVersion7(), now, tenant.Id, today),
+                new DeliveryOptions { PartitionKey = tenant.Id.ToString() });
+            await outbox.SaveChangesAndFlushMessagesAsync(ct);
         }
     }
 
