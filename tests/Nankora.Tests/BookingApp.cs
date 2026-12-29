@@ -113,6 +113,7 @@ public class BookingApp : WebApplicationFactory<BookingDbContext>, IAsyncLifetim
         builder.UseSetting("Storage:Bucket", "comprovantes");
         builder.UseSetting("STORAGE_SECRET_KEY", Password);
         builder.UseSetting("Web:BaseUrl", "http://web.test");
+        builder.UseSetting("Health:Key", Convert.ToBase64String(new byte[32]));
         builder.ConfigureTestServices(TrustTestTokens);
     }
 

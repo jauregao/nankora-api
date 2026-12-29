@@ -54,7 +54,7 @@ test.describe('Agenda nas telas: caminho feliz', () => {
 
     await studio.goto(`/painel/orcamentos/${orderId}`);
     const download = studio.waitForEvent('download');
-    await studio.getByRole('link', { name: 'Baixar o comprovante' }).click();
+    await studio.getByRole('link', { name: 'Baixar', exact: true }).click();
     expect((await download).suggestedFilename()).toBe('comprovante.pdf');
     await studio.getByRole('button', { name: 'Recusar comprovante' }).click();
     await studio.getByLabel('O que está errado').fill('A imagem está cortada.');
@@ -70,7 +70,7 @@ test.describe('Agenda nas telas: caminho feliz', () => {
 
     await studio.reload();
     await studio.getByRole('button', { name: 'Confirmar sessão' }).click();
-    await expect(studio.getByRole('heading', { name: 'Sessão confirmada' })).toBeVisible();
+    await expect(studio.getByRole('heading', { name: 'Horário confirmado' })).toBeVisible();
     await info.attach('confirmada no painel', { body: await studio.screenshot({ fullPage: true }), contentType: 'image/png' });
     await expect.poll(subjects, { timeout: 90_000 }).toContain('Sua reserva está confirmada');
 
@@ -90,9 +90,9 @@ test.describe('Agenda nas telas: casos de borda', () => {
     const other = await studio.context().newPage();
     await other.goto(`/painel/orcamentos/${orderId}`);
     await other.getByRole('button', { name: 'Confirmar sessão' }).click();
-    await expect(other.getByRole('heading', { name: 'Sessão confirmada' })).toBeVisible();
+    await expect(other.getByRole('heading', { name: 'Horário confirmado' })).toBeVisible();
     await studio.getByRole('button', { name: 'Confirmar sessão' }).click();
 
-    await expect(studio.getByRole('alert')).toContainText('já mudou de situação');
+    await expect(studio.getByRole('heading', { name: 'Este pedido já mudou' })).toBeVisible();
   });
 });

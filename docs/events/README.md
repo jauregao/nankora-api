@@ -86,7 +86,7 @@ O contexto de trace vai no cabeçalho `traceparent` (W3C), fora do corpo.
 | [`ProofRejected`](schemas/ProofRejected.schema.json) ([exemplo](examples/ProofRejected.json)) | Tatuador recusou o comprovante; reserva em Recusada. | `reasonCode` (hoje sempre `other`), `resubmitUntil` | Cliente: aviso e novo prazo; o motivo fica no pedido. |
 | [`BookingConfirmed`](schemas/BookingConfirmed.schema.json) ([exemplo](examples/BookingConfirmed.json)) | Tatuador aprovou; reserva em Confirmada. | `startsAt`, `endsAt`, `timeZone` | Cliente: confirmação. |
 | [`BookingExpired`](schemas/BookingExpired.schema.json) ([exemplo](examples/BookingExpired.json)) | Prazo de envio venceu; o horário é liberado. | `previousStatus` | Cliente: aviso de expiração. |
-| [`OrderChanged`](schemas/OrderChanged.schema.json) ([exemplo](examples/OrderChanged.json)) | Pedido de orçamento criado ou respondido (ADR 0024). Chave de partição: `orderId`. | `orderId`, `change` | Cliente e tatuador: conforme a mudança. |
+| [`OrderChanged`](schemas/OrderChanged.schema.json) ([exemplo](examples/OrderChanged.json)) | Pedido criado, respondido ou vencido, e mudanças na agenda dele (ADRs 0024 e 0027). Chave de partição: `orderId`. | `orderId`, `change` | Cliente e tatuador: conforme a mudança. |
 
 `ProofReviewReminderDue` não estava na lista aprovada: ver [ADR 0015](../adr/0015-recusa-e-lembretes.md).
 

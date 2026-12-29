@@ -55,8 +55,9 @@ public static class ScheduleEndpoints
         var now = clock.GetUtcNow();
         var zone = TimeZoneInfo.FindSystemTimeZoneById(tenant.TimeZone);
         var (first, last) = FreeSlots.Window(agenda.Schedule, zone, now);
-        var days = FreeSlots.Between(agenda.Schedule, zone, order.Minutes!.Value, now, await BusyAsync(db, now, ct), first, last);
-        return Results.Ok(new Availability(order.Minutes.Value, tenant.TimeZone, DepositOf(agenda.Deposit, order.Price!.Value), days));
+        var days = FreeSlots.Between(agenda.Schedule, zone, order.Minutes!.Value, now,
+            await Sessions.BusyAsync(db, now, null, ct), first, last);
+        return Results.Ok(new Availability(order.Minutes.Value, tenant.TimeZone, DepositOf(agenda.Deposit, order), days));
     }
 
     private static async Task<IResult> BookAsync(Guid orderId, HttpRequest http,
@@ -96,8 +97,10 @@ public static class ScheduleEndpoints
         if (tenant.SuspendedAt is not null || await AgendaOfAsync(db, ct) is not { } agenda)
             return NoAgenda();
 
+        await Sessions.LockAgendaAsync(db, tenantId, ct);
         var zone = TimeZoneInfo.FindSystemTimeZoneById(tenant.TimeZone);
-        if (!FreeSlots.Offers(agenda.Schedule, zone, order.Minutes!.Value, now, await BusyAsync(db, now, ct), startsAt))
+        if (!FreeSlots.Offers(agenda.Schedule, zone, order.Minutes!.Value, now,
+                await Sessions.BusyAsync(db, now, null, ct), startsAt))
             return SlotTaken();
 
         var endsAt = startsAt.AddMinutes(order.Minutes.Value);
@@ -106,8 +109,8 @@ public static class ScheduleEndpoints
             Id = bookingId, TenantId = tenantId, OrderId = orderId, ClientName = order.ClientName,
             ClientEmail = order.ClientEmail, StartsAt = startsAt, EndsAt = endsAt,
             BlockedUntil = endsAt.AddMinutes(agenda.Schedule.BreakMinutes ?? 0),
-            Deposit = DepositOf(agenda.Deposit, order.Price!.Value).Amount, Status = BookingStatus.Reviewing,
-            ProofDeadline = now, CreatedAt = now
+            Deposit = DepositOf(agenda.Deposit, order).Amount, Status = BookingStatus.Reviewing,
+            ProofDeadline = now, CreatedAt = now, SessionNumber = await Sessions.NextNumberAsync(db, order, ct) ?? 1
         };
         await AttachAsync(booking, proof, storage, now, ct);
         db.Bookings.Add(booking);
@@ -123,7 +126,7 @@ public static class ScheduleEndpoints
             // A garantia é a exclusion constraint (ADR 0006): o banco recusa, e a transação inteira é desfeita.
             return SlotTaken();
         }
-        return Results.Ok(OrderEndpoints.View(order, tenant, booking));
+        return Results.Ok(await OrderEndpoints.FullViewAsync(db, order, tenant, ct));
     }
 
     /// <summary>Outro comprovante para o mesmo horário, depois de uma recusa (ADR 0015).</summary>
@@ -145,7 +148,7 @@ public static class ScheduleEndpoints
         await using var transaction = await db.BeginTenantTransactionAsync(tenantId, ct);
         // Sempre a reserva antes do pedido, como na expiração e na conferência: sem isso elas podem se travar.
         var booking = await db.Bookings
-            .FromSql($"SELECT * FROM bookings WHERE order_id = {orderId} AND status <> 'Expirada' FOR UPDATE")
+            .FromSql($"SELECT * FROM bookings WHERE order_id = {orderId} AND status IN ('EmAnalise', 'Recusada') FOR UPDATE")
             .SingleOrDefaultAsync(ct);
         var order = await OrderEndpoints.LockAsync(db, orderId, ct);
         if (order is null)
@@ -157,7 +160,7 @@ public static class ScheduleEndpoints
         if (idempotencyKey is not null
             && await RepeatedAsync(db, tenantId, idempotencyKey, $"proof:{orderId}", proof.Content, booking.Id, now, ct)
                 is { } repeated)
-            return repeated ? Results.Ok(OrderEndpoints.View(order, tenant, booking)) : ReusedKey();
+            return repeated ? await ViewAsync(db, order, tenant, ct) : ReusedKey();
 
         if (booking.Status != BookingStatus.Rejected || booking.ProofDeadline <= now)
             return Conflict("Este pedido não está esperando comprovante.");
@@ -169,7 +172,7 @@ public static class ScheduleEndpoints
         order.UpdatedAt = now;
         await PublishSubmittedAsync(outbox, booking, now);
         await outbox.SaveChangesAndFlushMessagesAsync(ct);
-        return Results.Ok(OrderEndpoints.View(order, tenant, booking));
+        return Results.Ok(await OrderEndpoints.FullViewAsync(db, order, tenant, ct));
     }
 
     private static async Task<IResult> ProofAsync(Guid orderId, ClaimsPrincipal user, BookingDbContext db,
@@ -179,20 +182,14 @@ public static class ScheduleEndpoints
             return Results.NotFound();
 
         await using var transaction = await db.BeginTenantTransactionAsync(tenantId, ct);
-        var booking = await LatestAsync(db, orderId, ct);
+        var booking = Sessions.Current(await db.Bookings.AsNoTracking().Where(b => b.OrderId == orderId).ToListAsync(ct));
         return booking?.ProofKey is null ? Results.NotFound() : await ProofEndpoints.FileAsync(booking, storage, http, ct);
     }
 
-    /// <summary>A reserva que vale para o pedido: a viva, se houver.</summary>
-    internal static Task<Data.Booking?> LatestAsync(BookingDbContext db, Guid orderId, CancellationToken ct) =>
-        db.Bookings.AsNoTracking()
-            .Where(b => b.OrderId == orderId && b.Status != BookingStatus.Expired)
-            .SingleOrDefaultAsync(ct);
-
     private static async Task<IResult> ViewAsync(BookingDbContext db, Order order, Tenant tenant, CancellationToken ct) =>
-        Results.Ok(OrderEndpoints.View(order, tenant, await LatestAsync(db, order.Id, ct)));
+        Results.Ok(await OrderEndpoints.FullViewAsync(db, order, tenant, ct));
 
-    private static async Task<(DraftSchedule Schedule, DraftDeposit Deposit)?> AgendaOfAsync(BookingDbContext db,
+    internal static async Task<(DraftSchedule Schedule, DraftDeposit Deposit)?> AgendaOfAsync(BookingDbContext db,
         CancellationToken ct)
     {
         var json = await db.StudioSettings.AsNoTracking().Select(s => s.Data).SingleOrDefaultAsync(ct);
@@ -200,20 +197,15 @@ public static class ScheduleEndpoints
         return data is { Schedule: { } schedule, Deposit: { Value: not null } deposit } ? (schedule, deposit) : null;
     }
 
-    private static DepositInfo DepositOf(DraftDeposit deposit, decimal price)
+    /// <summary>O sinal é por sessão: o preço combinado se divide entre elas.</summary>
+    private static DepositInfo DepositOf(DraftDeposit deposit, Order order)
     {
+        var price = Math.Round(order.Price!.Value / order.Sessions, 2, MidpointRounding.AwayFromZero);
         var amount = deposit.Type == "percent"
             ? Math.Round(price * deposit.Value!.Value / 100, 2, MidpointRounding.AwayFromZero)
             : Math.Min(deposit.Value!.Value, price);
         return new(amount, deposit.PixKeyType!, deposit.PixKey!.Trim(), deposit.PixName!.Trim());
     }
-
-    /// <summary>Os horários tomados no estúdio da transação.</summary>
-    private static async Task<List<Busy>> BusyAsync(BookingDbContext db, DateTimeOffset now, CancellationToken ct) =>
-        await db.Bookings.AsNoTracking()
-            .Where(b => b.Status != BookingStatus.Expired && b.BlockedUntil > now)
-            .Select(b => new Busy(b.StartsAt, b.BlockedUntil))
-            .ToListAsync(ct);
 
     /// <summary>Nulo se a chave é nova; senão, se o pedido repetido é o mesmo da primeira vez.</summary>
     private static async Task<bool?> RepeatedAsync(BookingDbContext db, Guid tenantId, string key, string what,
@@ -258,7 +250,7 @@ public static class ScheduleEndpoints
             new ProofSubmitted(Guid.CreateVersion7(), now, booking.TenantId, booking.Id, booking.ProofAttempts),
             new DeliveryOptions { PartitionKey = booking.Id.ToString() });
 
-    private static bool IsTakenSlot(Exception? e)
+    internal static bool IsTakenSlot(Exception? e)
     {
         // Sob disputa, o PostgreSQL pode acusar deadlock em vez de violação: quem perde é este pedido.
         for (; e is not null; e = e.InnerException)
@@ -270,9 +262,9 @@ public static class ScheduleEndpoints
 
     private static IResult Conflict(string message) => Results.Problem(message, statusCode: StatusCodes.Status409Conflict);
 
-    private static IResult SlotTaken() => Conflict("Esse horário não está mais disponível. Escolha outro.");
+    internal static IResult SlotTaken() => Conflict("Esse horário não está mais disponível. Escolha outro.");
 
-    private static IResult NoAgenda() => Conflict("O estúdio não está marcando horários pelo site agora.");
+    internal static IResult NoAgenda() => Conflict("O estúdio não está marcando horários pelo site agora.");
 
     private static IResult ReusedKey() => Results.Problem("Esta Idempotency-Key já foi usada com outros dados.",
         statusCode: StatusCodes.Status422UnprocessableEntity);

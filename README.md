@@ -2,7 +2,7 @@
 
 Back-end da Nankora. O front-end fica no repositório [nankora-web](https://github.com/jauregao/nankora-web).
 
-> **Estado atual:** a fundação, o orçamento e o formulário de liberação estão prontos: o tatuador novo preenche o estúdio, para quando quiser, e a página só vai ao ar no envio. O cliente vê a página pública do tatuador, recebe a faixa de preço e manda um pedido com fotos pela própria conta; o tatuador aprova o valor, pergunta ou recusa (ADR 0024). No pedido aprovado, o cliente escolhe um dos horários livres e manda o comprovante do sinal no mesmo envio (ADR 0026). A agenda recusa horários sobrepostos e o reenvio com `Idempotency-Key` não duplica a reserva. O tatuador confirma ou recusa, e o cliente é avisado; recusado, ele pode mandar outro. Sem resposta, o tatuador recebe até 3 lembretes, um a cada 4 horas. O Booking publica os eventos pelo outbox e o Notification envia os e-mails. Orçamento, envio do comprovante, validação e preços têm tela no nankora-web. O assistente já indexa o que cada estúdio publicou e busca os trechos de um estúdio por vez; o cliente, com conta, conversa com ele em `/pedir/<slug>/chat`, e a conversa termina num resumo da ideia, que preenche o pedido. O piloto do MVP 1 é por convite: só e-mail liberado pela administração cria estúdio (ADR 0023). O diagrama abaixo é a arquitetura alvo.
+> **Estado atual:** a fundação, o orçamento e o formulário de liberação estão prontos: o tatuador novo preenche o estúdio, para quando quiser, e a página só vai ao ar no envio. O cliente vê a página pública do tatuador, recebe a faixa de preço e manda um pedido com fotos pela própria conta; o tatuador aprova o valor, pergunta ou recusa (ADR 0024). No pedido aprovado, o cliente escolhe um dos horários livres e manda o comprovante do sinal no mesmo envio (ADR 0026). A agenda recusa horários sobrepostos e o reenvio com `Idempotency-Key` não duplica a reserva. O tatuador confirma ou recusa, e o cliente é avisado; recusado, ele pode mandar outro. Sem resposta, o tatuador recebe até 3 lembretes, um a cada 4 horas. O Booking publica os eventos pelo outbox e o Notification envia os e-mails. Orçamento, envio do comprovante, validação e preços têm tela no nankora-web. O assistente já indexa o que cada estúdio publicou e busca os trechos de um estúdio por vez; o cliente, com conta, conversa com ele em `/pedir/<slug>/chat`, e a conversa termina num resumo da ideia, que preenche o pedido. No painel, o tatuador vê o dia e o calendário, remarca, cancela, conclui, bloqueia horários, divide um projeto em várias sessões e lê a ficha de saúde que o cliente preenche (ADR 0027). O piloto do MVP 1 é por convite: só e-mail liberado pela administração cria estúdio (ADR 0023). O diagrama abaixo é a arquitetura alvo.
 
 ## Objetivo
 
@@ -161,6 +161,8 @@ Para usar pelas telas, rode o [nankora-web](https://github.com/jauregao/nankora-
 | `/v1/orders`, `/v1/studio/orders` | Pedido de orçamento, do lado do cliente e do tatuador ([contrato](docs/api/README.md)) |
 | `GET /v1/studio/assistant/conversations` | Tatuador. Conversas dos clientes nos últimos 30 dias |
 | `GET /v1/orders/{id}/availability`, `POST .../booking`, `POST .../proof` | Cliente dono do pedido: horários livres, marcar com o comprovante e reenviar ([contrato](docs/api/README.md)) |
+| `/v1/studio/home`, `/calendar`, `/slots`, `/sessions`, `/blocks` | Tatuador: o dia, o mês e as ações da agenda ([contrato](docs/api/README.md)) |
+| `/v1/orders/{id}/health`, `/v1/studio/orders/{id}/health` | Ficha de saúde: o cliente escreve, o estúdio lê |
 | `POST /v1/bookings/{id}/approve`, `/reject` | Tatuador logado. `reject` pede `{ text }`. O cliente tem 24 horas para reenviar |
 | `GET /v1/bookings/{id}/proof` | Tatuador logado: baixa o comprovante de uma reserva sua |
 | `GET`, `PUT /v1/studio/onboarding`, `POST .../submit` | Tatuador logado: formulário de liberação. Detalhes no [contrato](docs/api/README.md) |
@@ -229,6 +231,7 @@ Os bancos ficam na mesma instância PostgreSQL. Todos os serviços enviarão tra
 | Modelo atrás de `IChatClient` | Trocar de provedor sem mexer nas regras; telemetria sem o texto | [0018](docs/adr/0018-assistente-com-gemini.md) |
 | Limite por IP, teto diário e CAPTCHA no chat; conversas guardadas por 30 dias | A cota do modelo é de todos os estúdios, e o tatuador precisa ver o que o assistente respondeu | [0022](docs/adr/0022-protecao-do-chat.md) |
 | Chat sem conversa no servidor, com o resumo por ferramenta e sem preço | O preço sai do tatuador no orçamento; nada do cliente é guardado antes do pedido | [0021](docs/adr/0021-conversa-do-cliente.md) |
+| Ficha de saúde cifrada com a chave fora do banco, e cada leitura registrada | É dado sensível; fora do Development, a chave vem de `Health__Key` (`openssl rand -base64 32`) | [0027](docs/adr/0027-sessoes-agenda-e-ficha.md) |
 | Conteúdo do estúdio buscado pela API, indexado com o tenant em cada trecho | Nada de texto no Kafka, chave Pix fora do modelo e um estúdio nunca vê o de outro | [0020](docs/adr/0020-base-de-conhecimento.md) |
 | Docker Compose numa VPS | Menos operação; Kubernetes fica para depois | [0010](docs/adr/0010-hospedagem-e-recuperacao.md) |
 
