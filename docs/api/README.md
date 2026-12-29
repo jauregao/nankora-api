@@ -96,7 +96,7 @@ Obrigatórios para enviar: `displayName`, `city`, `slug`, `minimumAge` (18 ou ma
 
 Do cliente, com sessão e e-mail confirmado. Só os próprios pedidos; os dos outros respondem `404`.
 
-- `POST /v1/orders/{slug}` (`multipart/form-data`, `Idempotency-Key` opcional): campo `data` com o JSON `clientName`, `idea`, `bodyPart`, `widthCm`, `heightCm`, `color`, `shading`, `adultConfirmed`; até 3 arquivos em `photos`, JPG ou PNG de até 5 MB. `201`; `409` com 5 pedidos abertos no estúdio. O e-mail vem da conta.
+- `POST /v1/orders/{slug}` (`multipart/form-data`, `Idempotency-Key` opcional): campo `data` com o JSON `clientName` (nome civil), `socialName` (opcional), `phone`, `birthDate` (`2000-01-31`), `idea`, `bodyPart`, `widthCm`, `heightCm`, `color`, `shading`; até 3 arquivos em `photos`, JPG ou PNG de até 5 MB. `201`; `409` com 5 pedidos abertos no estúdio. O e-mail vem da conta. `400` se a idade não atingir o mínimo do estúdio.
 - `GET /v1/orders` e `GET /v1/orders/{id}`.
 - `POST /v1/orders/{id}/reply` (`multipart`: `text` e `photos`): só em `InfoPedida`; volta a `Enviado`.
 - `GET /v1/orders/{id}/photos/{n}`.
@@ -109,6 +109,8 @@ Do tatuador, só do próprio estúdio.
 - `POST .../{id}/ask` `{ text }` e `POST .../{id}/reject` `{ text }`.
 
 Transição que não vale mais responde `409`.
+
+`clientName` é o nome social, se houver. `legalName` (o civil, só quando difere) vem sempre para o cliente e, para o estúdio, só com comprovante em análise (ADR 0029). `phone` e `birthDate` vêm nos dois.
 
 Cada pedido traz `bookBy` (até quando marcar, só em `Aprovado`) e `booking`, nulo ou `{ id, status, startsAt, endsAt, deposit, proofDeadline, rejectionNote }`, com `status` `EmAnalise`, `Confirmada` ou `Recusada`. As horas vêm no fuso do estúdio.
 
@@ -143,16 +145,14 @@ Do tatuador, só do próprio estúdio. As horas vêm no fuso do estúdio; as env
 | `POST /v1/studio/orders/{id}/sessions` | `{ startsAt }`: marca a próxima sessão de um projeto |
 | `POST /v1/studio/blocks` | `{ from, to, fromTime?, toTime?, note? }`, até 90 dias. `409` se houver sessão no período |
 | `DELETE /v1/studio/blocks/{id}` | Desbloqueia |
-| `GET /v1/studio/orders/{id}/health` | Ficha de saúde; cada leitura fica registrada |
 
 Do cliente, só no próprio pedido.
 
 | Rota | Para quê |
 |---|---|
 | `POST /v1/orders/{id}/reschedule` | `{ accept }`: aceita o horário proposto ou fica com o atual |
-| `GET` `PUT` `DELETE /v1/orders/{id}/health` | `{ allergy, diabetes, keloid, anticoagulant, pregnancy, notes, accepted }`. Só depois do orçamento aprovado |
 
-Cada pedido traz também `sessions`, `history` (as sessões), `hasHealth` e `released` (o prazo do comprovante passou, o horário foi liberado e o cliente ainda não marcou outro).
+Cada pedido traz também `sessions`, `history` (as sessões) e `released` (o prazo do comprovante passou, o horário foi liberado e o cliente ainda não marcou outro).
 
 ## O que o cliente muda no pedido
 

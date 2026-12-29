@@ -126,7 +126,7 @@ public static class ScheduleEndpoints
             // A garantia é a exclusion constraint (ADR 0006): o banco recusa, e a transação inteira é desfeita.
             return SlotTaken();
         }
-        return Results.Ok(await OrderEndpoints.FullViewAsync(db, order, tenant, ct));
+        return Results.Ok(await OrderEndpoints.FullViewAsync(db, order, tenant, ct, forClient: true));
     }
 
     /// <summary>Outro comprovante para o mesmo horário, depois de uma recusa (ADR 0015).</summary>
@@ -172,7 +172,7 @@ public static class ScheduleEndpoints
         order.UpdatedAt = now;
         await PublishSubmittedAsync(outbox, booking, now);
         await outbox.SaveChangesAndFlushMessagesAsync(ct);
-        return Results.Ok(await OrderEndpoints.FullViewAsync(db, order, tenant, ct));
+        return Results.Ok(await OrderEndpoints.FullViewAsync(db, order, tenant, ct, forClient: true));
     }
 
     private static async Task<IResult> ProofAsync(Guid orderId, ClaimsPrincipal user, BookingDbContext db,
@@ -187,7 +187,7 @@ public static class ScheduleEndpoints
     }
 
     private static async Task<IResult> ViewAsync(BookingDbContext db, Order order, Tenant tenant, CancellationToken ct) =>
-        Results.Ok(await OrderEndpoints.FullViewAsync(db, order, tenant, ct));
+        Results.Ok(await OrderEndpoints.FullViewAsync(db, order, tenant, ct, forClient: true));
 
     internal static async Task<(DraftSchedule Schedule, DraftDeposit Deposit)?> AgendaOfAsync(BookingDbContext db,
         CancellationToken ct)

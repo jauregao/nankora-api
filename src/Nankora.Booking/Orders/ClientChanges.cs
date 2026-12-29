@@ -163,6 +163,6 @@ public static partial class SessionEndpoints
     private static async Task<IResult> ViewAsync(BookingDbContext db, Order order, Guid tenantId, CancellationToken ct)
     {
         var tenant = await db.Tenants.AsNoTracking().SingleAsync(t => t.Id == tenantId, ct);
-        return Results.Ok(await OrderEndpoints.FullViewAsync(db, order, tenant, ct));
+        return Results.Ok(await OrderEndpoints.FullViewAsync(db, order, tenant, ct, forClient: true));
     }
 }

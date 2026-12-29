@@ -15,7 +15,7 @@ public class OrderTests(BookingApp app) : IClassFixture<BookingApp>
     private static object Data(string idea = "Serpente no braço", bool adult = true, decimal width = 10) => new
     {
         clientName = "Caio Nunes", idea, bodyPart = "braco", widthCm = width, heightCm = 15,
-        color = false, shading = false, adultConfirmed = adult
+        color = false, shading = false, phone = "(19) 99999-0000", birthDate = adult ? "1995-04-12" : "2015-04-12"
     };
 
     private HttpClient Client(string? id = null, bool verified = true)

@@ -139,25 +139,6 @@ public class AgendaBlock
     public string? Note { get; set; }
 }
 
-/// <summary>Ficha de saúde de um pedido. O conteúdo é gravado cifrado (ADR 0027).</summary>
-public class HealthRecord
-{
-    public Guid OrderId { get; set; }
-    public Guid TenantId { get; set; }
-    public required byte[] Data { get; set; }
-    public DateTimeOffset AcceptedAt { get; set; }
-}
-
-/// <summary>Cada vez que o estúdio abre uma ficha.</summary>
-public class HealthAccess
-{
-    public Guid Id { get; set; }
-    public Guid TenantId { get; set; }
-    public Guid OrderId { get; set; }
-    public required string UserId { get; set; }
-    public DateTimeOffset At { get; set; }
-}
-
 /// <summary>Pedido de orçamento (ADR 0024).</summary>
 public class Order
 {
@@ -165,7 +146,12 @@ public class Order
     public Guid TenantId { get; set; }
     /// <summary>A claim <c>sub</c> de quem pediu.</summary>
     public required string UserId { get; set; }
+    /// <summary>Como a pessoa é chamada: o nome social, se informado.</summary>
     public required string ClientName { get; set; }
+    /// <summary>Nome civil, só quando difere do de cima; serve para conferir o comprovante (ADR 0029).</summary>
+    public string? LegalName { get; set; }
+    public string? Phone { get; set; }
+    public DateOnly? BirthDate { get; set; }
     public required string ClientEmail { get; set; }
     public required string Idea { get; set; }
     public required string BodyPart { get; set; }
@@ -240,8 +226,6 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<ClientOrder> ClientOrders => Set<ClientOrder>();
     public DbSet<AgendaBlock> AgendaBlocks => Set<AgendaBlock>();
-    public DbSet<HealthRecord> HealthRecords => Set<HealthRecord>();
-    public DbSet<HealthAccess> HealthAccesses => Set<HealthAccess>();
 
     /// <summary>
     /// Toma a chave para este pedido, dentro da transação dele. Falso se outro pedido já a tem; se o outro ainda
@@ -392,6 +376,9 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
             order.Property(o => o.TenantId).HasColumnName("tenant_id");
             order.Property(o => o.UserId).HasColumnName("user_id").HasMaxLength(64);
             order.Property(o => o.ClientName).HasColumnName("client_name").HasMaxLength(120);
+            order.Property(o => o.LegalName).HasColumnName("legal_name").HasMaxLength(120);
+            order.Property(o => o.Phone).HasColumnName("phone").HasMaxLength(20);
+            order.Property(o => o.BirthDate).HasColumnName("birth_date");
             order.Property(o => o.ClientEmail).HasColumnName("client_email").HasMaxLength(254);
             order.Property(o => o.Idea).HasColumnName("idea").HasMaxLength(1000);
             order.Property(o => o.BodyPart).HasColumnName("body_part").HasMaxLength(20);
@@ -441,28 +428,6 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
             block.Property(b => b.Note).HasColumnName("note").HasMaxLength(120);
             block.HasOne<Tenant>().WithMany().HasForeignKey(b => b.TenantId);
             block.HasIndex(b => new { b.TenantId, b.StartsAt });
-        });
-
-        model.Entity<HealthRecord>(record =>
-        {
-            record.ToTable("health_records");
-            record.HasKey(r => r.OrderId);
-            record.Property(r => r.OrderId).HasColumnName("order_id");
-            record.Property(r => r.TenantId).HasColumnName("tenant_id");
-            record.Property(r => r.Data).HasColumnName("data");
-            record.Property(r => r.AcceptedAt).HasColumnName("accepted_at");
-            record.HasOne<Order>().WithOne().HasForeignKey<HealthRecord>(r => r.OrderId);
-        });
-
-        model.Entity<HealthAccess>(access =>
-        {
-            access.ToTable("health_accesses");
-            access.Property(a => a.Id).HasColumnName("id");
-            access.Property(a => a.TenantId).HasColumnName("tenant_id");
-            access.Property(a => a.OrderId).HasColumnName("order_id");
-            access.Property(a => a.UserId).HasColumnName("user_id").HasMaxLength(64);
-            access.Property(a => a.At).HasColumnName("at");
-            access.HasOne<Order>().WithMany().HasForeignKey(a => a.OrderId);
         });
 
         model.Entity<ShowcaseItem>(item =>

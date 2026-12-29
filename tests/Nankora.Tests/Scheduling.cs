@@ -36,7 +36,7 @@ internal static class Scheduling
                 new StringContent(JsonSerializer.Serialize(new
                 {
                     clientName = "Caio Nunes", idea = "Serpente no braço", bodyPart = "braco", widthCm = 10,
-                    heightCm = 15, color = false, shading = false, adultConfirmed = true
+                    heightCm = 15, color = false, shading = false, phone = "(19) 99999-0000", birthDate = "1995-04-12"
                 })), "data"
             }
         };
