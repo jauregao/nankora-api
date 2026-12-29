@@ -1,13 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
 using Nankora.Booking.Expiration;
-using Nankora.Booking.Health;
 using Nankora.Booking.Orders;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Nankora.Tests;
 
-/// <summary>O painel do tatuador: sessões, calendário, bloqueios, Início e ficha de saúde (ADR 0027).</summary>
+/// <summary>O painel do tatuador: sessões, calendário, bloqueios e Início (ADR 0027).</summary>
 public class PanelTests(BookingApp app) : IClassFixture<BookingApp>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -203,39 +202,13 @@ public class PanelTests(BookingApp app) : IClassFixture<BookingApp>
     }
 
     [Fact]
-    public async Task Ficha_de_saude_e_cifrada_so_do_estudio_e_registra_a_abertura()
-    {
-        var (customer, order) = await Confirmed();
-        var url = $"/v1/orders/{order.Id}/health";
-        var form = new HealthForm(false, false, true, false, false, "Queloide no ombro", true);
-
-        Assert.Equal(HttpStatusCode.BadRequest,
-            (await customer.PutAsJsonAsync(url, form with { Accepted = false }, Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await customer.PutAsJsonAsync(url, form, Ct)).StatusCode);
-        Assert.True((await Order(customer, order.Id)).HasHealth);
-        var stored = (byte[])(await app.Sql($"SELECT data FROM health_records WHERE order_id = '{order.Id}'"))!;
-        Assert.DoesNotContain("Queloide", System.Text.Encoding.UTF8.GetString(stored));
-
-        Assert.Equal(HttpStatusCode.NotFound, (await app.Customer().GetAsync(url, Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound,
-            (await app.ClientFor(BookingApp.Bruno).GetAsync($"/v1/studio/orders/{order.Id}/health", Ct)).StatusCode);
-        var seen = (await Studio.GetFromJsonAsync<HealthView>($"/v1/studio/orders/{order.Id}/health", Ct))!;
-        Assert.Equal((true, "Queloide no ombro"), (seen.Keloid, seen.Notes));
-        Assert.Equal(1L, await app.Sql($"SELECT count(*) FROM health_accesses WHERE order_id = '{order.Id}'"));
-
-        Assert.Equal(HttpStatusCode.NoContent, (await customer.DeleteAsync(url, Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound,
-            (await Studio.GetAsync($"/v1/studio/orders/{order.Id}/health", Ct)).StatusCode);
-    }
-
-    [Fact]
     public async Task Inicio_mostra_o_que_espera_e_o_pedido_sem_resposta_expira()
     {
         var (customer, waiting) = await app.Reserve();
         var form = new MultipartFormDataContent
         {
             {
-                new StringContent("""{"clientName":"Bia","idea":"Flash de cobra","bodyPart":"braco","widthCm":10,"heightCm":10,"color":false,"shading":false,"adultConfirmed":true}"""),
+                new StringContent("""{"clientName":"Bia","idea":"Flash de cobra","bodyPart":"braco","widthCm":10,"heightCm":10,"color":false,"shading":false,"phone":"19999990000","birthDate":"1995-04-12"}"""),
                 "data"
             }
         };

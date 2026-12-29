@@ -3,7 +3,7 @@ import { book, createOrder, csrf, freeSlots, newClient, review } from '../suppor
 import { emailsTo } from '../support/api.ts';
 import { env, expect, test } from '../support/stack.ts';
 
-// Painel do tatuador (ADR 0027): agenda, remarcar, cancelar, bloquear e ficha de saúde.
+// Painel do tatuador (ADR 0027): agenda, remarcar, cancelar, bloquear e nome social.
 const browserOptions = { baseURL: 'http://localhost:4200', locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' };
 test.use(browserOptions);
 
@@ -54,13 +54,13 @@ async function freeDay(studio: Page, after: string): Promise<string> {
 }
 
 test.describe('Painel: caminho feliz', () => {
-  test('ficha de saúde, remarcação aceita pelo cliente e cancelamento', async ({ browser }, info) => {
+  test('nome social, remarcação aceita pelo cliente e cancelamento', async ({ browser }, info) => {
     test.setTimeout(240_000);
     const client = await newClient(browser);
     const studio = await (await browser.newContext(browserOptions)).newPage();
     await signIn(studio);
     const name = `Rita ${Date.now()}`;
-    const order = await (await createOrder(client, {}, { clientName: name })).json();
+    const order = await (await createOrder(client, {}, { clientName: 'Rui Civil', socialName: name })).json();
     const orderId: string = order.id;
     const approved = await studio.request.post(`/v1/studio/orders/${orderId}/approve`, {
       headers: csrf,
@@ -69,20 +69,16 @@ test.describe('Painel: caminho feliz', () => {
     expect(approved.status()).toBe(200);
     const [startsAt] = await freeSlots(client, orderId);
     const booking = await (await book(client, orderId, startsAt)).json();
+    // O nome civil só aparece ao estúdio enquanto há comprovante para conferir.
+    await studio.goto(`/painel/orcamentos/${orderId}`);
+    await expect(studio.getByText('Nome no comprovante: Rui Civil')).toBeVisible();
+    await info.attach('conferência com nome social', { body: await studio.screenshot({ fullPage: true }), contentType: 'image/png' });
     expect((await review(studio, booking.booking.id, 'approve')).status()).toBe(200);
+    await studio.reload();
+    await expect(studio.getByText(name).first()).toBeVisible();
+    await expect(studio.getByText('Rui Civil')).toHaveCount(0);
     const page = client.page;
     const subjects = () => emailsTo(page.request, client.email).then((all) => all.map((m) => m.Subject));
-
-    await page.goto(`http://localhost:4200/meus-pedidos/${orderId}/saude`);
-    await page.getByLabel('Queloide').check();
-    await page.getByLabel(/As respostas são verdadeiras/).check();
-    await page.getByRole('button', { name: 'Enviar ficha' }).click();
-    await expect(page.getByRole('status')).toContainText('Ficha enviada');
-
-    await studio.goto(`/painel/orcamentos/${orderId}`);
-    await studio.getByRole('link', { name: 'Ver ficha de saúde' }).click();
-    await expect(studio.getByText('Atenção: tendência a queloide')).toBeVisible();
-    await info.attach('ficha no painel', { body: await studio.screenshot({ fullPage: true }), contentType: 'image/png' });
 
     await openDay(studio, startsAt, name);
     await studio.getByRole('button', { name: 'Remarcar' }).click();
@@ -221,9 +217,9 @@ test.describe('Painel: caminho feliz', () => {
 });
 
 test.describe('Painel: segurança', () => {
-  test('sem sessão, o painel e a ficha respondem 401', async ({ request }) => {
+  test('sem sessão, o painel responde 401', async ({ request }) => {
     const id = '00000000-0000-0000-0000-000000000001';
-    for (const path of ['/v1/studio/home', '/v1/studio/calendar?month=2027-01', `/v1/studio/orders/${id}/health`, `/v1/orders/${id}/health`])
+    for (const path of ['/v1/studio/home', '/v1/studio/calendar?month=2027-01', `/v1/studio/orders/${id}`])
       expect((await request.get(path)).status()).toBe(401);
   });
 });

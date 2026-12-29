@@ -162,7 +162,6 @@ Para usar pelas telas, rode o [nankora-web](https://github.com/jauregao/nankora-
 | `GET /v1/studio/assistant/conversations` | Tatuador. Conversas dos clientes nos últimos 30 dias |
 | `GET /v1/orders/{id}/availability`, `POST .../booking`, `POST .../proof` | Cliente dono do pedido: horários livres, marcar com o comprovante e reenviar ([contrato](docs/api/README.md)) |
 | `/v1/studio/home`, `/calendar`, `/slots`, `/sessions`, `/blocks` | Tatuador: o dia, o mês e as ações da agenda ([contrato](docs/api/README.md)) |
-| `/v1/orders/{id}/health`, `/v1/studio/orders/{id}/health` | Ficha de saúde: o cliente escreve, o estúdio lê |
 | `POST /v1/bookings/{id}/approve`, `/reject` | Tatuador logado. `reject` pede `{ text }`. O cliente tem 24 horas para reenviar |
 | `GET /v1/bookings/{id}/proof` | Tatuador logado: baixa o comprovante de uma reserva sua |
 | `GET`, `PUT /v1/studio/onboarding`, `POST .../submit` | Tatuador logado: formulário de liberação. Detalhes no [contrato](docs/api/README.md) |
@@ -231,9 +230,9 @@ Os bancos ficam na mesma instância PostgreSQL. Todos os serviços enviarão tra
 | Modelo atrás de `IChatClient` | Trocar de provedor sem mexer nas regras; telemetria sem o texto | [0018](docs/adr/0018-assistente-com-gemini.md) |
 | Limite por IP, teto diário e CAPTCHA no chat; conversas guardadas por 30 dias | A cota do modelo é de todos os estúdios, e o tatuador precisa ver o que o assistente respondeu | [0022](docs/adr/0022-protecao-do-chat.md) |
 | Chat sem conversa no servidor, com o resumo por ferramenta e sem preço | O preço sai do tatuador no orçamento; nada do cliente é guardado antes do pedido | [0021](docs/adr/0021-conversa-do-cliente.md) |
-| Ficha de saúde cifrada com a chave fora do banco, e cada leitura registrada | É dado sensível; fora do Development, a chave vem de `Health__Key` (`openssl rand -base64 32`) | [0027](docs/adr/0027-sessoes-agenda-e-ficha.md) |
 | Conteúdo do estúdio buscado pela API, indexado com o tenant em cada trecho | Nada de texto no Kafka, chave Pix fora do modelo e um estúdio nunca vê o de outro | [0020](docs/adr/0020-base-de-conhecimento.md) |
 | Docker Compose numa VPS | Menos operação; Kubernetes fica para depois | [0010](docs/adr/0010-hospedagem-e-recuperacao.md) |
+| Sem dado de saúde: ficha e termo em papel; o nome civil só aparece ao estúdio na conferência do comprovante | Menos dado sensível para guardar e proteger | [0029](docs/adr/0029-sem-dado-de-saude-e-cadastro-do-cliente.md) |
 
 ## Documentação
 

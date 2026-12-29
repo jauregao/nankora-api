@@ -186,62 +186,6 @@ namespace Nankora.Booking.Data.Migrations
                     b.ToTable("client_orders", (string)null);
                 });
 
-            modelBuilder.Entity("Nankora.Booking.Data.HealthAccess", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<DateTimeOffset>("At")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("at");
-
-                    b.Property<Guid>("OrderId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("order_id");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("user_id");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("OrderId");
-
-                    b.ToTable("health_accesses", (string)null);
-                });
-
-            modelBuilder.Entity("Nankora.Booking.Data.HealthRecord", b =>
-                {
-                    b.Property<Guid>("OrderId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("order_id");
-
-                    b.Property<DateTimeOffset>("AcceptedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("accepted_at");
-
-                    b.Property<byte[]>("Data")
-                        .IsRequired()
-                        .HasColumnType("bytea")
-                        .HasColumnName("data");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.HasKey("OrderId");
-
-                    b.ToTable("health_records", (string)null);
-                });
-
             modelBuilder.Entity("Nankora.Booking.Data.IdempotencyKey", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -278,6 +222,10 @@ namespace Nankora.Booking.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<DateOnly?>("BirthDate")
+                        .HasColumnType("date")
+                        .HasColumnName("birth_date");
 
                     b.Property<string>("BodyPart")
                         .IsRequired()
@@ -320,6 +268,11 @@ namespace Nankora.Booking.Data.Migrations
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("idea");
 
+                    b.Property<string>("LegalName")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("legal_name");
+
                     b.Property<decimal>("MaxPrice")
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)")
@@ -343,6 +296,11 @@ namespace Nankora.Booking.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("note");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("phone");
 
                     b.Property<string>("Photos")
                         .IsRequired()
@@ -801,24 +759,6 @@ namespace Nankora.Booking.Data.Migrations
                     b.HasOne("Nankora.Booking.Data.Order", null)
                         .WithMany()
                         .HasForeignKey("OrderId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Nankora.Booking.Data.HealthAccess", b =>
-                {
-                    b.HasOne("Nankora.Booking.Data.Order", null)
-                        .WithMany()
-                        .HasForeignKey("OrderId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Nankora.Booking.Data.HealthRecord", b =>
-                {
-                    b.HasOne("Nankora.Booking.Data.Order", null)
-                        .WithOne()
-                        .HasForeignKey("Nankora.Booking.Data.HealthRecord", "OrderId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

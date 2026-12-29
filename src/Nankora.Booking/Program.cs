@@ -3,7 +3,6 @@ using Nankora.Booking.Data;
 using Nankora.Booking.Endpoints;
 using Nankora.Booking.Events;
 using Nankora.Booking.Expiration;
-using Nankora.Booking.Health;
 using Nankora.Booking.Orders;
 using Nankora.Booking.Proofs;
 using Nankora.Booking.Studio;
@@ -61,7 +60,6 @@ builder.Services.AddAuthorizationBuilder()
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ProofStorage>();
-builder.Services.AddSingleton<HealthCipher>();
 builder.Services.AddSingleton<ExpirationService>();
 builder.Services.AddHostedService(services => services.GetRequiredService<ExpirationService>());
 builder.Services.AddHealthChecks().AddDbContextCheck<BookingDbContext>();
@@ -97,7 +95,6 @@ app.MapPanelEndpoints();
 app.MapBillingEndpoints();
 app.MapShowcaseEndpoints();
 app.MapPageEndpoints();
-app.MapHealthRecordEndpoints();
 
 app.Run();
 

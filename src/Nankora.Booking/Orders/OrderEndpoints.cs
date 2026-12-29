@@ -95,6 +95,13 @@ public static class OrderEndpoints
             return Results.NotFound();
 
         var now = clock.GetUtcNow();
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(now, tenant.TimeZone).DateTime);
+        var minimumAge = tenant.MinimumAge ?? 18;
+        if (data.BirthDate!.Value.AddYears(minimumAge) > today)
+            return Invalid("birthDate", $"Este estúdio atende a partir de {minimumAge} anos.");
+
+        var legalName = data.ClientName!.Trim();
+        var socialName = string.IsNullOrWhiteSpace(data.SocialName) ? null : data.SocialName.Trim();
         await using var transaction = await db.BeginTenantTransactionAsync(tenant.Id, ct);
         var table = await db.PriceTables.AsNoTracking().SingleOrDefaultAsync(ct);
         if (table is null || !table.BodyPartMultipliers.ContainsKey(data.BodyPart!))
@@ -105,7 +112,8 @@ public static class OrderEndpoints
         var order = new Order
         {
             Id = Guid.CreateVersion7(), TenantId = tenant.Id, UserId = userId,
-            ClientName = data.ClientName!.Trim(), ClientEmail = email, Idea = data.Idea!.Trim(),
+            ClientName = socialName ?? legalName, LegalName = socialName is null || socialName == legalName ? null : legalName,
+            Phone = data.Phone!.Trim(), BirthDate = data.BirthDate, ClientEmail = email, Idea = data.Idea!.Trim(),
             BodyPart = data.BodyPart!, WidthCm = data.WidthCm, HeightCm = data.HeightCm, Color = data.Color,
             Shading = data.Shading, MinPrice = quote.MinPrice, MaxPrice = quote.MaxPrice,
             EstimatedMinutes = quote.EstimatedMinutes, Status = OrderStatus.Sent, CreatedAt = now, UpdatedAt = now
@@ -124,7 +132,7 @@ public static class OrderEndpoints
                     return Results.Problem("Esta Idempotency-Key já foi usada com outros dados.",
                         statusCode: StatusCodes.Status422UnprocessableEntity);
                 var original = await db.Orders.AsNoTracking().SingleAsync(o => o.Id == first.BookingId, ct);
-                return Results.Created($"/v1/orders/{original.Id}", View(original, tenant));
+                return Results.Created($"/v1/orders/{original.Id}", View(original, tenant, forClient: true));
             }
         }
         if (await db.Orders.CountAsync(o => o.UserId == userId
@@ -136,7 +144,7 @@ public static class OrderEndpoints
         db.ClientOrders.Add(new ClientOrder { UserId = userId, OrderId = order.Id, TenantId = tenant.Id });
         await PublishAsync(outbox, order, OrderChanged.Submitted, now);
         await outbox.SaveChangesAndFlushMessagesAsync(ct);
-        return Results.Created($"/v1/orders/{order.Id}", View(order, tenant));
+        return Results.Created($"/v1/orders/{order.Id}", View(order, tenant, forClient: true));
     }
 
     private static async Task<IResult> ReplyAsync(Guid orderId, HttpRequest http, ClaimsPrincipal user,
@@ -169,7 +177,7 @@ public static class OrderEndpoints
         await PublishAsync(outbox, order, OrderChanged.Answered, now);
         await outbox.SaveChangesAndFlushMessagesAsync(ct);
         var tenant = await db.Tenants.AsNoTracking().SingleAsync(t => t.Id == tenantId, ct);
-        return Results.Ok(View(order, tenant));
+        return Results.Ok(View(order, tenant, forClient: true));
     }
 
     private static async Task<IResult> ApproveAsync(Guid orderId, Approval approval, ClaimsPrincipal user,
@@ -243,8 +251,7 @@ public static class OrderEndpoints
                     .Where(b => b.OrderId != null && ids.Contains(b.OrderId.Value))
                     .ToListAsync(ct))
                 .ToLookup(b => b.OrderId!.Value);
-            var health = await db.HealthRecords.Where(r => ids.Contains(r.OrderId)).Select(r => r.OrderId).ToListAsync(ct);
-            orders.AddRange(found.Select(o => View(o, tenant, [.. bookings[o.Id]], health.Contains(o.Id))));
+            orders.AddRange(found.Select(o => View(o, tenant, [.. bookings[o.Id]], forClient: true)));
         }
         return Results.Ok(orders.OrderByDescending(o => o.UpdatedAt));
     }
@@ -252,23 +259,24 @@ public static class OrderEndpoints
     private static async Task<IResult> MyOrderAsync(Guid orderId, ClaimsPrincipal user, BookingDbContext db,
         CancellationToken ct) =>
         await OwnedAsync(db, user, orderId, ct) is { } tenantId
-            ? await OneAsync(db, tenantId, orderId, ct)
+            ? await OneAsync(db, tenantId, orderId, forClient: true, ct)
             : Results.NotFound();
 
     private static async Task<IResult> StudioOrderAsync(Guid orderId, ClaimsPrincipal user, BookingDbContext db,
         CancellationToken ct) =>
         await db.StudioOfAsync(user, ct) is { } tenantId
-            ? await OneAsync(db, tenantId, orderId, ct)
+            ? await OneAsync(db, tenantId, orderId, forClient: false, ct)
             : Results.Forbid();
 
-    private static async Task<IResult> OneAsync(BookingDbContext db, Guid tenantId, Guid orderId, CancellationToken ct)
+    private static async Task<IResult> OneAsync(BookingDbContext db, Guid tenantId, Guid orderId, bool forClient,
+        CancellationToken ct)
     {
         await using var transaction = await db.BeginTenantTransactionAsync(tenantId, ct);
         var order = await db.Orders.AsNoTracking().SingleOrDefaultAsync(o => o.Id == orderId, ct);
         if (order is null)
             return Results.NotFound();
         var tenant = await db.Tenants.AsNoTracking().SingleAsync(t => t.Id == tenantId, ct);
-        return Results.Ok(await FullViewAsync(db, order, tenant, ct));
+        return Results.Ok(await FullViewAsync(db, order, tenant, ct, forClient));
     }
 
     private static async Task<IResult> ListAsync(int? page, string? status, ClaimsPrincipal user, BookingDbContext db,
@@ -354,19 +362,20 @@ public static class OrderEndpoints
             new DeliveryOptions { PartitionKey = order.Id.ToString() });
 
     /// <summary>
-    /// O pedido com as sessões e se há ficha de saúde. Depois de gravar, a transação já fechou: abre outra, ou o
+    /// O pedido com as sessões. Depois de gravar, a transação já fechou: abre outra, ou o
     /// Row-Level Security esconderia tudo.
     /// </summary>
-    internal static async Task<OrderView> FullViewAsync(BookingDbContext db, Order order, Tenant tenant, CancellationToken ct)
+    internal static async Task<OrderView> FullViewAsync(BookingDbContext db, Order order, Tenant tenant, CancellationToken ct,
+        bool forClient = false)
     {
         await using var transaction = db.Database.CurrentTransaction is null
             ? await db.BeginTenantTransactionAsync(order.TenantId, ct)
             : null;
         return View(order, tenant, await db.Bookings.AsNoTracking().Where(b => b.OrderId == order.Id).ToListAsync(ct),
-            await db.HealthRecords.AnyAsync(r => r.OrderId == order.Id, ct));
+            forClient);
     }
 
-    internal static OrderView View(Order o, Tenant tenant, IReadOnlyList<Data.Booking>? bookings = null, bool hasHealth = false)
+    internal static OrderView View(Order o, Tenant tenant, IReadOnlyList<Data.Booking>? bookings = null, bool forClient = false)
     {
         var zone = TimeZoneInfo.FindSystemTimeZoneById(tenant.TimeZone);
         DateTimeOffset Local(DateTimeOffset moment) => TimeZoneInfo.ConvertTime(moment, zone);
@@ -377,9 +386,11 @@ public static class OrderEndpoints
             o.Status == OrderStatus.Approved ? Local(o.UpdatedAt + OrderStatus.BookingWindow) : null,
             Sessions.Current(bookings) is { } current ? Booked(current) : null, o.Sessions,
             [.. (bookings ?? []).Where(b => b.Status != BookingStatus.Expired).OrderBy(b => b.StartsAt).Select(Booked)],
-            hasHealth,
             // O prazo do comprovante passou e nada foi marcado depois: o cliente precisa saber por que voltou.
-            o.Status == OrderStatus.Approved && bookings?.MaxBy(b => b.CreatedAt)?.Status == BookingStatus.Expired);
+            o.Status == OrderStatus.Approved && bookings?.MaxBy(b => b.CreatedAt)?.Status == BookingStatus.Expired,
+            o.Phone, o.BirthDate,
+            // O estúdio só vê o nome civil para conferir o comprovante (ADR 0029).
+            forClient || bookings?.Any(b => b.Status == BookingStatus.Reviewing) == true ? o.LegalName : null);
 
         OrderBooking Booked(Data.Booking b) => new(b.Id, b.Status, Local(b.StartsAt), Local(b.EndsAt), b.Deposit,
             Local(b.ProofDeadline), b.RejectionNote, b.SessionNumber,
@@ -418,6 +429,15 @@ public static class OrderEndpoints
         // O nome entra no corpo do e-mail: uma linha só.
         if (!IsText(data.ClientName, 120) || data.ClientName!.Trim().Any(char.IsControl))
             errors["clientName"] = ["Informe o seu nome, com até 120 caracteres."];
+        if (!string.IsNullOrWhiteSpace(data.SocialName)
+            && (data.SocialName.Length > 120 || data.SocialName.Trim().Any(char.IsControl)))
+            errors["socialName"] = ["O nome social pode ter até 120 caracteres."];
+        var phone = data.Phone?.Trim();
+        if (phone is null || phone.Length > 20 || phone.Count(char.IsAsciiDigit) is < 10 or > 13
+            || !phone.All(c => char.IsAsciiDigit(c) || c is ' ' or '-' or '(' or ')' or '+'))
+            errors["phone"] = ["Informe o número com DDD."];
+        if (data.BirthDate is not { Year: >= 1900 })
+            errors["birthDate"] = ["Informe a data de nascimento."];
         if (!IsText(data.Idea, 1000))
             errors["idea"] = ["Conte a ideia, com até 1000 caracteres."];
         if (data.BodyPart is null || !QuoteCalculator.BodyParts.Contains(data.BodyPart))
@@ -426,8 +446,6 @@ public static class OrderEndpoints
             errors["widthCm"] = ["Informe a largura, de 1 a 100 cm."];
         if (data.HeightCm is < 1 or > 100 || decimal.Round(data.HeightCm, 1) != data.HeightCm)
             errors["heightCm"] = ["Informe a altura, de 1 a 100 cm."];
-        if (!data.AdultConfirmed)
-            errors["adultConfirmed"] = ["Marque que você é maior de idade."];
         return errors;
     }
 

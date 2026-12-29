@@ -141,7 +141,7 @@ public static partial class SessionEndpoints
             return ScheduleEndpoints.SlotTaken();
         }
         var tenant = await db.Tenants.AsNoTracking().SingleAsync(t => t.Id == tenantId, ct);
-        return Results.Ok(await OrderEndpoints.FullViewAsync(db, order, tenant, ct));
+        return Results.Ok(await OrderEndpoints.FullViewAsync(db, order, tenant, ct, forClient: true));
     }
 
     private static async Task<IResult> CancelAsync(Guid sessionId, CancelSession request, ClaimsPrincipal user,

@@ -5,14 +5,15 @@ public record OrderPhoto(string Key, string ContentType);
 /// <summary><c>From</c>: <c>studio</c>, <c>client</c> ou <c>decline</c> (o motivo da recusa do orçamento).</summary>
 public record OrderMessage(string From, string Text, DateTimeOffset At);
 
+/// <summary><c>ClientName</c> é o nome civil; havendo <c>SocialName</c>, é este que aparece (ADR 0029).</summary>
 public record OrderData(string? ClientName, string? Idea, string? BodyPart, decimal WidthCm, decimal HeightCm,
-    bool Color, bool Shading, bool AdultConfirmed);
+    bool Color, bool Shading, string? Phone, DateOnly? BirthDate, string? SocialName = null);
 
 public record OrderView(Guid Id, string StudioSlug, string StudioName, string ClientName, string ClientEmail, string Idea,
     string BodyPart, decimal WidthCm, decimal HeightCm, bool Color, bool Shading, decimal MinPrice, decimal MaxPrice,
     int EstimatedMinutes, string Status, decimal? Price, int? Minutes, string? Note, int Photos,
     IReadOnlyList<OrderMessage> Messages, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset? BookBy,
-    OrderBooking? Booking, int Sessions, IReadOnlyList<OrderBooking> History, bool HasHealth, bool Released);
+    OrderBooking? Booking, int Sessions, IReadOnlyList<OrderBooking> History, bool Released, string? Phone, DateOnly? BirthDate, string? LegalName);
 
 /// <summary>A reserva viva do pedido, com os horários no fuso do estúdio.</summary>
 public record OrderBooking(Guid Id, string Status, DateTimeOffset StartsAt, DateTimeOffset EndsAt, decimal? Deposit,
