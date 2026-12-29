@@ -83,7 +83,8 @@ public static class ChatEndpoint
                 return Results.Problem("Confirme que você não é um robô e envie de novo.",
                     statusCode: StatusCodes.Status403Forbidden);
             if (!await store.TryCountAsync(studio.TenantId, cancel))
-                return Results.Problem(Unavailable, statusCode: StatusCodes.Status503ServiceUnavailable);
+                return Results.Problem(Unavailable, statusCode: StatusCodes.Status503ServiceUnavailable,
+                    type: "daily-limit");
             // A pergunta anterior entra na busca: "e depois?" sozinho não diz do que se fala.
             var question = string.Join("\n", history.Where(m => m.Role == ChatRole.User).TakeLast(2).Select(m => m.Text));
             context = await services.GetRequiredService<KnowledgeIndex>().SearchAsync(studio.TenantId, question, 4, cancel);

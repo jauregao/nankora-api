@@ -122,7 +122,7 @@ De 1 a 30 mensagens, `role` `user` ou `assistant`, a última do cliente e com at
 | `error` | `text`: aviso para mostrar; a conversa pode ser reenviada |
 | `done` | Fim da resposta |
 
-`400` para histórico inválido, `404` para estúdio não publicado, `403` sem o CAPTCHA, `429` acima de 10 mensagens por minuto por IP e `503` sem o modelo ou acima do teto diário (200 por estúdio, 1000 no total).
+`400` para histórico inválido, `404` para estúdio não publicado, `403` sem o CAPTCHA, `429` acima de 10 mensagens por minuto por IP e `503` sem o modelo ou acima do teto diário (neste caso com `type: "daily-limit"`) (200 por estúdio, 1000 no total).
 
 `GET /v1/studio/assistant/conversations`, do tatuador: as 50 conversas mais recentes, `[{ id, updatedAt, turns: [{ role, content }], summary }]`.
 

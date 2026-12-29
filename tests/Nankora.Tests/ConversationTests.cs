@@ -147,6 +147,7 @@ public class ConversationTests(BookingApp app) : IClassFixture<BookingApp>
         var response = await assistant.CreateClient().PostAsJsonAsync("/v1/public/ana/chat", new { messages = new[] { User("Oi") } }, Ct);
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Contains("daily-limit", await response.Content.ReadAsStringAsync(Ct));
         Assert.Empty(model.Requests);
     }
 
