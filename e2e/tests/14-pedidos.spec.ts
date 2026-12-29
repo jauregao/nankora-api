@@ -16,7 +16,7 @@ test.beforeEach(async ({ stack }) => {
 async function fill(page: Page, idea: string) {
   await page.getByLabel('Seu nome').fill('Caio Cliente');
   await page.getByLabel('O que você quer tatuar?').fill(idea);
-  await page.getByLabel('Local do corpo').selectOption('braco');
+  await page.getByRole('group', { name: 'Local do corpo' }).getByRole('button', { name: 'Braço', exact: true }).click();
   await page.getByLabel('Largura (cm)').fill('10');
   await page.getByLabel('Altura (cm)').fill('15');
   await page.getByLabel(/Tenho 18 anos/).check();
@@ -57,7 +57,7 @@ test.describe('Pedidos: caminho feliz', () => {
 
     await createAccount(page, request, email, '/pedir/ana');
     await expect(page.getByLabel('O que você quer tatuar?')).toHaveValue(idea);
-    await expect(page.getByText('referencia.png')).toBeVisible();
+    await expect(page.getByText('1 imagem')).toBeVisible();
     await page.getByRole('button', { name: 'Enviar pedido' }).click();
     await expect(page.getByRole('heading', { name: 'Pedido enviado' })).toBeVisible();
     await expect.poll(subjects(request, email), { timeout: 90_000 }).toContain('Recebemos seu pedido de orçamento');
@@ -88,7 +88,7 @@ test.describe('Pedidos: caminho feliz', () => {
 
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Seu orçamento foi aprovado' })).toBeVisible();
-    await expect(page.getByText(/R\$\s?600,00/).first()).toBeVisible();
+    await expect(page.getByText(/R\$\s?600/).first()).toBeVisible();
     await page.getByRole('link', { name: 'Meus pedidos' }).click();
     await expect(page.getByRole('link', { name: new RegExp(idea) })).toContainText('Aprovado');
     await info.attach('meus pedidos', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });

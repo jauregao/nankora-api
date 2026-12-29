@@ -136,6 +136,11 @@ public class OnboardingTests(BookingApp app) : IClassFixture<BookingApp>
         Assert.All(responses.Where(r => r.StatusCode != HttpStatusCode.OK), r => Assert.Equal(HttpStatusCode.Conflict, r.StatusCode));
         Assert.Equal(new MyStudio(slug, "Corvo Tattoo", true), await client.GetFromJsonAsync<MyStudio>("/v1/studio/me", Ct));
         var page = await client.GetFromJsonAsync<PublicStudio>($"/v1/public/{slug}", Ct);
+        var saved = await client.GetFromJsonAsync<Onboarding>(Form, Ct);
+        // A página mostra cidade, Instagram e cuidados do formulário; a chave Pix não sai.
+        Assert.Equal((saved!.Data.City, saved.Data.Instagram, saved.Data.Care?.Before), (page!.City, page.Instagram, page.CareBefore));
+        Assert.NotNull(page.City);
+        Assert.DoesNotContain("pix@exemplo.com", await client.GetStringAsync($"/v1/public/{slug}", Ct));
         Assert.Equal(["antebraco", "costela"], page!.BodyParts);
         Assert.True((await client.GetFromJsonAsync<Onboarding>(Form, Ct))!.Submitted);
         Assert.Equal(HttpStatusCode.Conflict, (await Save(client, Complete(slug))).StatusCode);

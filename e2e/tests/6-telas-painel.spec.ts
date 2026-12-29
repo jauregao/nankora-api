@@ -36,8 +36,8 @@ test.describe('Painel: caminho feliz', () => {
     await page.goto('http://localhost:4200/pedir/bruno');
     await page.getByLabel('Largura (cm)').fill('10');
     await page.getByLabel('Altura (cm)').fill('10');
-    await page.getByLabel('Local do corpo').selectOption('braco');
-    await expect(page.getByRole('status')).toContainText(/1\.000,00 a R\$\s?1\.000,00/);
+    await page.getByRole('group', { name: 'Local do corpo' }).getByRole('button', { name: 'Braço', exact: true }).click();
+    await expect(page.getByRole('status')).toContainText(/1\.000 a R\$\s?1\.000/);
   });
 });
 
