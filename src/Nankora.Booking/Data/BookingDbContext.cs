@@ -201,8 +201,23 @@ public class ClientOrder
     public Guid TenantId { get; set; }
 }
 
+/// <summary>Um flash ou foto da galeria. A imagem fica no armazenamento, com o Id no nome.</summary>
+public class ShowcaseItem
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public required string Kind { get; set; }
+    public string? Name { get; set; }
+    public decimal? Price { get; set; }
+    public decimal? SizeCm { get; set; }
+    public string? Status { get; set; }
+    public required string ContentType { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
 public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbContext(options)
 {
+    public DbSet<ShowcaseItem> ShowcaseItems => Set<ShowcaseItem>();
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<StudioMember> StudioMembers => Set<StudioMember>();
     public DbSet<Booking> Bookings => Set<Booking>();
@@ -437,6 +452,22 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
             access.Property(a => a.UserId).HasColumnName("user_id").HasMaxLength(64);
             access.Property(a => a.At).HasColumnName("at");
             access.HasOne<Order>().WithMany().HasForeignKey(a => a.OrderId);
+        });
+
+        model.Entity<ShowcaseItem>(item =>
+        {
+            item.ToTable("showcase_items");
+            item.Property(i => i.Id).HasColumnName("id");
+            item.Property(i => i.TenantId).HasColumnName("tenant_id");
+            item.Property(i => i.Kind).HasColumnName("kind").HasMaxLength(10);
+            item.Property(i => i.Name).HasColumnName("name").HasMaxLength(60);
+            item.Property(i => i.Price).HasColumnName("price").HasPrecision(10, 2);
+            item.Property(i => i.SizeCm).HasColumnName("size_cm").HasPrecision(5, 2);
+            item.Property(i => i.Status).HasColumnName("status").HasMaxLength(12);
+            item.Property(i => i.ContentType).HasColumnName("content_type").HasMaxLength(20);
+            item.Property(i => i.CreatedAt).HasColumnName("created_at");
+            item.HasOne<Tenant>().WithMany().HasForeignKey(i => i.TenantId);
+            item.HasIndex(i => new { i.TenantId, i.Kind, i.CreatedAt });
         });
 
         // As tabelas do outbox ficam no schema do Wolverine e são criadas por ele, não pelas migrações.
