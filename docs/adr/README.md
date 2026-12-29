@@ -49,11 +49,11 @@ flowchart LR
 | [0017](0017-cadastro-no-keycloak.md) | Cadastro e senha no Keycloak | Aceito |
 | [0018](0018-assistente-com-gemini.md) | Assistente com Gemini atrás de `IChatClient` | Aceito |
 | [0019](0019-rascunho-e-publicacao-do-estudio.md) | Rascunho solto, publicação conferida | Aceito |
-| [0020](0020-base-de-conhecimento.md) | Base de conhecimento do assistente | Proposto |
-| [0021](0021-conversa-do-cliente.md) | Conversa do cliente com o assistente | Proposto |
-| [0022](0022-protecao-do-chat.md) | Proteção do chat e conversas guardadas | Proposto |
+| [0020](0020-base-de-conhecimento.md) | Base de conhecimento do assistente | Aceito |
+| [0021](0021-conversa-do-cliente.md) | Conversa do cliente com o assistente | Aceito |
+| [0022](0022-protecao-do-chat.md) | Proteção do chat e conversas guardadas | Aceito |
 | [0023](0023-piloto-por-convite.md) | Piloto gratuito por convite | Aceito |
 | [0024](0024-pedido-antes-do-horario.md) | O pedido é aprovado antes de haver horário | Aceito |
 | [0025](0025-contas-e-enderecos.md) | Uma conta para cliente e tatuador; pedido e chat no endereço principal | Aceito |
 | [0026](0026-marcar-horario.md) | Horário marcado no pedido aprovado, com o comprovante junto | Aceito |
-| [0027](0027-sessoes-agenda-e-ficha.md) | Várias sessões, agenda do tatuador e ficha de saúde | Proposto |
+| [0027](0027-sessoes-agenda-e-ficha.md) | Várias sessões, agenda do tatuador e ficha de saúde | Aceito |

@@ -1,6 +1,6 @@
 # 0022. Proteção do chat e conversas guardadas
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-12-28
 
 ## Contexto
