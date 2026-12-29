@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Microsoft.Extensions.Configuration;
 using Nankora.Notification.Email;
 using Nankora.Notification.Events;
 
@@ -7,24 +6,6 @@ namespace Nankora.Tests;
 
 public class NotificationTests
 {
-    [Fact]
-    public async Task Exemplo_do_contrato_vira_um_unico_email_mesmo_entregue_duas_vezes()
-    {
-        var message = JsonSerializer.Deserialize<BookingRequested>(
-            File.ReadAllText(Repository.File("docs/events/examples/BookingRequested.json")), JsonSerializerOptions.Web)!;
-        var sender = new FakeSender();
-        var sent = new FakeSentEmails();
-
-        for (var delivery = 0; delivery < 2; delivery++)
-            await BookingRequestedHandler.Handle(message, new FakeContacts(), sender, sent, TestContext.Current.CancellationToken);
-
-        var email = Assert.Single(sender.Sent);
-        Assert.Equal("cliente@nankora.test", email.To);
-        // 17:00 UTC no exemplo são 14:00 em São Paulo.
-        Assert.Contains("10/02/2027 às 14:00", email.Body);
-        Assert.Contains("http://web.test/comprovante#token", email.Body);
-    }
-
     [Fact]
     public async Task Reserva_expirada_avisa_o_cliente_uma_vez()
     {
@@ -49,7 +30,7 @@ public class NotificationTests
         var sender = new FakeSender();
 
         await ProofSubmittedHandler.Handle(message, new FakeContacts(), sender, new FakeSentEmails(),
-            new ConfigurationBuilder().Build(), TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken);
 
         Assert.Equal("ana@nankora.test", Assert.Single(sender.Sent).To);
     }
@@ -67,8 +48,8 @@ public class NotificationTests
 
         Assert.All(sender.Sent, email => Assert.Equal("cliente@nankora.test", email.To));
         Assert.Contains("confirmou", sender.Sent[0].Body);
+        Assert.Contains("http://web.test/meus-pedidos/1", sender.Sent[1].Body);
         // 22:00 UTC no exemplo são 19:00 em São Paulo.
-        Assert.Contains("não foi possível ler o arquivo", sender.Sent[1].Body);
         Assert.Contains("01/02/2027 às 19:00", sender.Sent[1].Body);
     }
 
@@ -80,7 +61,7 @@ public class NotificationTests
         var sender = new FakeSender();
 
         await ProofReviewReminderDueHandler.Handle(message, new FakeContacts(), sender, new FakeSentEmails(),
-            new ConfigurationBuilder().Build(), TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken);
 
         Assert.Equal("ana@nankora.test", Assert.Single(sender.Sent).To);
     }
@@ -112,7 +93,8 @@ public class NotificationTests
     private sealed class FakeContacts : IBookingContacts
     {
         public Task<BookingContact> GetAsync(Guid tenantId, Guid bookingId, CancellationToken ct) =>
-            Task.FromResult(new BookingContact("Cliente", "cliente@nankora.test", "Ana Tattoo", "ana@nankora.test", "http://web.test/comprovante#token", "America/Sao_Paulo"));
+            Task.FromResult(new BookingContact("Cliente", "cliente@nankora.test", "Ana Tattoo", "ana@nankora.test",
+                "http://web.test/meus-pedidos/1", "http://web.test/painel/orcamentos/1", "America/Sao_Paulo"));
     }
 
     private sealed class FakeSender : IEmailSender

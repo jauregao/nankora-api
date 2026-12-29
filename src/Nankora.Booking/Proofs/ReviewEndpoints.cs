@@ -7,18 +7,17 @@ using Microsoft.EntityFrameworkCore;
 using Nankora.Booking.Data;
 using Nankora.Booking.Endpoints;
 using Nankora.Booking.Events;
+using Nankora.Booking.Orders;
 using Wolverine;
 using Wolverine.EntityFrameworkCore;
 
 namespace Nankora.Booking.Proofs;
 
-public record RejectRequest(string? ReasonCode);
+public record RejectRequest(string? Text);
 
 /// <summary>O tatuador confere o dinheiro no próprio banco e aprova ou recusa o comprovante (ADR 0007).</summary>
 public static class ReviewEndpoints
 {
-    public static readonly IReadOnlyList<string> Reasons = ["payment_not_found", "wrong_amount", "unreadable", "other"];
-
     public static void MapReviewEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapPost("/v1/bookings/{bookingId:guid}/approve", (
@@ -30,12 +29,13 @@ public static class ReviewEndpoints
         app.MapPost("/v1/bookings/{bookingId:guid}/reject", (
                 Guid bookingId, RejectRequest request, [FromHeader(Name = "Idempotency-Key")] string? key, ClaimsPrincipal user,
                 IDbContextOutbox<BookingDbContext> outbox, TimeProvider clock, IConfiguration configuration, CancellationToken ct) =>
-            !Reasons.Contains(request.ReasonCode)
+            request.Text?.Trim() is not { Length: > 0 and <= 500 } text
+                    || text.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t'))
                 ? Task.FromResult(Results.ValidationProblem(new Dictionary<string, string[]>
                 {
-                    ["reasonCode"] = [$"Informe o motivo: {string.Join(", ", Reasons)}."]
+                    ["text"] = ["Diga o que está errado, com até 500 caracteres."]
                 }))
-                : ReviewAsync(bookingId, request.ReasonCode, key, user, outbox, clock, configuration, ct))
+                : ReviewAsync(bookingId, text, key, user, outbox, clock, configuration, ct))
             .RequireAuthorization(BookingEndpoints.TattooerPolicy);
     }
 
@@ -75,15 +75,22 @@ public static class ReviewEndpoints
             }
         }
 
-        if (booking.Status != "EmAnalise")
+        if (booking.Status != BookingStatus.Reviewing)
             return Results.Problem("Esta reserva não tem comprovante esperando validação.",
                 statusCode: StatusCodes.Status409Conflict);
+
+        // O pedido acompanha a reserva, que já está travada (a mesma ordem da expiração).
+        if (booking.OrderId is { } orderId && await OrderEndpoints.LockAsync(db, orderId, ct) is { } order)
+        {
+            order.Status = reason is null ? OrderStatus.Confirmed : OrderStatus.ProofRejected;
+            order.UpdatedAt = now;
+        }
 
         var options = new DeliveryOptions { PartitionKey = bookingId.ToString() };
         if (reason is null)
         {
             var timeZone = await db.Tenants.Where(t => t.Id == tenantId).Select(t => t.TimeZone).SingleAsync(ct);
-            booking.Status = "Confirmada";
+            booking.Status = BookingStatus.Confirmed;
             await outbox.PublishAsync(new BookingConfirmed(Guid.CreateVersion7(), now, tenantId, bookingId,
                 booking.StartsAt, booking.EndsAt, timeZone), options);
         }
@@ -92,9 +99,11 @@ public static class ReviewEndpoints
             // O horário segue bloqueado até o fim do novo prazo (ADR 0015), que não passa do início da sessão.
             var until = now + configuration.GetValue("Bookings:ResubmitWindow", TimeSpan.FromHours(24));
             booking.ProofDeadline = until < booking.StartsAt ? until : booking.StartsAt;
-            booking.Status = "Recusada";
+            booking.Status = BookingStatus.Rejected;
+            booking.RejectionNote = reason;
+            // O texto do tatuador não vai no evento (ADR 0014): o cliente lê no pedido, com login.
             await outbox.PublishAsync(new ProofRejected(Guid.CreateVersion7(), now, tenantId, bookingId,
-                reason, booking.ProofDeadline), options);
+                "other", booking.ProofDeadline), options);
         }
         await outbox.SaveChangesAndFlushMessagesAsync(ct);
         return Results.Ok(new { status = booking.Status });

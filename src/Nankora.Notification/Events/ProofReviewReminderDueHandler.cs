@@ -9,7 +9,6 @@ public class ProofReviewReminderDueHandler
         IBookingContacts contacts,
         IEmailSender sender,
         ISentEmails sentEmails,
-        IConfiguration configuration,
         CancellationToken ct)
     {
         if (await sentEmails.ContainsAsync(message.EventId, ct))
@@ -23,7 +22,7 @@ public class ProofReviewReminderDueHandler
             $"""
              O comprovante de {contact.ClientName} está esperando desde {LocalTime.Format(message.WaitingSince, contact.TimeZone)}.
 
-             Valide no painel: {configuration["Web:BaseUrl"]}/painel
+             Valide no painel: {contact.PanelLink}
              """), ct);
 
         await sentEmails.AddAsync(message.EventId, ct);

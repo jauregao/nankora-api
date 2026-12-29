@@ -18,12 +18,13 @@ public class BookingExpiredHandler
         await sender.SendAsync(new Email.Email(
             message.EventId,
             contact.ClientEmail,
-            "Seu pedido de reserva expirou",
+            "Seu horário foi liberado",
             $"""
              Olá, {contact.ClientName}.
 
              O prazo para enviar o comprovante venceu, e o horário com {contact.TattooerName} foi liberado.
-             Se ainda quiser a sessão, faça um novo pedido.
+             Se ainda quiser a sessão, escolha outro horário:
+             {contact.ClientLink}
              """), ct);
 
         await sentEmails.AddAsync(message.EventId, ct);

@@ -30,7 +30,6 @@ builder.Host.UseWolverine(options =>
     options.UseKafka(config["Kafka:BootstrapServers"]!);
     options.PublishMessage<StudioKnowledgeChanged>().ToKafkaTopic("studio.events").UseDurableOutbox();
     options.PublishMessage<OrderChanged>().ToKafkaTopic("booking.events").UseDurableOutbox();
-    options.PublishMessage<BookingRequested>().ToKafkaTopic("booking.events").UseDurableOutbox();
     options.PublishMessage<BookingExpired>().ToKafkaTopic("booking.events").UseDurableOutbox();
     options.PublishMessage<ProofSubmitted>().ToKafkaTopic("booking.events").UseDurableOutbox();
     options.PublishMessage<BookingConfirmed>().ToKafkaTopic("booking.events").UseDurableOutbox();
@@ -59,7 +58,6 @@ builder.Services.AddAuthorizationBuilder()
 // Todo erro sai como application/problem+json, inclusive 401, 403 e 404 sem corpo (docs/api).
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddSingleton<ProofLinks>();
 builder.Services.AddSingleton<ProofStorage>();
 builder.Services.AddSingleton<ExpirationService>();
 builder.Services.AddHostedService(services => services.GetRequiredService<ExpirationService>());
@@ -88,6 +86,7 @@ app.MapStudioEndpoints();
 app.MapStudioKnowledge();
 app.MapProofEndpoints();
 app.MapReviewEndpoints();
+app.MapScheduleEndpoints();
 app.MapPilotEndpoints();
 app.MapOrderEndpoints();
 

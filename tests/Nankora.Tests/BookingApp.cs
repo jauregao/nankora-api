@@ -112,7 +112,6 @@ public class BookingApp : WebApplicationFactory<BookingDbContext>, IAsyncLifetim
         builder.UseSetting("Storage:AccessKey", "nankora");
         builder.UseSetting("Storage:Bucket", "comprovantes");
         builder.UseSetting("STORAGE_SECRET_KEY", Password);
-        builder.UseSetting("MAGIC_LINK_KEY", new string('k', 32));
         builder.UseSetting("Web:BaseUrl", "http://web.test");
         builder.ConfigureTestServices(services => services.PostConfigure<JwtBearerOptions>(
             JwtBearerDefaults.AuthenticationScheme, options =>

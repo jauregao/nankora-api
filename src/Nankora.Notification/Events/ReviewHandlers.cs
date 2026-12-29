@@ -50,14 +50,6 @@ public class ProofRejectedHandler
             return;
 
         var contact = await contacts.GetAsync(message.TenantId, message.BookingId, ct);
-        // Motivo desconhecido é tratado como "other", como manda o contrato.
-        var reason = message.ReasonCode switch
-        {
-            "payment_not_found" => "o pagamento não foi encontrado",
-            "wrong_amount" => "o valor não confere",
-            "unreadable" => "não foi possível ler o arquivo",
-            _ => "ele não pôde ser aceito"
-        };
         await sender.SendAsync(new Email.Email(
             message.EventId,
             contact.ClientEmail,
@@ -65,9 +57,9 @@ public class ProofRejectedHandler
             $"""
              Olá, {contact.ClientName}.
 
-             {contact.TattooerName} não aceitou o comprovante: {reason}.
-             Envie outro até {LocalTime.Format(message.ResubmitUntil, contact.TimeZone)} por este link:
-             {contact.ProofLink}
+             {contact.TattooerName} não aceitou o comprovante. Veja o motivo e envie outro
+             até {LocalTime.Format(message.ResubmitUntil, contact.TimeZone)}:
+             {contact.ClientLink}
              """), ct);
 
         await sentEmails.AddAsync(message.EventId, ct);

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Nankora.Booking.Data;
 using Nankora.Booking.Events;
+using Nankora.Booking.Orders;
 using Wolverine;
 using Wolverine.EntityFrameworkCore;
 
@@ -48,6 +49,7 @@ public class ExpirationService(
         foreach (var tenantId in tenants)
         {
             await ExpireAsync(tenantId, ct);
+            await LapseAsync(tenantId, ct);
             await RemindAsync(tenantId, ct);
         }
     }
@@ -102,8 +104,32 @@ public class ExpirationService(
             await outbox.PublishAsync(
                 new BookingExpired(Guid.CreateVersion7(), now, tenantId, booking.Id, booking.Status),
                 new DeliveryOptions { PartitionKey = booking.Id.ToString() });
-            booking.Status = "Expirada";
+            booking.Status = BookingStatus.Expired;
+            // O horário é liberado e o cliente pode escolher outro.
+            if (booking.OrderId is { } orderId && await OrderEndpoints.LockAsync(db, orderId, ct) is { } order)
+            {
+                order.Status = OrderStatus.Approved;
+                order.UpdatedAt = now;
+            }
         }
         await outbox.SaveChangesAndFlushMessagesAsync(ct);
+    }
+
+    /// <summary>Pedido aprovado que o cliente não marcou a tempo.</summary>
+    private async Task LapseAsync(Guid tenantId, CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<BookingDbContext>();
+        var now = clock.GetUtcNow();
+        var before = now - OrderStatus.BookingWindow;
+
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, ct);
+        // Quem está marcando agora tem o pedido travado e não é pego no meio.
+        await db.Database.ExecuteSqlAsync($"""
+            UPDATE orders SET status = {OrderStatus.Lapsed}, updated_at = {now} WHERE id IN (
+                SELECT id FROM orders WHERE status = {OrderStatus.Approved} AND updated_at <= {before}
+                LIMIT 100 FOR UPDATE SKIP LOCKED)
+            """, ct);
+        await transaction.CommitAsync(ct);
     }
 }
