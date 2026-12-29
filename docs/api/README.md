@@ -154,6 +154,20 @@ Do cliente, só no próprio pedido.
 
 Cada pedido traz também `sessions`, `history` (as sessões) e `hasHealth`.
 
+## Flashes e galeria
+
+| Rota | O que faz |
+|---|---|
+| `GET /v1/studio/showcase` | `{ flashes, gallery }` do estúdio |
+| `POST /v1/studio/showcase` | `multipart/form-data`: `kind` (`flash` ou `gallery`) e `photo`. Flash: `name`, `price`, `sizeCm`, `status` (`Disponivel`, `Reservado`, `Vendido`). Galeria: `authorized=true` |
+| `PUT /v1/studio/showcase/{id}` | Muda um flash; a foto é opcional |
+| `DELETE /v1/studio/showcase/{id}` | Remove o item e a imagem |
+| `GET /v1/studio/showcase/{id}/photo` | A imagem, para o dono |
+| `GET /v1/public/{slug}/showcase` | A mesma lista, para a página pública |
+| `GET /v1/public/{slug}/showcase/{id}/photo` | A imagem, sem login (até 300 por minuto por IP) |
+
+JPG ou PNG de até 5 MB; local e aparelho saem antes de guardar. Até 60 flashes e 30 fotos na galeria.
+
 ## Configurações
 
 `GET /v1/studio/settings` devolve `{ slug, data }`, com o que foi respondido na liberação. `PUT /v1/studio/settings/{section}` salva um assunto por vez, com o mesmo corpo de `data`: `profile` (nome, seu nome, cidade, WhatsApp, Instagram, apresentação), `deposit` (Pix e sinal), `schedule` (dias e almoço) ou `rules` (intervalo, antecedência, prazo de resposta, idade mínima e políticas). Os campos dos outros assuntos são ignorados; o endereço e os preços não mudam por aqui. `409` se a página ainda não foi publicada. O WhatsApp aparece em `GET /v1/public/{slug}`.

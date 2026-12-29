@@ -172,3 +172,62 @@ test.describe('Painel: segurança', () => {
       expect((await request.get(path)).status()).toBe(401);
   });
 });
+
+test.describe('Painel: vitrine', () => {
+  test('o flash e a foto que o estúdio envia aparecem na página pública', async ({ browser }, info) => {
+    test.setTimeout(120_000);
+    const studio = await (await browser.newContext(browserOptions)).newPage();
+    await signIn(studio);
+    const { slug } = await (await studio.request.get('/v1/studio/me')).json();
+
+    // Uma imagem de verdade, desenhada na hora.
+    const canvas = await studio.context().newPage();
+    await canvas.setViewportSize({ width: 400, height: 400 });
+    await canvas.setContent('<body style="margin:0;background:#e9e1d4;font:220px serif;display:grid;place-items:center;height:400px">✦');
+    const photo = { name: 'adaga.png', mimeType: 'image/png', buffer: await canvas.screenshot() };
+    await canvas.close();
+
+    const name = `Adaga ${Date.now()}`;
+    await studio.goto('/painel/flashes');
+    await studio.getByRole('button', { name: 'Adicionar flash' }).click();
+    await studio.getByLabel('Imagem do flash').setInputFiles(photo);
+    await studio.getByLabel('Nome').fill(name);
+    await studio.getByLabel('Preço (R$)').fill('250');
+    await studio.getByLabel('Tamanho (cm)').fill('8');
+    await studio.getByRole('button', { name: 'Salvar flash' }).click();
+    const flash = studio.getByRole('button', { name: new RegExp(name) });
+    await expect(flash).toContainText('Disponível');
+    await info.attach('flashes', { body: await studio.screenshot({ fullPage: true }), contentType: 'image/png' });
+
+    await flash.click();
+    await studio.getByRole('button', { name: 'Vendido' }).click();
+    await info.attach('editar flash', { body: await studio.screenshot({ fullPage: true }), contentType: 'image/png' });
+    await studio.getByRole('button', { name: 'Salvar flash' }).click();
+    await expect(flash).toContainText('Vendido');
+
+    const shown = await (await studio.request.get(`/v1/public/${slug}/showcase`)).json();
+    const item = shown.flashes.find((f: { name: string }) => f.name === name);
+    expect((await studio.request.get(`/v1/public/${slug}/showcase/${item.id}/photo`)).status()).toBe(200);
+
+    await studio.getByRole('button', { name: 'Galeria' }).click();
+    const gallery = studio.getByRole('img', { name: /Foto \d+ da galeria/ });
+    await expect(studio.getByText(/de 30 fotos/)).toBeVisible();
+    const before = await gallery.count();
+    await studio.getByLabel('A pessoa tatuada autorizou o uso destas fotos.').check();
+    await studio.locator('input[type=file]').setInputFiles(photo);
+    await expect(gallery).toHaveCount(before + 1);
+    await info.attach('galeria', { body: await studio.screenshot({ fullPage: true }), contentType: 'image/png' });
+    await studio.setViewportSize({ width: 390, height: 844 });
+    await info.attach('galeria no celular', { body: await studio.screenshot({ fullPage: true }), contentType: 'image/png' });
+
+    // Limpa o que criou: a galeria tem limite.
+    await studio.getByRole('button', { name: 'Remover a foto 1', exact: true }).click();
+    await studio.getByRole('button', { name: 'Remover', exact: true }).last().click();
+    await expect(gallery).toHaveCount(before);
+    await studio.getByRole('button', { name: 'Flashes' }).first().click();
+    await flash.click();
+    await studio.getByRole('button', { name: 'Remover flash' }).click();
+    await studio.getByRole('dialog').getByRole('button', { name: 'Remover' }).click();
+    await expect(flash).toHaveCount(0);
+  });
+});
