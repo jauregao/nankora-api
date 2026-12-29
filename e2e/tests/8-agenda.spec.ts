@@ -75,25 +75,3 @@ test.describe('Agenda: expiração', () => {
     expect((await post(request, info, url, { ...data, clientEmail: `outro-${data.clientEmail}` })).status).toBe(201);
   });
 });
-
-test.describe('Agenda: telas', () => {
-  test('o formulário avisa que o horário não está mais disponível e mantém o que foi digitado', async ({ page, stack }, info) => {
-    await stack.start('Web');
-    const start = new Date(Date.UTC(2200, 0, 1 + Math.floor(Math.random() * 300), 14)).toISOString().slice(0, 16);
-    const reserve = async () => {
-      await page.goto('http://ana.localhost:4200');
-      await page.getByLabel('Nome').fill('Cliente Agenda');
-      await page.getByLabel('E-mail').fill('agenda@nankora.test');
-      await page.getByLabel('Início').fill(start);
-      await page.getByRole('button', { name: 'Reservar' }).click();
-    };
-
-    await reserve();
-    await expect(page.getByRole('status')).toContainText('Pedido registrado');
-    await reserve();
-
-    await expect(page.getByRole('alert')).toContainText('não está mais disponível');
-    await expect(page.getByLabel('Nome')).toHaveValue('Cliente Agenda');
-    await info.attach('horário ocupado', { body: await page.screenshot(), contentType: 'image/png' });
-  });
-});

@@ -1,0 +1,8 @@
+{
+  "eventId": "b3c2a1d0-0000-4000-8000-000000000008",
+  "type": "OrderChanged",
+  "occurredAt": "2027-02-01T15:00:00Z",
+  "tenantId": "0f8b6c1e-3a52-4d7e-9b0a-5c2f1e7d4a10",
+  "orderId": "9c4e2f10-7b5a-4d83-a1e6-3f0b8d2c5a97",
+  "change": "approved"
+}

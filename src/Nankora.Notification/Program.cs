@@ -23,6 +23,7 @@ builder.Services.AddServiceClient(HttpBookingContacts.ClientName, new Uri(config
     "nankora-notification", "NOTIFICATION_CLIENT_SECRET");
 // Registrado por tipo concreto: o Wolverine gera o código do handler e não aceita fábricas opacas.
 builder.Services.AddSingleton<IBookingContacts, HttpBookingContacts>();
+builder.Services.AddSingleton<IOrderContacts, HttpOrderContacts>();
 
 builder.UseWolverine(options =>
 {

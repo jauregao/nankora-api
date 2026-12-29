@@ -87,6 +87,24 @@ Todas exigem o papel `tatuador` e valem só para o próprio estúdio.
 
 Obrigatórios para enviar: `displayName`, `city`, `slug`, `minimumAge` (18 ou mais), todos os preços com ao menos uma parte do corpo, o `deposit` inteiro e ao menos um dia em `schedule.days`, além de `noticeDays` e `replyDays`.
 
+## Pedidos de orçamento (ADR 0024)
+
+Do cliente, com sessão e e-mail confirmado. Só os próprios pedidos; os dos outros respondem `404`.
+
+- `POST /v1/orders/{slug}` (`multipart/form-data`, `Idempotency-Key` opcional): campo `data` com o JSON `clientName`, `idea`, `bodyPart`, `widthCm`, `heightCm`, `color`, `shading`, `adultConfirmed`; até 3 arquivos em `photos`, JPG ou PNG de até 5 MB. `201`; `409` com 5 pedidos abertos no estúdio. O e-mail vem da conta.
+- `GET /v1/orders` e `GET /v1/orders/{id}`.
+- `POST /v1/orders/{id}/reply` (`multipart`: `text` e `photos`): só em `InfoPedida`; volta a `Enviado`.
+- `GET /v1/orders/{id}/photos/{n}`.
+
+Do tatuador, só do próprio estúdio.
+
+- `GET /v1/studio/orders?page=&status=`: `items` e `counts` por situação.
+- `GET /v1/studio/orders/{id}` e `.../photos/{n}`.
+- `POST .../{id}/approve` `{ price, minutes, message? }`: `price` dentro de `minPrice`–`maxPrice`; `minutes` de 30 a 720, de 30 em 30.
+- `POST .../{id}/ask` `{ text }` e `POST .../{id}/reject` `{ text }`.
+
+Transição que não vale mais responde `409`.
+
 ## Escrita com sessão
 
 Todo método que não seja `GET`, `HEAD` ou `OPTIONS` manda o cabeçalho `X-CSRF`, com qualquer valor. Sem ele, `403`.
@@ -107,7 +125,7 @@ O front trata pelo `status`: `401` sessão acabou, `403` sem acesso, `404` não 
 
 ## Chat do cliente
 
-`POST /v1/public/{slug}/chat`, sem login, atendido pelo Assistant.
+`POST /v1/public/{slug}/chat`, com login (`401` sem sessão) e `X-CSRF`, atendido pelo Assistant.
 
 ```json
 { "messages": [{ "role": "user", "content": "Quero um corvo no braço" }] }
