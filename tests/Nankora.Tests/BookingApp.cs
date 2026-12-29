@@ -1,4 +1,4 @@
-﻿using System.IdentityModel.Tokens.Jwt;
+using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Headers;
 using System.Security.Claims;
 using Amazon.Runtime;
@@ -126,6 +126,9 @@ public class BookingApp : WebApplicationFactory<BookingDbContext>, IAsyncLifetim
         builder.UseSetting("Web:BaseUrl", "http://web.test");
         // Sem isto o lembrete da taxa dependeria da hora em que os testes rodam.
         builder.UseSetting("StudioFee:ReminderHour", "0");
+        // Endereços sem ninguém: os outros serviços aparecem fora do ar, mesmo com eles ligados na máquina.
+        builder.UseSetting("Admin:NotificationBaseUrl", "http://127.0.0.1:1/");
+        builder.UseSetting("Admin:AssistantBaseUrl", "http://127.0.0.1:1/");
         builder.ConfigureTestServices(TrustTestTokens);
     }
 

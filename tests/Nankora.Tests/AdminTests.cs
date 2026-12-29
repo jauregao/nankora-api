@@ -4,7 +4,11 @@ using System.Security.Claims;
 using System.Text.Json;
 using Nankora.Booking.Admin;
 using Nankora.Booking.Studio;
+using Nankora.ServiceDefaults;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Wolverine;
+using Wolverine.Persistence.Durability;
 
 namespace Nankora.Tests;
 
@@ -89,7 +93,7 @@ public class AdminTests(BookingApp app) : IClassFixture<BookingApp>
 
         var overview = await app.Admin().GetFromJsonAsync<AdminOverview>("/v1/admin/overview", Ct);
         Assert.True(overview!.Studios["online"] >= 3);
-        Assert.NotNull(overview.DeadLetters);
+        Assert.NotNull(overview.DeadLetters.Single(q => q.Name == "Booking").Messages);
         Assert.Equal(HttpStatusCode.BadRequest, (await app.Admin().GetAsync("/v1/admin/studios?status=ativo", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await app.Admin().GetAsync($"/v1/admin/studios/{Guid.NewGuid()}", Ct)).StatusCode);
     }
@@ -189,7 +193,38 @@ public class AdminTests(BookingApp app) : IClassFixture<BookingApp>
 
         Assert.True(status!.Services.Single(s => s.Name == "PostgreSQL").Up);
         Assert.True(status.Services.Single(s => s.Name == "Kafka").Up);
-        Assert.Null(status.Services.Single(s => s.Name == "Notification").Up);
+        Assert.False(status.Services.Single(s => s.Name == "Notification").Up);
+        Assert.Null(status.DeadLetters.Single(q => q.Name == "Notification").Messages);
         Assert.Null(status.AssistantUse);
     }
+
+    [Fact]
+    public async Task Fila_morta_e_reprocessada_e_fica_na_auditoria()
+    {
+        var store = app.Services.GetRequiredService<IMessageStore>();
+        var envelope = new Envelope
+        {
+            Id = Guid.CreateVersion7(), Data = "{}"u8.ToArray(), MessageType = "mensagem-de-teste",
+            ContentType = "application/json", Destination = new Uri("kafka://topic/booking.events")
+        };
+        await store.Inbox.MoveToDeadLetterStorageAsync(envelope, new InvalidOperationException("falhou"));
+        Assert.True(await QueueAsync("Booking") >= 1);
+
+        var replayed = await app.Admin().PostAsync("/v1/admin/system/dead-letters/Booking/replay", null, Ct);
+
+        Assert.True((await replayed.Content.ReadFromJsonAsync<DeadLetterCount>(Ct))!.Messages >= 1);
+        Assert.Equal(0, await QueueAsync("Booking"));
+        var audit = await app.Admin().GetStringAsync("/v1/admin/audit?action=dead_letters_replayed", Ct);
+        Assert.Contains("Booking: ", audit);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await app.Admin().PostAsync("/v1/admin/system/dead-letters/Outra/replay", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable,
+            (await app.Admin().PostAsync("/v1/admin/system/dead-letters/Notification/replay", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await app.CreateClient().PostAsync("/v1/admin/system/dead-letters/Booking/replay", null, Ct)).StatusCode);
+    }
+
+    private async Task<int?> QueueAsync(string name) =>
+        (await app.Admin().GetFromJsonAsync<SystemStatus>("/v1/admin/system", Ct))!
+            .DeadLetters.Single(q => q.Name == name).Messages;
 }

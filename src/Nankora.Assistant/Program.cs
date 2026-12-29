@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Nankora.Assistant;
@@ -33,7 +33,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
     options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
 });
 builder.Services.AddAuthorization();
-builder.Services.AddAdminUsage(config, builder.Environment.IsDevelopment());
+builder.Services.AddAdminTokens(config, builder.Environment.IsDevelopment());
 
 // Sem chave o serviço sobe, e a pergunta responde 503.
 if (AssistantModels.Create(config) is { } model)
@@ -82,6 +82,7 @@ app.UseAuthorization();
 app.MapHealthChecks("/health");
 app.MapConversation();
 app.MapAdminUsage();
+app.MapDeadLetters();
 
 // Pergunta de teste, só em desenvolvimento e só sobre estúdios fictícios. O chat do cliente chega na IA-3.
 if (app.Environment.IsDevelopment())

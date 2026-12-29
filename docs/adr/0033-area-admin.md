@@ -33,7 +33,8 @@ A administração atravessa estúdios: acompanha os tatuadores, suspende por abu
 - A conta de produção precisa ser criada já com o segundo fator (API de administração ou `kcadm`): as ações obrigatórias do Keycloak rodam depois do fluxo que o exige.
 - Um Keycloak de desenvolvimento já criado precisa importar o realm novo.
 - As entradas que falharam ficam nos eventos do Keycloak, não na auditoria do app.
-- O Notification não tem HTTP: a tela Sistema não sabe se ele está no ar nem quantas mensagens há na fila morta dele e do Assistant.
+- Cada serviço tem uma rota interna (`/internal/v1/dead-letters`) para contar e reprocessar a própria fila morta. O Booking chama as dos outros com o token de quem está na área admin; o gateway não as expõe. Para isso o Notification passou a ter HTTP (porta 5293), só para essa rota e o `/health`.
+- Reprocessar entra na auditoria. A área admin vê só quantidades, nunca o conteúdo das mensagens.
 
 ## Alternativas
 

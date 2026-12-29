@@ -52,7 +52,7 @@ Sessão própria, do realm `nankora-admin`, com segundo fator. A sessão do site
 | `GET /bff/admin/user` | `{ name, email, logoutUrl, accountUrl }` ou `401` |
 | `GET <logoutUrl>` | Sai |
 | `POST /v1/admin/session` | Registra a entrada na auditoria, uma vez por login |
-| `GET /v1/admin/overview` | `{ studios: { online, draft, suspended, revoked }, pilotPending, deadLetters, at }`; `deadLetters` conta a fila morta do Booking (`null` se não der para ler) |
+| `GET /v1/admin/overview` | `{ studios: { online, draft, suspended, revoked }, pilotPending, deadLetters, at }`; `deadLetters` é `[{ name, messages }]`, a fila morta de cada serviço (`messages` nulo se ele não responder) |
 | `GET /v1/admin/studios?status=&q=&page=` | 20 por página: `{ items: [{ id, name, owner, slug, status, since }], counts, page, hasNext, total }` |
 | `GET /v1/admin/studios/names` | `[{ id, name }]`, para o filtro da auditoria |
 | `GET /v1/admin/studios/{id}` | `{ id, name, owner, email, slug, city, status, publishedAt, blockedAt, timeline }` |
@@ -61,6 +61,7 @@ Sessão própria, do realm `nankora-admin`, com segundo fator. A sessão do site
 | `GET /v1/admin/audit?days=30&action=&studio=&page=` | 50 por página, só leitura |
 | `GET /v1/admin/audit.csv` | Os mesmos filtros, em CSV |
 | `GET /v1/admin/system` | Serviços, filas mortas e mensagens do assistente no mês. `null` quando não há como saber |
+| `POST /v1/admin/system/dead-letters/{queue}/replay` | Reprocessa a fila morta de `Booking`, `Notification` ou `Assistant`: `{ "messages": n }`, com registro na auditoria; `503` se o serviço não responder |
 | `GET /v1/admin/assistant/usage` | Do Assistant: mensagens do mês por estúdio |
 
 Suspender e reativar pedem um login de até 5 minutos: senão, `401` com `type: "urn:nankora:step-up-required"`.

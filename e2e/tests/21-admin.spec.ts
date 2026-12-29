@@ -1,4 +1,6 @@
 import { adminPage } from '../support/admin.ts';
+import { createOrder, newClient } from '../support/agenda.ts';
+import { emailsTo } from '../support/api.ts';
 import { confirmEmail, createStudio, newEmail, register, slugOf } from '../support/cadastro.ts';
 import { expect, test } from '../support/stack.ts';
 
@@ -75,5 +77,43 @@ test.describe('Área admin: segurança', () => {
     expect((await request.get('/v1/admin/studios')).status()).toBe(401);
     await page.goto('/admin');
     await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible();
+  });
+});
+
+test.describe('Área admin: fila morta', () => {
+  test('o e-mail que falhou aparece para o admin e é reenviado', async ({ browser, stack }, info) => {
+    test.setTimeout(300_000);
+    const client = await newClient(browser);
+    const admin = await adminPage(browser);
+    const waiting = async () => {
+      const overview = await (await admin.request.get('/v1/admin/overview')).json();
+      return overview.deadLetters.find((queue: { name: string }) => queue.name === 'Notification').messages;
+    };
+
+    stack.compose('stop', 'mailpit');
+    try {
+      expect((await createOrder(client)).status()).toBe(201);
+      // Três novas tentativas (1, 5 e 30 segundos) e a mensagem para na fila morta.
+      await expect.poll(waiting, { timeout: 150_000, intervals: [3_000] }).toBeGreaterThan(0);
+    } finally {
+      stack.compose('start', 'mailpit');
+    }
+
+    await admin.reload();
+    await expect(admin.getByText(/Fila morta do Notification com \d+ mensage/)).toBeVisible();
+    await info.attach('aviso na visão geral', { body: await admin.screenshot({ fullPage: true }), contentType: 'image/png' });
+    await admin.getByRole('link', { name: 'Ver sistema' }).first().click();
+    await info.attach('fila morta no sistema', { body: await admin.screenshot({ fullPage: true }), contentType: 'image/png' });
+    await admin.getByRole('button', { name: 'Reprocessar a fila do Notification' }).click();
+    await expect(admin.getByRole('status')).toContainText('para a fila');
+
+    await expect
+      .poll(() => emailsTo(client.page.request, client.email).then((all) => all.map((m) => m.Subject), () => []), {
+        timeout: 90_000,
+      })
+      .toContain('Recebemos seu pedido de orçamento');
+    await expect.poll(waiting, { timeout: 30_000 }).toBe(0);
+    await info.attach('fila reprocessada', { body: await admin.screenshot({ fullPage: true }), contentType: 'image/png' });
+    await admin.context().close();
   });
 });

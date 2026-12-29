@@ -19,7 +19,7 @@ const webDir = process.env.WEB_DIR ?? `${root}../nankora-web`;
 
 const services: Record<Name, { url?: string; ready: RegExp }> = {
   Booking: { url: 'http://localhost:5292', ready: /Application started/ },
-  Notification: { ready: /Application started/ },
+  Notification: { url: 'http://localhost:5293', ready: /Application started/ },
   Assistant: { url: 'http://localhost:5294', ready: /Application started/ },
   Gateway: { url: 'http://localhost:5253', ready: /Application started/ },
   // O Angular avisa que compilou antes de abrir a porta; o endereço só sai quando ela já responde.

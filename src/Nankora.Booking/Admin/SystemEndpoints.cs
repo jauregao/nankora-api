@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using Confluent.Kafka;
 using Microsoft.EntityFrameworkCore;
 using Nankora.Booking.Data;
+using Nankora.ServiceDefaults;
+using Wolverine.Persistence.Durability;
 
 namespace Nankora.Booking.Admin;
 
@@ -23,8 +25,70 @@ public static class SystemEndpoints
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(3);
 
-    public static void MapSystemEndpoints(this IEndpointRouteBuilder app) =>
+    /// <summary>Os outros serviços com fila: o nome e a chave do endereço na configuração.</summary>
+    private static readonly (string Name, string Setting)[] Others =
+        [("Notification", "Admin:NotificationBaseUrl"), ("Assistant", "Admin:AssistantBaseUrl")];
+
+    public static void MapSystemEndpoints(this IEndpointRouteBuilder app)
+    {
         app.MapGet("/v1/admin/system", GetAsync).RequireAuthorization(AdminAccess.Policy);
+        app.MapPost("/v1/admin/system/dead-letters/{queue}/replay", ReplayAsync).RequireAuthorization(AdminAccess.Policy);
+    }
+
+    /// <summary>A fila morta de cada serviço. Nulo: não deu para perguntar.</summary>
+    internal static async Task<IReadOnlyList<DeadLetterQueue>> QueuesAsync(HttpRequest request, BookingDbContext db,
+        IConfiguration config, IHttpClientFactory clients, CancellationToken ct)
+    {
+        var others = Others.Select(async other => new DeadLetterQueue(other.Name,
+            (await CallAsync<DeadLetterCount>(request, config[other.Setting], HttpMethod.Get, DeadLetters.Path, clients, ct))
+                ?.Messages)).ToList();
+        return [new("Booking", await DeadLettersAsync(db, ct)), .. await Task.WhenAll(others)];
+    }
+
+    private static async Task<IResult> ReplayAsync(string queue, HttpRequest request, BookingDbContext db,
+        IMessageStore store, IConfiguration config, IHttpClientFactory clients, TimeProvider clock, CancellationToken ct)
+    {
+        DeadLetterCount? replayed;
+        if (queue == "Booking")
+            replayed = new(await store.ReplayDeadLettersAsync(ct));
+        else if (Others.FirstOrDefault(o => o.Name == queue) is { Name: not null } other)
+            replayed = await CallAsync<DeadLetterCount>(request, config[other.Setting], HttpMethod.Post,
+                DeadLetters.Path + "/replay", clients, ct);
+        else
+            return Results.NotFound();
+
+        if (replayed is null)
+            return Results.Problem($"O {queue} não respondeu. Tente de novo.",
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+        if (replayed.Messages > 0)
+        {
+            db.Record(request.HttpContext.User, clock, AuditActions.DeadLettersReplayed,
+                $"{queue}: {replayed.Messages}");
+            await db.SaveChangesAsync(ct);
+        }
+        return Results.Ok(replayed);
+    }
+
+    /// <summary>Chama outro serviço com o token de quem está na área admin. Nulo se ele não responder.</summary>
+    private static async Task<T?> CallAsync<T>(HttpRequest request, string? address, HttpMethod method, string path,
+        IHttpClientFactory clients, CancellationToken ct) where T : class
+    {
+        if (address is null || !AuthenticationHeaderValue.TryParse(request.Headers.Authorization, out var token))
+            return null;
+        try
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(Patience);
+            using var message = new HttpRequestMessage(method, new Uri(new Uri(address), path));
+            message.Headers.Authorization = token;
+            using var response = await clients.CreateClient().SendAsync(message, limit.Token);
+            return response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync<T>(limit.Token) : null;
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException && !ct.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
 
     private static async Task<IResult> GetAsync(HttpRequest request, BookingDbContext db, IConfiguration config,
         IHttpClientFactory clients, TimeProvider clock, CancellationToken ct)
@@ -33,6 +97,8 @@ public static class SystemEndpoints
         var assistant = IsUpAsync(clients, config["Admin:Services:Assistant"], ct);
         var keycloak = IsUpAsync(clients,
             config["Auth:AdminAuthority"] is { } authority ? $"{authority}/.well-known/openid-configuration" : null, ct);
+        var notification = IsUpAsync(clients,
+            config["Admin:NotificationBaseUrl"] is { } address ? $"{address}health" : null, ct);
         var kafka = Task.Run(() => KafkaIsUp(config["Kafka:BootstrapServers"]!), ct);
 
         var services = new List<ServiceStatus>
@@ -40,15 +106,14 @@ public static class SystemEndpoints
             new("Gateway", await gateway),
             new("Booking", true),
             new("Assistant", await assistant),
-            // O Notification não tem HTTP: não há o que perguntar.
-            new("Notification", null),
+            new("Notification", await notification),
             new("Keycloak", await keycloak),
             new("Kafka", await kafka),
             new("PostgreSQL", await db.Database.CanConnectAsync(ct))
         };
 
         return Results.Ok(new SystemStatus(clock.GetUtcNow(), services,
-            [new("Booking", await DeadLettersAsync(db, ct)), new("Notification", null), new("Assistant", null)],
+            await QueuesAsync(request, db, config, clients, ct),
             await AssistantUseAsync(request, db, config, clients, ct)));
     }
 
@@ -87,7 +152,7 @@ public static class SystemEndpoints
         try
         {
             return await db.Database
-                .SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM wolverine.wolverine_dead_letters")
+                .SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM wolverine.wolverine_dead_letters WHERE replayable IS NOT TRUE")
                 .SingleAsync(ct);
         }
         catch (Npgsql.PostgresException e) when (e.SqlState == Npgsql.PostgresErrorCodes.UndefinedTable)
@@ -100,31 +165,15 @@ public static class SystemEndpoints
     private static async Task<IReadOnlyList<AssistantUse>?> AssistantUseAsync(HttpRequest request, BookingDbContext db,
         IConfiguration config, IHttpClientFactory clients, CancellationToken ct)
     {
-        if (config["Admin:AssistantBaseUrl"] is not { } address
-            || !AuthenticationHeaderValue.TryParse(request.Headers.Authorization, out var token))
+        var usage = await CallAsync<List<StudioUsage>>(request, config["Admin:AssistantBaseUrl"], HttpMethod.Get,
+            "v1/admin/assistant/usage", clients, ct);
+        if (usage is null)
             return null;
 
-        List<StudioUsage>? usage;
-        try
-        {
-            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            limit.CancelAfter(Patience);
-            using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(new Uri(address), "v1/admin/assistant/usage"));
-            message.Headers.Authorization = token;
-            using var response = await clients.CreateClient().SendAsync(message, limit.Token);
-            if (!response.IsSuccessStatusCode)
-                return null;
-            usage = await response.Content.ReadFromJsonAsync<List<StudioUsage>>(limit.Token);
-        }
-        catch (Exception e) when (e is HttpRequestException or OperationCanceledException && !ct.IsCancellationRequested)
-        {
-            return null;
-        }
-
-        var ids = usage!.Select(u => u.TenantId).ToList();
+        var ids = usage.Select(u => u.TenantId).ToList();
         var names = await db.Tenants.AsNoTracking().Where(t => ids.Contains(t.Id))
             .ToDictionaryAsync(t => t.Id, t => t.DisplayName, ct);
-        return usage!.OrderByDescending(u => u.Messages)
+        return usage.OrderByDescending(u => u.Messages)
             .Where(u => names.ContainsKey(u.TenantId))
             .Select(u => new AssistantUse(names[u.TenantId], u.Messages)).ToList();
     }

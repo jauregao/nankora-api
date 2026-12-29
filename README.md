@@ -18,7 +18,7 @@ Plataforma multi-tenant de orçamento e agenda para tatuadores: o cliente pede u
 |---|---|---|
 | `src/Nankora.Gateway` | Gateway e BFF | 5253 |
 | `src/Nankora.Booking` | Perfil, preços e orçamento (módulo Studio), agenda, reserva e comprovante | 5292 |
-| `src/Nankora.Notification` | Consumidor dos eventos e envio de e-mails | sem HTTP |
+| `src/Nankora.Notification` | Consumidor dos eventos e envio de e-mails | 5293 |
 | `src/Nankora.Assistant` | Chat do cliente, base de conhecimento por estúdio e Gemini | 5294 |
 
 ## Tecnologias
