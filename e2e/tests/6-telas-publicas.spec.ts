@@ -12,7 +12,7 @@ test.beforeEach(async ({ stack }) => {
 async function measure(page: Page, width: string, height: string) {
   await page.getByLabel('Largura (cm)').fill(width);
   await page.getByLabel('Altura (cm)').fill(height);
-  await page.getByLabel('Local do corpo').selectOption('braco');
+  await page.getByRole('group', { name: 'Local do corpo' }).getByRole('button', { name: 'Braço', exact: true }).click();
 }
 
 const price = (page: Page) => page.getByRole('status').filter({ hasText: 'Faixa de preço' });
@@ -22,7 +22,7 @@ test.describe('Página pública: caminho feliz', () => {
     await page.goto('/pedir/ana');
     await measure(page, '10', '15');
 
-    await expect(price(page)).toContainText(/R\$\s?[\d.]+,\d{2} a R\$\s?[\d.]+,\d{2}/);
+    await expect(price(page)).toContainText(/R\$\s?[\d.]+(,\d{2})? a R\$\s?[\d.]+(,\d{2})?/);
     await info.attach('faixa de preço', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
 

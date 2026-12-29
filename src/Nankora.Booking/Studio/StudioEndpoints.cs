@@ -9,7 +9,9 @@ using Nankora.Booking.Endpoints;
 
 namespace Nankora.Booking.Studio;
 
-public record PublicStudio(string Slug, string DisplayName, string? Bio, string TimeZone, IReadOnlyList<string> BodyParts);
+/// <summary>O que a página pública mostra. Cidade, Instagram e cuidados vêm do formulário de liberação.</summary>
+public record PublicStudio(string Slug, string DisplayName, string? Bio, string TimeZone, IReadOnlyList<string> BodyParts,
+    string? City, string? Instagram, string? CareBefore);
 
 public record QuoteRequest(decimal WidthCm, decimal HeightCm, string? BodyPart, bool Color, bool Shading);
 
@@ -59,7 +61,9 @@ public static class StudioEndpoints
         var table = await PriceTableOfAsync(db, tenant.Id, ct);
         // Sem tabela, a lista vem vazia e a página não oferece orçamento. Os preços em si não saem daqui.
         var parts = table?.BodyPartMultipliers.Keys.Order().ToList() ?? [];
-        return Results.Ok(new PublicStudio(tenant.Slug, tenant.DisplayName, tenant.Bio, tenant.TimeZone, parts));
+        var data = await OnboardingOfAsync(db, tenant.Id, ct);
+        return Results.Ok(new PublicStudio(tenant.Slug, tenant.DisplayName, tenant.Bio, tenant.TimeZone, parts,
+            data?.City, data?.Instagram, data?.Care?.Before));
     }
 
     private static async Task<IResult> QuoteAsync(string slug, QuoteRequest request, BookingDbContext db, CancellationToken ct)
@@ -186,6 +190,13 @@ public static class StudioEndpoints
                 cm2_per_hour = excluded.cm2_per_hour, range_percent = excluded.range_percent,
                 body_part_multipliers = excluded.body_part_multipliers, updated_at = excluded.updated_at
             """, ct);
+    }
+
+    private static async Task<OnboardingData?> OnboardingOfAsync(BookingDbContext db, Guid tenantId, CancellationToken ct)
+    {
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, ct);
+        var json = await db.StudioSettings.AsNoTracking().Select(s => s.Data).SingleOrDefaultAsync(ct);
+        return json is null ? null : JsonSerializer.Deserialize<OnboardingData>(json, JsonSerializerOptions.Web);
     }
 
     private static async Task<PriceTable?> PriceTableOfAsync(BookingDbContext db, Guid tenantId, CancellationToken ct)

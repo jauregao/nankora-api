@@ -38,6 +38,10 @@ O único papel de pessoa é `admin`. Tatuador é quem tem estúdio (ADR 0025), e
 
 O `slug` e o nome nascem do e-mail e do cadastro e são provisórios: o formulário da etapa 2 escolhe os definitivos. O front só chama esta rota quando a pessoa clica no botão, nunca sozinho.
 
+## Página pública
+
+`GET /v1/public/{slug}`, sem sessão: `{ slug, displayName, bio, timeZone, bodyParts, city, instagram, careBefore }`. Cidade, Instagram e cuidados antes da sessão vêm do formulário de liberação e podem faltar. Preços e chave Pix não saem daqui.
+
 ## Piloto por convite
 
 Só com o papel `admin` (ADR 0023). O e-mail vai no corpo, nunca na URL.
