@@ -1,3 +1,4 @@
+using Nankora.Booking.Admin;
 using Nankora.Booking.Data;
 using Nankora.Booking.Endpoints;
 using Nankora.Booking.Events;
@@ -47,7 +48,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(BookingEndpoints.TattooerPolicy, p => p.RequireRole("tatuador"))
     .AddPolicy(BookingEndpoints.InternalPolicy, p => p.RequireRole("booking-internal"))
-    .AddPolicy(StudioKnowledge.Policy, p => p.RequireRole("studio-knowledge"));
+    .AddPolicy(StudioKnowledge.Policy, p => p.RequireRole("studio-knowledge"))
+    .AddPolicy(PilotEndpoints.Policy, p => p.RequireRole("admin"));
 
 // Todo erro sai como application/problem+json, inclusive 401, 403 e 404 sem corpo (docs/api).
 builder.Services.AddProblemDetails();
@@ -81,6 +83,7 @@ app.MapStudioEndpoints();
 app.MapStudioKnowledge();
 app.MapProofEndpoints();
 app.MapReviewEndpoints();
+app.MapPilotEndpoints();
 
 app.Run();
 

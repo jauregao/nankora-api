@@ -21,6 +21,27 @@ public class Tenant
     public int? MinimumAge { get; set; }
     /// <summary>Quando o formulário de liberação foi enviado. Sem isso a página pública não existe.</summary>
     public DateTimeOffset? PublishedAt { get; set; }
+    /// <summary>Acesso ao piloto revogado: o painel fecha e a página sai do ar, sem apagar nada (ADR 0023).</summary>
+    public DateTimeOffset? SuspendedAt { get; set; }
+}
+
+/// <summary>
+/// E-mail que pediu ou recebeu acesso ao piloto (ADR 0023). Como <see cref="Tenant"/>, não tem RLS: é
+/// consultado antes de existir um estúdio.
+/// </summary>
+public class PilotAccess
+{
+    public const string Pending = "Pending";
+    public const string Approved = "Approved";
+    public const string Revoked = "Revoked";
+
+    /// <summary>Sempre em minúsculas.</summary>
+    public required string Email { get; set; }
+    public required string Status { get; set; }
+    public DateTimeOffset RequestedAt { get; set; }
+    public DateTimeOffset? DecidedAt { get; set; }
+
+    public static string Normalize(string email) => email.Trim().ToLowerInvariant();
 }
 
 /// <summary>Rascunho do formulário de liberação, salvo como o tatuador deixou.</summary>
@@ -102,6 +123,7 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
     public DbSet<IdempotencyKey> IdempotencyKeys => Set<IdempotencyKey>();
     public DbSet<StudioOnboarding> Onboardings => Set<StudioOnboarding>();
     public DbSet<StudioSettings> StudioSettings => Set<StudioSettings>();
+    public DbSet<PilotAccess> PilotAccesses => Set<PilotAccess>();
 
     /// <summary>
     /// Toma a chave para este pedido, dentro da transação dele. Falso se outro pedido já a tem; se o outro ainda
@@ -134,7 +156,18 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
             tenant.Property(t => t.Instagram).HasColumnName("instagram").HasMaxLength(30);
             tenant.Property(t => t.MinimumAge).HasColumnName("minimum_age");
             tenant.Property(t => t.PublishedAt).HasColumnName("published_at");
+            tenant.Property(t => t.SuspendedAt).HasColumnName("suspended_at");
             tenant.HasIndex(t => t.Slug).IsUnique();
+        });
+
+        model.Entity<PilotAccess>(access =>
+        {
+            access.ToTable("pilot_access");
+            access.HasKey(a => a.Email);
+            access.Property(a => a.Email).HasColumnName("email").HasMaxLength(254);
+            access.Property(a => a.Status).HasColumnName("status").HasMaxLength(10);
+            access.Property(a => a.RequestedAt).HasColumnName("requested_at");
+            access.Property(a => a.DecidedAt).HasColumnName("decided_at");
         });
 
         model.Entity<StudioMember>(member =>
@@ -236,6 +269,13 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
         await Database.ExecuteSqlAsync($"SELECT set_config('app.tenant_id', {tenantId.ToString()}, true)", ct);
         return transaction;
     }
+}
+
+public static class TenantQueries
+{
+    /// <summary>Estúdios com a página no ar: publicada e sem acesso revogado.</summary>
+    public static IQueryable<Tenant> Online(this IQueryable<Tenant> tenants) =>
+        tenants.Where(t => t.PublishedAt != null && t.SuspendedAt == null);
 }
 
 /// <summary>Usado só pelo <c>dotnet ef</c> para gerar migrações.</summary>

@@ -18,6 +18,10 @@
         "description": "Cuida de um estúdio"
       },
       {
+        "name": "admin",
+        "description": "Administra o piloto"
+      },
+      {
         "name": "cliente",
         "description": "Pede orçamento e agenda"
       }
@@ -168,6 +172,25 @@
       ],
       "realmRoles": [
         "tatuador"
+      ]
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000003",
+      "username": "admin",
+      "enabled": true,
+      "email": "admin@nankora.test",
+      "emailVerified": true,
+      "firstName": "Admin",
+      "lastName": "Dev",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEV_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "admin"
       ]
     },
     {

@@ -17,8 +17,10 @@ public static class CreateStudio
     internal static readonly HashSet<string> Reserved =
         ["www", "app", "api", "auth", "admin", "painel", "login", "register", "mail", "suporte", "ajuda", "nankora", "status"];
 
+    public const string PilotClosed = "pilot_closed";
+
     public static async Task<IResult> PutMeAsync(ClaimsPrincipal user, BookingDbContext db,
-        ILoggerFactory loggers, CancellationToken ct)
+        ILoggerFactory loggers, TimeProvider clock, CancellationToken ct)
     {
         if (await ExistingAsync(db, user, ct) is { } existing)
             return Results.Ok(existing);
@@ -27,6 +29,14 @@ public static class CreateStudio
             || user.FindFirstValue("email") is not { Length: > 0 and <= 254 } email
             || !string.Equals(user.FindFirstValue("email_verified"), "true", StringComparison.OrdinalIgnoreCase))
             return Results.Forbid();
+
+        // Suspenso não cria um segundo estúdio, mesmo com outro e-mail convidado. Só a suspensão recusa: um
+        // vínculo sem ela é de um pedido simultâneo do mesmo usuário, que o índice único resolve abaixo.
+        var suspended = await db.StudioMembers.AnyAsync(
+            m => m.UserId == userId && db.Tenants.Any(t => t.Id == m.TenantId && t.SuspendedAt != null), ct);
+        if (suspended || !await AllowedAsync(db, email, clock, ct))
+            return Results.Problem("O piloto é só por convite. Seu pedido de acesso ficou registrado.",
+                type: PilotClosed, statusCode: StatusCodes.Status403Forbidden);
 
         var name = DisplayName(user.FindFirstValue("name"), email);
         var slug = SlugFrom(email);
@@ -83,6 +93,21 @@ public static class CreateStudio
         await db.StudioOfAsync(user, ct) is { } tenantId
             ? await db.Tenants.Where(t => t.Id == tenantId).Select(t => new MyStudio(t.Slug, t.DisplayName, t.PublishedAt != null)).SingleAsync(ct)
             : null;
+
+    /// <summary>Só e-mail aprovado cria estúdio. O de quem não foi convidado fica pendente, para aprovar depois.</summary>
+    private static async Task<bool> AllowedAsync(BookingDbContext db, string email, TimeProvider clock, CancellationToken ct)
+    {
+        var key = PilotAccess.Normalize(email);
+        var now = clock.GetUtcNow();
+        var requested = await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO pilot_access (email, status, requested_at) VALUES ({key}, {PilotAccess.Pending}, {now})
+            ON CONFLICT DO NOTHING
+            """, ct);
+        if (requested == 1)
+            StudioEndpoints.PilotRequests.Add(1);
+        return requested == 0
+               && await db.PilotAccesses.AnyAsync(a => a.Email == key && a.Status == PilotAccess.Approved, ct);
+    }
 
     private static string DisplayName(string? name, string email)
     {

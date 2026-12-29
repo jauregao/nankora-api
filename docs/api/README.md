@@ -34,8 +34,19 @@ Papéis: `tatuador` e `cliente`. O estúdio não vem no token.
 | `201` com o estúdio | criou agora |
 | `200` com o estúdio | já existia |
 | `403` | sem o papel `tatuador` ou com e-mail não confirmado |
+| `403` com `type: "pilot_closed"` | e-mail sem convite (o pedido fica pendente) ou acesso revogado |
 
 O `slug` e o nome nascem do e-mail e do cadastro e são provisórios: o formulário da etapa 2 escolhe os definitivos. O front chama esta rota quando o `GET` responde `403` e o usuário tem o papel.
+
+## Piloto por convite
+
+Só com o papel `admin` (ADR 0023). O e-mail vai no corpo, nunca na URL.
+
+| Rota | Para quê |
+|---|---|
+| `GET /v1/admin/pilot` | Até 200 e-mails, pendentes primeiro, com a contagem de reservas de cada estúdio |
+| `POST /v1/admin/pilot/approve` | `{ "email": "..." }`: convida ou reativa. `204` |
+| `POST /v1/admin/pilot/revoke` | `{ "email": "..." }`: fecha o painel e tira a página do ar. `204` |
 
 ## Formulário de liberação (etapa 2)
 
