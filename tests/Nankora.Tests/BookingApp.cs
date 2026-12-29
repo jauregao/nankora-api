@@ -113,6 +113,8 @@ public class BookingApp : WebApplicationFactory<BookingDbContext>, IAsyncLifetim
         builder.UseSetting("Storage:Bucket", "comprovantes");
         builder.UseSetting("STORAGE_SECRET_KEY", Password);
         builder.UseSetting("Web:BaseUrl", "http://web.test");
+        // Sem isto o lembrete da taxa dependeria da hora em que os testes rodam.
+        builder.UseSetting("StudioFee:ReminderHour", "0");
         builder.ConfigureTestServices(TrustTestTokens);
     }
 

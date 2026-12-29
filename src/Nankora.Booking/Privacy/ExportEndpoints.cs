@@ -61,6 +61,8 @@ public static class ExportEndpoints
         var blocks = await db.AgendaBlocks.AsNoTracking().OrderBy(b => b.StartsAt).ToListAsync(ct);
         var received = await db.Orders.AsNoTracking().OrderBy(o => o.CreatedAt).ToListAsync(ct);
         var bookings = await BookingsAsync(db, received, ct);
+        var fee = await db.StudioFees.AsNoTracking().SingleOrDefaultAsync(ct);
+        var feeCharges = await db.StudioFeeCharges.AsNoTracking().OrderBy(c => c.PeriodFrom).ToListAsync(ct);
 
         var files = new List<(string Key, string Name)>();
         foreach (var key in await storage.ListAsync($"{tenantId}/estudio/", ct))
@@ -89,6 +91,8 @@ public static class ExportEndpoints
             page = new { draft = Parse(page?.Draft), published = Parse(page?.Published) },
             showcase,
             agendaBlocks = blocks,
+            studioFee = fee,
+            studioFeeCharges = feeCharges,
             orders
         };
         return await ZipAsync(http, storage, "estudio", data, files, ct);
