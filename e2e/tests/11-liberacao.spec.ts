@@ -82,7 +82,7 @@ test.describe('Liberação: caminho feliz', () => {
     await shot(page, info, 'página no ar');
     await next(page, 'Ir para o painel');
 
-    await expect(page.getByText('Nenhuma reserva.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Nenhum horário hoje' })).toBeVisible();
     expect((await request.get(`/v1/public/${slug}`)).status()).toBe(200);
     await page.goto(`http://${slug}.localhost:4200/`);
     await expect(page.getByText('Corvo Tattoo').first()).toBeVisible();
