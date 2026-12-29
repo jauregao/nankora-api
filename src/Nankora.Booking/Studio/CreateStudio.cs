@@ -30,8 +30,11 @@ public static class CreateStudio
             || !string.Equals(user.FindFirstValue("email_verified"), "true", StringComparison.OrdinalIgnoreCase))
             return Results.Forbid();
 
-        // Quem já tem estúdio e chegou até aqui está suspenso: não se cria um segundo.
-        if (await db.StudioMembers.AnyAsync(m => m.UserId == userId, ct) || !await AllowedAsync(db, email, clock, ct))
+        // Suspenso não cria um segundo estúdio, mesmo com outro e-mail convidado. Só a suspensão recusa: um
+        // vínculo sem ela é de um pedido simultâneo do mesmo usuário, que o índice único resolve abaixo.
+        var suspended = await db.StudioMembers.AnyAsync(
+            m => m.UserId == userId && db.Tenants.Any(t => t.Id == m.TenantId && t.SuspendedAt != null), ct);
+        if (suspended || !await AllowedAsync(db, email, clock, ct))
             return Results.Problem("O piloto é só por convite. Seu pedido de acesso ficou registrado.",
                 type: PilotClosed, statusCode: StatusCodes.Status403Forbidden);
 
