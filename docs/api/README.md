@@ -183,6 +183,8 @@ Só o dono do pedido; os três `POST` devolvem o pedido atualizado e avisam o ta
 | `GET /v1/public/{slug}/showcase` | A mesma lista, para a página pública |
 | `GET /v1/public/{slug}/showcase/{id}/photo` | A imagem, sem login (até 300 por minuto por IP) |
 
+`GET /v1/public/{slug}` e `/showcase` também são lidas pelo servidor da página do nankora-web, para a busca e a prévia do link ([ADR 0032](../adr/0032-pagina-publica-no-servidor.md)). A foto da prévia (`og:image`) é a primeira da galeria ou, sem ela, o primeiro flash.
+
 JPG ou PNG de até 5 MB; local e aparelho saem antes de guardar. Até 60 flashes e 30 fotos na galeria.
 
 ## Configurações

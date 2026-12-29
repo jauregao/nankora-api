@@ -4,6 +4,8 @@ Back-end da Nankora. O front-end fica no repositório [nankora-web](https://gith
 
 > **Estado atual:** a fundação, o orçamento e o formulário de liberação estão prontos: o tatuador novo preenche o estúdio, para quando quiser, e a página só vai ao ar no envio. O cliente vê a página pública do tatuador, recebe a faixa de preço e manda um pedido com fotos pela própria conta; o tatuador aprova o valor, pergunta ou recusa (ADR 0024). No pedido aprovado, o cliente escolhe um dos horários livres e manda o comprovante do sinal no mesmo envio (ADR 0026). A agenda recusa horários sobrepostos e o reenvio com `Idempotency-Key` não duplica a reserva. O tatuador confirma ou recusa, e o cliente é avisado; recusado, ele pode mandar outro. Sem resposta, o tatuador recebe até 3 lembretes, um a cada 4 horas. O Booking publica os eventos pelo outbox e o Notification envia os e-mails. Orçamento, envio do comprovante, validação e preços têm tela no nankora-web. O assistente já indexa o que cada estúdio publicou e busca os trechos de um estúdio por vez; o cliente, com conta, conversa com ele em `/pedir/<slug>/chat`, e a conversa termina num resumo da ideia, que preenche o pedido. No painel, o tatuador vê o dia e o calendário, remarca, cancela, conclui, bloqueia horários, divide um projeto em várias sessões (ADR 0027). Cliente e tatuador baixam os próprios dados e podem apagá-los, e os prazos de guarda são aplicados uma vez por dia (ADR 0028). Nas configurações, o tatuador escolhe quais e-mails recebe, inclusive um resumo da agenda de manhã, e pode desligar o chat (ADR 0031). O piloto do MVP 1 é por convite: só e-mail liberado pela administração cria estúdio (ADR 0023). O diagrama abaixo é a arquitetura alvo.
 
+A página do tatuador (`<slug>.<domínio>`) é montada no servidor do nankora-web, para aparecer na busca e na prévia de link ([ADR 0032](docs/adr/0032-pagina-publica-no-servidor.md), proposto).
+
 ## Objetivo
 
 Plataforma multi-tenant de orçamento e agenda para tatuadores: o cliente pede um orçamento, o tatuador aprova, o cliente marca o horário com o comprovante do sinal e o tatuador confere no painel. A plataforma não processa pagamentos.
@@ -227,6 +229,7 @@ Os bancos ficam na mesma instância PostgreSQL. Todos os serviços enviarão tra
 | PostgreSQL em vez de SQL Server | Exclusion constraint para a agenda, Row-Level Security para os tenants e pgvector para o RAG no mesmo banco | [0002](docs/adr/0002-postgresql.md) |
 | Kafka com Wolverine | Outbox, inbox e retry sem código próprio | [0004](docs/adr/0004-kafka-e-wolverine.md) |
 | Isolamento por tenant com RLS | Um filtro esquecido não vaza dados | [0003](docs/adr/0003-isolamento-por-tenant.md) |
+| Página do tatuador montada no servidor, só com dados públicos (proposto) | Busca e prévia de link | [0032](docs/adr/0032-pagina-publica-no-servidor.md) |
 | Orçamento por tabela de regras | Preço previsível e testável | [0013](docs/adr/0013-orcamento-deterministico.md) |
 | `Idempotency-Key` no PostgreSQL | Reenvio não duplica reserva | [0011](docs/adr/0011-idempotencia.md) |
 | Exclusion constraint na agenda | Impede double booking no banco | [0006](docs/adr/0006-agenda-sem-double-booking.md) |
