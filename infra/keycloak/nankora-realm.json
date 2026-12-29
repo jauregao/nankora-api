@@ -202,7 +202,7 @@
         "providerId": "declarative-user-profile",
         "config": {
           "kc.user.profile.config": [
-            "{\"unmanagedAttributePolicy\": \"ADMIN_EDIT\", \"attributes\": [{\"name\": \"username\", \"displayName\": \"${username}\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}}, {\"name\": \"email\", \"displayName\": \"E-mail\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}}, {\"name\": \"firstName\", \"displayName\": \"Seu nome\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}}]}"
+            "{\"unmanagedAttributePolicy\": \"ADMIN_EDIT\", \"attributes\": [{\"name\": \"username\", \"displayName\": \"${username}\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}}, {\"name\": \"firstName\", \"displayName\": \"Seu nome\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}}, {\"name\": \"email\", \"displayName\": \"E-mail\", \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}}]}"
           ]
         }
       }
@@ -222,6 +222,7 @@
   ],
   "defaultLocale": "pt-BR",
   "loginTheme": "nankora",
+  "emailTheme": "nankora",
   "smtpServer": {
     "host": "mailpit",
     "port": "1025",
@@ -232,11 +233,65 @@
     {
       "alias": "google",
       "providerId": "google",
+      "displayName": "Google",
       "enabled": "${GOOGLE_LOGIN_ENABLED}",
       "trustEmail": true,
       "config": {
         "clientId": "${GOOGLE_CLIENT_ID}",
         "clientSecret": "${GOOGLE_CLIENT_SECRET}"
+      }
+    }
+  ],
+  "registrationFlow": "cadastro",
+  "authenticationFlows": [
+    {
+      "alias": "cadastro",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "registration-page-form",
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "authenticatorFlow": true,
+          "flowAlias": "cadastro-formulario"
+        }
+      ]
+    },
+    {
+      "alias": "cadastro-formulario",
+      "providerId": "form-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "registration-user-creation",
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "authenticatorFlow": false
+        },
+        {
+          "authenticator": "registration-password-action",
+          "requirement": "REQUIRED",
+          "priority": 50,
+          "authenticatorFlow": false,
+          "authenticatorConfig": "senha-no-cadastro"
+        },
+        {
+          "authenticator": "registration-terms-and-conditions",
+          "requirement": "REQUIRED",
+          "priority": 70,
+          "authenticatorFlow": false
+        }
+      ]
+    }
+  ],
+  "authenticatorConfig": [
+    {
+      "alias": "senha-no-cadastro",
+      "config": {
+        "always_set_password_on_register_form": "true"
       }
     }
   ]
