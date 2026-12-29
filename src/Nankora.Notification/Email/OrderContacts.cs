@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 namespace Nankora.Notification.Email;
 
 public record OrderContact(string ClientName, string ClientEmail, string TattooerName, string TattooerEmail,
-    string ClientLink, string PanelLink, decimal? Price);
+    string ClientLink, string PanelLink, decimal? Price, IReadOnlyList<string>? Muted = null);
 
 public interface IOrderContacts
 {

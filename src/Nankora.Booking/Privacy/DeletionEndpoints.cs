@@ -136,6 +136,9 @@ public static class DeletionEndpoints
         tenant.MinimumAge = null;
         tenant.PublishedAt = null;
         tenant.DeletedAt = now;
+        tenant.ChatEnabled = true;
+        tenant.EmailChoices = null;
+        tenant.AgendaSummarySentOn = null;
         db.Erasures.Add(new Erasure
         {
             Id = Guid.CreateVersion7(), Kind = Erasure.Studio, SubjectId = tenantId.ToString(), ErasedAt = now
