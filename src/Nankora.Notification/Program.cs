@@ -24,6 +24,7 @@ builder.Services.AddServiceClient(HttpBookingContacts.ClientName, new Uri(config
 // Registrado por tipo concreto: o Wolverine gera o código do handler e não aceita fábricas opacas.
 builder.Services.AddSingleton<IBookingContacts, HttpBookingContacts>();
 builder.Services.AddSingleton<IOrderContacts, HttpOrderContacts>();
+builder.Services.AddSingleton<IStudioFeeContacts, HttpStudioFeeContacts>();
 builder.Services.AddSingleton<IStudioAgendas, HttpStudioAgendas>();
 
 builder.UseWolverine(options =>

@@ -208,6 +208,22 @@ JPG ou PNG de até 5 MB; local e aparelho saem antes de guardar. Até 60 flashes
 
 `GET /v1/studio/billing?from=2027-01-01&to=2027-01-31`, só o tatuador. As duas datas entram, no fuso do estúdio, com no máximo dois anos entre elas. Devolve `{ from, to, total, groups: [{ status, sessions, value }], clients: [{ name, sessions, total, lastSession }] }`; `status` é `aguardando`, `confirmado` ou `realizado`. O valor de cada sessão é o orçamento aprovado dividido pelo número de sessões. Falta e sessão cancelada ou expirada não entram, e o e-mail do cliente não sai.
 
+## Taxa do estúdio (ADR 0030)
+
+Do tatuador, só do próprio estúdio. O cliente não vê, e nada é pago ou cobrado pelo Nankora. Datas como `2027-01-31`, no fuso do estúdio.
+
+| Rota | O que faz |
+|---|---|
+| `GET /v1/studio/fee` | `{ enabled, place, model, value, cycle, dueDay, reminder, reminderDays }`. Quem nunca configurou recebe os campos nulos |
+| `PUT /v1/studio/fee` | Grava o mesmo corpo. `model`: `day`, `month` ou `percent`; `cycle`: `week`, `fortnight` ou `month` (com `model` `month`, sempre `month`); `dueDay`: 0 (domingo) a 6 na semana e na quinzena, 1 a 31 no mês; `reminderDays`: 0 a 7. Com `enabled: false`, só desliga |
+| `GET /v1/studio/fee/statement` | `{ fee, today, due, month: { from, realized, fee, keep }, charges }`. `month` é nulo com a taxa desligada |
+| `POST /v1/studio/fee/charges/{id}/pay` | `{ paidOn?, amount?, note?, days? }`; `days` só no modelo por dia. `204`; `409` se já paga |
+| `DELETE /v1/studio/fee/charges/{id}/pay` | Desfaz |
+
+Cada item de `charges`: `{ id, from, to, firstDay, lastDay, dueOn, place, model, value, sessions, sessionsValue, days, amount, paidOn, note }`. Períodos sem valor e sem pagamento não aparecem.
+
+`GET /v1/studio/home` ganha `fee`, nulo com a taxa desligada: `{ place, today, due: charges, week: { model, value, days, amount, keep } }`, com as cobranças em aberto e a previsão sobre as sessões da semana. `week` é nulo na taxa fixa por mês.
+
 ## Dados e conta (ADR 0028)
 
 | Rota | Quem | O que faz |

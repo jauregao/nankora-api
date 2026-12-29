@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "StudioFeeReminderDue",
+  "description": "A taxa do estúdio está para vencer ou vence hoje (ADR 0030).",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "occurredAt",
+    "tenantId",
+    "chargeId",
+    "kind"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "const": "StudioFeeReminderDue"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC, ISO 8601"
+    },
+    "tenantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "chargeId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "kind": {
+      "enum": ["before", "due"]
+    }
+  },
+  "additionalProperties": true
+}

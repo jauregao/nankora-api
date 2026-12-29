@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.EntityFrameworkCore.Storage;
 using Nankora.Booking.Orders;
+using Nankora.Booking.StudioFees;
 using Wolverine.EntityFrameworkCore;
 
 namespace Nankora.Booking.Data;
@@ -250,6 +251,8 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
     public DbSet<ClientOrder> ClientOrders => Set<ClientOrder>();
     public DbSet<AgendaBlock> AgendaBlocks => Set<AgendaBlock>();
     public DbSet<Erasure> Erasures => Set<Erasure>();
+    public DbSet<StudioFee> StudioFees => Set<StudioFee>();
+    public DbSet<StudioFeeCharge> StudioFeeCharges => Set<StudioFeeCharge>();
 
     /// <summary>
     /// Toma a chave para este pedido, dentro da transação dele. Falso se outro pedido já a tem; se o outro ainda
@@ -494,6 +497,8 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
             page.Property(p => p.SavedAt).HasColumnName("saved_at");
             page.HasOne<Tenant>().WithOne().HasForeignKey<StudioPage>(p => p.TenantId);
         });
+
+        model.MapStudioFees();
 
         // As tabelas do outbox ficam no schema do Wolverine e são criadas por ele, não pelas migrações.
         model.MapWolverineEnvelopeStorage("wolverine");

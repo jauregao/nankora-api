@@ -1,0 +1,8 @@
+{
+  "eventId": "b3c2a1d0-0000-4000-8000-000000000009",
+  "type": "StudioFeeReminderDue",
+  "occurredAt": "2027-01-13T12:00:00Z",
+  "tenantId": "0f8b6c1e-3a52-4d7e-9b0a-5c2f1e7d4a10",
+  "chargeId": "0191f3a2-6c11-7d4e-9a55-4b2c8e1f7a90",
+  "kind": "before"
+}
