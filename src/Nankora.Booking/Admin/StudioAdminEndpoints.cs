@@ -35,7 +35,7 @@ public record AdminTimelineEntry(string Kind, DateTimeOffset At, string? Reason)
 public record AdminStudioDetail(Guid Id, string Name, string? Owner, string Email, string Slug, string? City,
     string Status, DateTimeOffset? PublishedAt, DateTimeOffset? BlockedAt, IReadOnlyList<AdminTimelineEntry> Timeline);
 
-public record AdminOverview(Dictionary<string, int> Studios, int PilotPending, DateTimeOffset At);
+public record AdminOverview(Dictionary<string, int> Studios, int PilotPending, int? DeadLetters, DateTimeOffset At);
 
 public record SuspendRequest(string? Reason, string? Confirm);
 
@@ -75,7 +75,8 @@ public static class StudioAdminEndpoints
 
     private static async Task<IResult> OverviewAsync(BookingDbContext db, TimeProvider clock, CancellationToken ct) =>
         Results.Ok(new AdminOverview(Count(await Existing(db).ToListAsync(ct)),
-            await db.PilotAccesses.CountAsync(a => a.Status == PilotAccess.Pending, ct), clock.GetUtcNow()));
+            await db.PilotAccesses.CountAsync(a => a.Status == PilotAccess.Pending, ct),
+            await SystemEndpoints.DeadLettersAsync(db, ct), clock.GetUtcNow()));
 
     /// <summary>Só o nome de quem tatua; o resto das configurações (chave Pix, políticas) não sai daqui.</summary>
     private static async Task<string?> OwnerNameAsync(BookingDbContext db, Guid tenantId, CancellationToken ct)
