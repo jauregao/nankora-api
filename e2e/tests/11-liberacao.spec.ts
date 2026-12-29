@@ -83,6 +83,25 @@ test.describe('Liberação: caminho feliz', () => {
     await next(page, 'Ir para o painel');
 
     await expect(page.getByRole('heading', { name: 'Nenhum horário hoje' })).toBeVisible();
+
+    // Depois de publicado, o que foi respondido é editado por partes em Configurações.
+    await page.goto('/painel/configuracoes');
+    const profile = page.getByRole('form', { name: 'Perfil' });
+    await expect(profile.getByLabel('Cidade')).toHaveValue(/.+/);
+    await profile.getByLabel('WhatsApp').fill('(19) 90000-0000');
+    await profile.getByRole('button', { name: 'Salvar perfil' }).click();
+    await expect(profile.getByRole('status')).toHaveText('Salvo.');
+    await page.getByRole('button', { name: 'Editar horários' }).click();
+    await page.getByRole('button', { name: 'Salvar horários' }).click();
+    await expect(page.getByRole('form', { name: 'Horários' }).getByRole('status')).toHaveText('Salvo.');
+    await page.reload();
+    await expect(profile.getByLabel('WhatsApp')).toHaveValue('(19) 90000-0000');
+    await shot(page, info, 'configurações');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shot(page, info, 'configurações no celular');
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.getByRole('link', { name: 'Trocar senha' }).click();
+    await expect(page.locator('#password-new')).toBeVisible();
     expect((await request.get(`/v1/public/${slug}`)).status()).toBe(200);
     await page.goto(`http://${slug}.localhost:4200/`);
     await expect(page.getByText('Corvo Tattoo').first()).toBeVisible();

@@ -11,7 +11,7 @@ namespace Nankora.Booking.Studio;
 
 /// <summary>O que a página pública mostra. Cidade, Instagram e cuidados vêm do formulário de liberação.</summary>
 public record PublicStudio(string Slug, string DisplayName, string? Bio, string TimeZone, IReadOnlyList<string> BodyParts,
-    string? City, string? Instagram, string? CareBefore);
+    string? City, string? Instagram, string? CareBefore, string? WhatsApp = null);
 
 public record QuoteRequest(decimal WidthCm, decimal HeightCm, string? BodyPart, bool Color, bool Shading);
 
@@ -50,6 +50,7 @@ public static class StudioEndpoints
         studio.MapGet("/price-table", GetPriceTableAsync);
         studio.MapPut("/price-table", PutPriceTableAsync);
         studio.MapOnboarding();
+        studio.MapSettings();
     }
 
     private static async Task<IResult> PublicStudioAsync(string slug, BookingDbContext db, CancellationToken ct)
@@ -63,7 +64,7 @@ public static class StudioEndpoints
         var parts = table?.BodyPartMultipliers.Keys.Order().ToList() ?? [];
         var data = await OnboardingOfAsync(db, tenant.Id, ct);
         return Results.Ok(new PublicStudio(tenant.Slug, tenant.DisplayName, tenant.Bio, tenant.TimeZone, parts,
-            data?.City, data?.Instagram, data?.Care?.Before));
+            data?.City, data?.Instagram, data?.Care?.Before, data?.WhatsApp));
     }
 
     private static async Task<IResult> QuoteAsync(string slug, QuoteRequest request, BookingDbContext db, CancellationToken ct)

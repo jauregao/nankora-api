@@ -15,7 +15,7 @@ namespace Nankora.Booking.Studio;
 
 public record OnboardingData(string? DisplayName, string? City, string? Slug, string? Instagram, string? Bio,
     int? MinimumAge, DraftPrices? Prices, DraftDeposit? Deposit, DraftSchedule? Schedule, DraftCare? Care,
-    DraftPolicies? Policies);
+    DraftPolicies? Policies, string? WhatsApp = null, string? OwnerName = null);
 
 public record DraftPrices(decimal? MinimumPrice, decimal? PricePerCm2, decimal? ColorExtraPercent,
     decimal? ShadingExtraPercent, decimal? Cm2PerHour, decimal? RangePercent, Dictionary<string, decimal>? BodyParts);

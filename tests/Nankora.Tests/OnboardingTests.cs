@@ -124,6 +124,39 @@ public class OnboardingTests(BookingApp app) : IClassFixture<BookingApp>
     }
 
     [Fact]
+    public async Task Configuracoes_salvam_uma_parte_sem_mexer_nas_outras()
+    {
+        var (client, _) = await NewStudioAsync();
+        var slug = $"ajuste-{Guid.NewGuid():N}"[..20];
+        Assert.Equal(HttpStatusCode.Conflict, (await client.GetAsync("/v1/studio/settings", Ct)).StatusCode);
+        await Save(client, Complete(slug), 7);
+        (await Submit(client)).EnsureSuccessStatusCode();
+        var before = (await client.GetFromJsonAsync<StudioSettingsView>("/v1/studio/settings", Ct))!;
+        Task<HttpResponseMessage> Put(string section, OnboardingData data) =>
+            client.PutAsJsonAsync($"/v1/studio/settings/{section}", data, Ct);
+
+        var invalid = await Put("profile", before.Data with { City = " ", WhatsApp = "123" });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Equal(["city", "whatsApp"], (await ErrorFields(invalid)).Order());
+
+        // O cartão de perfil não troca o endereço, o Pix nem os preços, mesmo que venham no corpo.
+        (await Put("profile", before.Data with
+        {
+            DisplayName = "Gralha", City = "Santos", WhatsApp = "(13) 90000-0000", Slug = "outro",
+            Deposit = null, Prices = null
+        })).EnsureSuccessStatusCode();
+        (await Put("rules", before.Data with { MinimumAge = 21, Policies = new("Até 48 horas", null, null, null) }))
+            .EnsureSuccessStatusCode();
+        var after = (await client.GetFromJsonAsync<StudioSettingsView>("/v1/studio/settings", Ct))!;
+        Assert.Equal((slug, "Santos", 21, before.Data.Deposit!.PixKey),
+            (after.Slug, after.Data.City, after.Data.MinimumAge, after.Data.Deposit!.PixKey));
+        Assert.Equal(before.Data.Policies?.Faq?.Count, after.Data.Policies?.Faq?.Count);
+        var page = (await client.GetFromJsonAsync<PublicStudio>($"/v1/public/{slug}", Ct))!;
+        Assert.Equal(("Gralha", "Santos", "(13) 90000-0000"), (page.DisplayName, page.City, page.WhatsApp));
+        Assert.Equal(HttpStatusCode.NotFound, (await Put("prices", after.Data)).StatusCode);
+    }
+
+    [Fact]
     public async Task Envio_completo_publica_a_pagina_com_os_precos_uma_vez_so()
     {
         var (client, _) = await NewStudioAsync();

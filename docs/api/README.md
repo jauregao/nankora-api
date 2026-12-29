@@ -154,6 +154,12 @@ Do cliente, só no próprio pedido.
 
 Cada pedido traz também `sessions`, `history` (as sessões) e `hasHealth`.
 
+## Configurações
+
+`GET /v1/studio/settings` devolve `{ slug, data }`, com o que foi respondido na liberação. `PUT /v1/studio/settings/{section}` salva um assunto por vez, com o mesmo corpo de `data`: `profile` (nome, seu nome, cidade, WhatsApp, Instagram, apresentação), `deposit` (Pix e sinal), `schedule` (dias e almoço) ou `rules` (intervalo, antecedência, prazo de resposta, idade mínima e políticas). Os campos dos outros assuntos são ignorados; o endereço e os preços não mudam por aqui. `409` se a página ainda não foi publicada. O WhatsApp aparece em `GET /v1/public/{slug}`.
+
+`GET /bff/password?returnUrl=…`, com sessão, leva à troca de senha do Keycloak e volta. `GET /bff/user` passa a devolver o `email`.
+
 ## Faturamento
 
 `GET /v1/studio/billing?from=2027-01-01&to=2027-01-31`, só o tatuador. As duas datas entram, no fuso do estúdio, com no máximo dois anos entre elas. Devolve `{ from, to, total, groups: [{ status, sessions, value }], clients: [{ name, sessions, total, lastSession }] }`; `status` é `aguardando`, `confirmado` ou `realizado`. O valor de cada sessão é o orçamento aprovado dividido pelo número de sessões. Falta e sessão cancelada ou expirada não entram, e o e-mail do cliente não sai.
