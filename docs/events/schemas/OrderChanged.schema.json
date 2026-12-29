@@ -34,7 +34,7 @@
     },
     "change": {
       "type": "string",
-      "description": "submitted, answered, info_requested, approved, rejected, expired, reschedule_proposed, reschedule_accepted, reschedule_declined, session_canceled ou session_scheduled. Valor desconhecido não gera e-mail"
+      "description": "submitted, answered, info_requested, approved, rejected, expired, reschedule_proposed, reschedule_accepted, reschedule_declined, session_canceled, session_scheduled, declined, client_canceled ou client_rescheduled. Valor desconhecido não gera e-mail"
     }
   },
   "additionalProperties": true

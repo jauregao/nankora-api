@@ -122,6 +122,38 @@ public class PanelTests(BookingApp app) : IClassFixture<BookingApp>
     }
 
     [Fact]
+    public async Task O_cliente_remarca_com_antecedencia_cancela_e_recusa_o_orcamento()
+    {
+        var (customer, order) = await Confirmed();
+        var url = $"/v1/orders/{order.Id}";
+        var stranger = app.Customer();
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.PostAsync($"{url}/cancel", null, Ct)).StatusCode);
+        // Com o horário marcado, já não dá para recusar o orçamento.
+        Assert.Equal(HttpStatusCode.Conflict, (await customer.PostAsJsonAsync($"{url}/decline", new { }, Ct)).StatusCode);
+
+        // Em cima da hora, não remarca; com folga, remarca.
+        // De madrugada no estúdio, para não bater com as sessões dos outros testes.
+        const string soon = "date_trunc('day', now(), 'UTC') + interval '27 hours'";
+        await app.Sql($"UPDATE bookings SET starts_at = {soon}, ends_at = {soon} + interval '1 hour', blocked_until = {soon} + interval '2 hours' WHERE id = '{order.Booking!.Id}' RETURNING id");
+        Assert.Equal(HttpStatusCode.Conflict, (await customer.GetAsync($"{url}/move", Ct)).StatusCode);
+        await Past(order.Booking.Id, -40);
+        var free = (await customer.GetFromJsonAsync<Availability>($"{url}/move", Ct))!;
+        var next = free.Days[^1].Starts[0];
+        var moved = await (await customer.PostAsJsonAsync($"{url}/move", new { startsAt = next }, Ct)).OrderOf();
+        Assert.Equal(("Confirmada", next.ToUniversalTime()), (moved.Status, moved.Booking!.StartsAt.ToUniversalTime()));
+
+        var canceled = await (await customer.PostAsync($"{url}/cancel", null, Ct)).OrderOf();
+        Assert.Equal(("Aprovado", "Cancelada"), (canceled.Status, Assert.Single(canceled.History).Status));
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await customer.PostAsJsonAsync($"{url}/decline", new { text = new string('a', 501) }, Ct)).StatusCode);
+        var declined = await (await customer.PostAsJsonAsync($"{url}/decline", new { text = "Preço" }, Ct)).OrderOf();
+        Assert.Equal(("Desistido", "decline", "Preço"),
+            (declined.Status, declined.Messages[^1].From, declined.Messages[^1].Text));
+        Assert.Equal(HttpStatusCode.Conflict, (await customer.GetAsync($"{url}/availability", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await customer.PostAsync($"{url}/cancel", null, Ct)).StatusCode);
+    }
+
+    [Fact]
     public async Task Remarcar_so_vale_quando_o_cliente_aceita()
     {
         var (customer, order) = await Confirmed();

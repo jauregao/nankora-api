@@ -45,7 +45,7 @@ public static class HealthRecordEndpoints
         var order = await OrderEndpoints.LockAsync(db, orderId, ct);
         if (order is null)
             return Results.NotFound();
-        if (order.Price is null || order.Status is OrderStatus.Rejected or OrderStatus.Lapsed)
+        if (order.Price is null || order.Status is OrderStatus.Rejected or OrderStatus.Declined or OrderStatus.Lapsed)
             return Results.Problem("A ficha é enviada depois que o orçamento é aprovado.",
                 statusCode: StatusCodes.Status409Conflict);
 

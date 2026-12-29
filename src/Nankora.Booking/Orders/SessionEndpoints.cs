@@ -18,7 +18,7 @@ public record RescheduleAnswer(bool Accept);
 public record BlockRequest(string? From, string? To, string? FromTime, string? ToTime, string? Note);
 
 /// <summary>O que o tatuador faz com a agenda: remarcar, cancelar, concluir, registrar falta e bloquear (ADR 0027).</summary>
-public static class SessionEndpoints
+public static partial class SessionEndpoints
 {
     private const int MaxBlockDays = 90;
     private static readonly string[] Instants = ["yyyy-MM-dd'T'HH:mm:sszzz", "yyyy-MM-dd'T'HH:mm:ss'Z'"];
@@ -39,6 +39,7 @@ public static class SessionEndpoints
         studio.MapPost("/blocks", BlockAsync);
         studio.MapDelete("/blocks/{blockId:guid}", UnblockAsync);
 
+        MapClientChanges(app);
         app.MapPost("/v1/orders/{orderId:guid}/reschedule", AnswerAsync)
             .RequireAuthorization(OrderEndpoints.ClientPolicy);
     }

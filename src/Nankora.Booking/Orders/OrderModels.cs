@@ -2,7 +2,7 @@ namespace Nankora.Booking.Orders;
 
 public record OrderPhoto(string Key, string ContentType);
 
-/// <summary><c>From</c>: <c>studio</c> ou <c>client</c>.</summary>
+/// <summary><c>From</c>: <c>studio</c>, <c>client</c> ou <c>decline</c> (o motivo da recusa do orçamento).</summary>
 public record OrderMessage(string From, string Text, DateTimeOffset At);
 
 public record OrderData(string? ClientName, string? Idea, string? BodyPart, decimal WidthCm, decimal HeightCm,
@@ -34,6 +34,8 @@ public static class OrderStatus
     public const string InfoRequested = "InfoPedida";
     public const string Approved = "Aprovado";
     public const string Rejected = "Recusado";
+    /// <summary>O cliente recusou o orçamento aprovado.</summary>
+    public const string Declined = "Desistido";
     /// <summary>Horário escolhido e comprovante enviado.</summary>
     public const string Reviewing = "EmAnalise";
     public const string ProofRejected = "ComprovanteRecusado";

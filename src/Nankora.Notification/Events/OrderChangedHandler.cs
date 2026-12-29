@@ -42,6 +42,12 @@ public class OrderChangedHandler
                 $"Olá, {order.ClientName}.\n\n{order.TattooerName} cancelou a sessão. Veja o motivo e marque outro horário:\n{order.ClientLink}"),
             "session_scheduled" => (order.ClientEmail, "Sua próxima sessão foi marcada",
                 $"Olá, {order.ClientName}.\n\n{order.TattooerName} marcou a próxima sessão. Veja o dia e a hora:\n{order.ClientLink}"),
+            "declined" => (order.TattooerEmail, "O cliente recusou o orçamento",
+                $"{order.ClientName} não vai seguir com o orçamento.\n\nVeja no painel: {order.PanelLink}"),
+            "client_canceled" => (order.TattooerEmail, "O cliente cancelou a sessão",
+                $"{order.ClientName} cancelou a sessão. Se o sinal for devolvido, o Pix é direto entre vocês.\n\nVeja no painel: {order.PanelLink}"),
+            "client_rescheduled" => (order.TattooerEmail, "O cliente remarcou a sessão",
+                $"{order.ClientName} mudou o horário da sessão.\n\nVeja na agenda: {order.PanelLink}"),
             // Mudança que este consumidor ainda não conhece: sem e-mail (ADR 0005).
             _ => null
         };

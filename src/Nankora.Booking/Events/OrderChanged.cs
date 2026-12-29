@@ -17,6 +17,9 @@ public record OrderChanged(Guid EventId, DateTimeOffset OccurredAt, Guid TenantI
     public const string RescheduleDeclined = "reschedule_declined";
     public const string SessionCanceled = "session_canceled";
     public const string SessionScheduled = "session_scheduled";
+    public const string Declined = "declined";
+    public const string ClientCanceled = "client_canceled";
+    public const string ClientRescheduled = "client_rescheduled";
 
     public string Type => "OrderChanged";
 }
