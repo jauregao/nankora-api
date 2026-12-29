@@ -38,7 +38,7 @@ public static class StudioKnowledge
 
     private static async Task<IResult> BySlugAsync(string slug, BookingDbContext db, CancellationToken ct)
     {
-        var tenant = await db.Tenants.AsNoTracking().SingleOrDefaultAsync(t => t.Slug == slug && t.PublishedAt != null, ct);
+        var tenant = await db.Tenants.AsNoTracking().Online().SingleOrDefaultAsync(t => t.Slug == slug, ct);
         if (tenant is null)
             return Results.NotFound();
 
@@ -50,7 +50,7 @@ public static class StudioKnowledge
 
     private static async Task<IResult> GetAsync(Guid tenantId, BookingDbContext db, CancellationToken ct)
     {
-        var tenant = await db.Tenants.AsNoTracking().SingleOrDefaultAsync(t => t.Id == tenantId && t.PublishedAt != null, ct);
+        var tenant = await db.Tenants.AsNoTracking().Online().SingleOrDefaultAsync(t => t.Id == tenantId, ct);
         if (tenant is null)
             return Results.NotFound();
 

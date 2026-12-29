@@ -1,13 +1,26 @@
+import { execFileSync } from 'node:child_process';
 import type { APIRequestContext, Page } from '@playwright/test';
 import { mailpit, uniqueEmail, waitForEmail } from './api.ts';
+import { root } from './stack.ts';
 
 // Cadastro de um tatuador pelas telas do Keycloak, com a confirmação lida no Mailpit.
 export const password = 'uma-senha-de-teste';
 export const newEmail = () => uniqueEmail().replace('cliente-', 'novo-');
 export const slugOf = (email: string) => email.split('@')[0];
 
+/** Convida direto no banco: a tela de administração é testada em 13-piloto. O e-mail é sempre um gerado aqui. */
+export function invite(email: string) {
+  execFileSync(
+    'docker',
+    ['compose', 'exec', '-T', 'postgres', 'psql', '-U', 'nankora', '-d', 'nankora_booking', '-c',
+      `INSERT INTO pilot_access (email, status, requested_at) VALUES ('${email}', 'Approved', now()) ON CONFLICT DO NOTHING`],
+    { cwd: root, stdio: 'ignore' },
+  );
+}
+
 /** Só e-mail e nome: a senha é pedida depois que o e-mail é confirmado. */
-export async function register(page: Page, email: string) {
+export async function register(page: Page, email: string, { invited = true } = {}) {
+  if (invited) invite(email);
   await page.goto('/register');
   await page.locator('#email').fill(email);
   await page.locator('#firstName').fill('Rafa');

@@ -33,6 +33,7 @@ public static class StudioEndpoints
 
     private static readonly Meter Meter = new(MeterName);
     private static readonly Counter<long> Quotes = Meter.CreateCounter<long>("nankora.quotes");
+    internal static readonly Counter<long> PilotRequests = Meter.CreateCounter<long>("nankora.pilot.requests");
 
     public static void MapStudioEndpoints(this IEndpointRouteBuilder app)
     {
@@ -51,7 +52,7 @@ public static class StudioEndpoints
 
     private static async Task<IResult> PublicStudioAsync(string slug, BookingDbContext db, CancellationToken ct)
     {
-        var tenant = await db.Tenants.AsNoTracking().SingleOrDefaultAsync(t => t.Slug == slug && t.PublishedAt != null, ct);
+        var tenant = await db.Tenants.AsNoTracking().Online().SingleOrDefaultAsync(t => t.Slug == slug, ct);
         if (tenant is null)
             return Results.NotFound();
 
@@ -73,7 +74,7 @@ public static class StudioEndpoints
         if (errors.Count > 0)
             return Results.ValidationProblem(errors);
 
-        var tenant = await db.Tenants.AsNoTracking().SingleOrDefaultAsync(t => t.Slug == slug && t.PublishedAt != null, ct);
+        var tenant = await db.Tenants.AsNoTracking().Online().SingleOrDefaultAsync(t => t.Slug == slug, ct);
         if (tenant is null)
             return Results.NotFound();
 

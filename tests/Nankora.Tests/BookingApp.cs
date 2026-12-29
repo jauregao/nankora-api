@@ -74,6 +74,19 @@ public class BookingApp : WebApplicationFactory<BookingDbContext>, IAsyncLifetim
         new Claim("sub", tenantId == Ana ? "a1000000-0000-4000-8000-000000000001" : "a1000000-0000-4000-8000-000000000002"),
         new Claim("roles", "tatuador"));
 
+    /// <summary>Aprova o e-mail no piloto, como a administração faria.</summary>
+    public void Invite(string email)
+    {
+        _ = Server; // o host migra o banco ao subir
+        using var connection = new Npgsql.NpgsqlConnection(AppConnectionString);
+        connection.Open();
+        using var command = new Npgsql.NpgsqlCommand(
+            "INSERT INTO pilot_access (email, status, requested_at, decided_at) VALUES (@email, 'Approved', now(), now()) ON CONFLICT DO NOTHING",
+            connection);
+        command.Parameters.AddWithValue("email", email.ToLowerInvariant());
+        command.ExecuteNonQuery();
+    }
+
     public HttpClient ClientWith(params Claim[] claims)
     {
         var token = new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(

@@ -52,3 +52,4 @@ flowchart LR
 | [0020](0020-base-de-conhecimento.md) | Base de conhecimento do assistente | Proposto |
 | [0021](0021-conversa-do-cliente.md) | Conversa do cliente com o assistente | Proposto |
 | [0022](0022-protecao-do-chat.md) | Proteção do chat e conversas guardadas | Proposto |
+| [0023](0023-piloto-por-convite.md) | Piloto gratuito por convite | Aceito |

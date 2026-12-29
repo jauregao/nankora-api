@@ -31,6 +31,11 @@ public static class DatabaseSetup
             db.Tenants.AddRange(
                 new Tenant { Id = ana, Slug = "ana", DisplayName = "Ana Tattoo", Email = "ana@nankora.test", TimeZone = "America/Sao_Paulo", PublishedAt = DateTimeOffset.UtcNow },
                 new Tenant { Id = Guid.Parse("5b2e9a77-1c04-4f0e-8a6d-3d9c2e4b7f21"), Slug = "bruno", DisplayName = "Bruno Ink", Email = "bruno@nankora.test", TimeZone = "America/Sao_Paulo", PublishedAt = DateTimeOffset.UtcNow });
+            db.PilotAccesses.AddRange(new[] { "ana@nankora.test", "bruno@nankora.test" }.Select(email => new PilotAccess
+            {
+                Email = email, Status = PilotAccess.Approved,
+                RequestedAt = DateTimeOffset.UtcNow, DecidedAt = DateTimeOffset.UtcNow
+            }));
             await db.SaveChangesAsync();
         }
 

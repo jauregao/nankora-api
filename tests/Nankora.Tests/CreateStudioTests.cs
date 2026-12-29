@@ -9,11 +9,15 @@ public class CreateStudioTests(BookingApp app) : IClassFixture<BookingApp>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private HttpClient NewUser(string email, bool verified = true) => app.ClientWith(
+    private HttpClient NewUser(string email, bool verified = true)
+    {
+        app.Invite(email);
+        return app.ClientWith(
         new Claim("sub", Guid.NewGuid().ToString()),
         new Claim("roles", "tatuador"),
         new Claim("email", email),
         new Claim("email_verified", verified ? "true" : "false", ClaimValueTypes.Boolean));
+    }
 
     private static string Unique(string prefix) => $"{prefix}{Guid.NewGuid():N}"[..20];
 

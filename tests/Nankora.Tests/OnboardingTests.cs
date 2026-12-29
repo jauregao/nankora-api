@@ -18,6 +18,7 @@ public class OnboardingTests(BookingApp app) : IClassFixture<BookingApp>
     internal static async Task<(HttpClient Client, string Slug)> NewStudioAsync(BookingApp app)
     {
         var name = $"novo{Guid.NewGuid():N}"[..20];
+        app.Invite($"{name}@nankora.test");
         var client = app.ClientWith(
             new Claim("sub", Guid.NewGuid().ToString()),
             new Claim("roles", "tatuador"),
