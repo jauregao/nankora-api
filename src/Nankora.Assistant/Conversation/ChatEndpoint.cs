@@ -21,7 +21,7 @@ public record OrderSummary(string Idea, string BodyPart, decimal WidthCm, decima
 public record ConversationEvent(string Type, string? Text = null, OrderSummary? Summary = null);
 
 /// <summary>
-/// Chat do cliente na página do estúdio. O servidor não guarda a conversa: o navegador manda o histórico.
+/// Chat do cliente com o assistente de um estúdio. O servidor não guarda a conversa: o navegador manda o histórico.
 /// Nada do que é escrito vai para log nem para a telemetria.
 /// </summary>
 public static class ChatEndpoint
@@ -35,7 +35,8 @@ public static class ChatEndpoint
 
     public static void MapConversation(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/v1/public/{slug}/chat", PostAsync);
+        // Conversar exige conta (ADR 0025).
+        app.MapPost("/v1/public/{slug}/chat", PostAsync).RequireAuthorization();
         app.MapGet("/v1/public/{slug}/chat/config", (ICaptcha captcha) => new ChatSettings(captcha.SiteKey));
         app.MapGet("/v1/studio/assistant/conversations", ListAsync);
     }

@@ -1,6 +1,6 @@
 # 0017. Cadastro e senha ficam no Keycloak
 
-- **Status:** Aceito
+- **Status:** Aceito; o grupo `tatuadores` foi substituído pelo ADR 0025
 - **Data:** 2026-12-28
 
 ## Contexto

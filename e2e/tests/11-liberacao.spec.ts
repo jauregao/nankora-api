@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Page, TestInfo } from '@playwright/test';
-import { confirmEmail, newEmail, register, slugOf } from '../support/cadastro.ts';
+import { confirmEmail, createStudio, newEmail, register, slugOf } from '../support/cadastro.ts';
 import { expect, root, test } from '../support/stack.ts';
 
 // Formulário de liberação do estúdio: preencher pela metade, voltar, completar e publicar.
@@ -16,6 +16,7 @@ async function newStudio(page: Page, request: Parameters<typeof confirmEmail>[1]
   const email = newEmail();
   await register(page, email);
   await confirmEmail(page, request, email);
+  await createStudio(page);
   await expect(heading(page, 'Seu estúdio')).toBeVisible();
   return { email, slug: slugOf(email) };
 }

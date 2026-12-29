@@ -171,8 +171,9 @@ public class StudioTests(BookingApp app) : IClassFixture<BookingApp>
     public async Task Rotas_do_estudio_exigem_um_tatuador(string path)
     {
         Assert.Equal(HttpStatusCode.Unauthorized, (await app.CreateClient().GetAsync(path, Ct)).StatusCode);
+        // Sem papel nenhum: quem manda é o vínculo com o estúdio (ADR 0025).
         var semPapel = app.ClientWith(new Claim("sub", "a1000000-0000-4000-8000-000000000001"));
-        Assert.Equal(HttpStatusCode.Forbidden, (await semPapel.GetAsync(path, Ct)).StatusCode);
+        Assert.NotEqual(HttpStatusCode.Forbidden, (await semPapel.GetAsync(path, Ct)).StatusCode);
         var semEstudio = app.ClientWith(new Claim("sub", "alguem"), new Claim("roles", "tatuador"));
         var recusa = await semEstudio.GetAsync(path, Ct);
         Assert.Equal(HttpStatusCode.Forbidden, recusa.StatusCode);

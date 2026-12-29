@@ -113,15 +113,18 @@ public class BookingApp : WebApplicationFactory<BookingDbContext>, IAsyncLifetim
         builder.UseSetting("Storage:Bucket", "comprovantes");
         builder.UseSetting("STORAGE_SECRET_KEY", Password);
         builder.UseSetting("Web:BaseUrl", "http://web.test");
-        builder.ConfigureTestServices(services => services.PostConfigure<JwtBearerOptions>(
-            JwtBearerDefaults.AuthenticationScheme, options =>
-            {
-                options.Configuration = new OpenIdConnectConfiguration { Issuer = "nankora-tests" };
-                options.ConfigurationManager = null;
-                options.TokenValidationParameters.ValidIssuer = "nankora-tests";
-                options.TokenValidationParameters.IssuerSigningKey = _key;
-            }));
+        builder.ConfigureTestServices(TrustTestTokens);
     }
+
+    /// <summary>Faz um serviço aceitar os tokens destes testes no lugar dos do Keycloak.</summary>
+    public void TrustTestTokens(IServiceCollection services) => services.PostConfigure<JwtBearerOptions>(
+        JwtBearerDefaults.AuthenticationScheme, options =>
+        {
+            options.Configuration = new OpenIdConnectConfiguration { Issuer = "nankora-tests" };
+            options.ConfigurationManager = null;
+            options.TokenValidationParameters.ValidIssuer = "nankora-tests";
+            options.TokenValidationParameters.IssuerSigningKey = _key;
+        });
 
     public override async ValueTask DisposeAsync()
     {

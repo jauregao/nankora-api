@@ -63,7 +63,7 @@ test.describe('Página pública: falhas', () => {
     await stack.stop('Booking');
     try {
       await page.goto('/pedir/ana');
-      await expect(page.getByRole('alert')).toContainText('Não foi possível carregar');
+      await expect(page.getByRole('alert')).toContainText('Não carregou');
     } finally {
       await stack.start('Booking');
     }

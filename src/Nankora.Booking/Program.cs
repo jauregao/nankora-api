@@ -47,7 +47,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 });
 
 builder.Services.AddAuthorizationBuilder()
-    .AddPolicy(BookingEndpoints.TattooerPolicy, p => p.RequireRole("tatuador"))
+    // Tatuador é quem tem estúdio (ADR 0025): aqui só se exige sessão, e cada rota procura o estúdio.
+    .AddPolicy(BookingEndpoints.TattooerPolicy, p => p.RequireAuthenticatedUser().RequireClaim("sub"))
     .AddPolicy(BookingEndpoints.InternalPolicy, p => p.RequireRole("booking-internal"))
     .AddPolicy(StudioKnowledge.Policy, p => p.RequireRole("studio-knowledge"))
     .AddPolicy(PilotEndpoints.Policy, p => p.RequireRole("admin"))

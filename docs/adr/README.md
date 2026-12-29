@@ -54,3 +54,4 @@ flowchart LR
 | [0022](0022-protecao-do-chat.md) | Proteção do chat e conversas guardadas | Proposto |
 | [0023](0023-piloto-por-convite.md) | Piloto gratuito por convite | Aceito |
 | [0024](0024-pedido-antes-do-horario.md) | O pedido é aprovado antes de haver horário | Aceito |
+| [0025](0025-contas-e-enderecos.md) | Uma conta para cliente e tatuador; pedido e chat no endereço principal | Aceito |

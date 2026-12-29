@@ -2,7 +2,7 @@
 
 Back-end da Nankora. O front-end fica no repositório [nankora-web](https://github.com/jauregao/nankora-web).
 
-> **Estado atual:** a fundação, o orçamento e o formulário de liberação estão prontos: o tatuador novo preenche o estúdio, para quando quiser, e a página só vai ao ar no envio. O cliente vê a página pública do tatuador, recebe a faixa de preço e manda um pedido com fotos pela própria conta; o tatuador aprova o valor, pergunta ou recusa (ADR 0024). Marcar o horário do pedido aprovado é a próxima etapa. Na API de reserva, o cliente cria uma reserva pelo gateway, o Booking publica `BookingRequested` pelo outbox, o Notification envia o e-mail e o tatuador faz login e vê só as próprias reservas. A agenda recusa horários sobrepostos e o reenvio com `Idempotency-Key` não duplica a reserva. Sem comprovante no prazo (2 horas, configurável em `Bookings:ProofDeadline`), a reserva expira, o horário é liberado e o cliente é avisado. O cliente envia o comprovante por um link que recebe no e-mail, e o tatuador é avisado. O tatuador aprova ou recusa, e o cliente é avisado. Sem resposta, o tatuador recebe até 3 lembretes, um a cada 4 horas. Orçamento, envio do comprovante, validação e preços têm tela no nankora-web. O assistente já indexa o que cada estúdio publicou e busca os trechos de um estúdio por vez; o cliente conversa com ele na página do tatuador, e a conversa termina num resumo da ideia, que preenche o pedido. O piloto do MVP 1 é por convite: só e-mail liberado pela administração cria estúdio (ADR 0023). O diagrama abaixo é a arquitetura alvo.
+> **Estado atual:** a fundação, o orçamento e o formulário de liberação estão prontos: o tatuador novo preenche o estúdio, para quando quiser, e a página só vai ao ar no envio. O cliente vê a página pública do tatuador, recebe a faixa de preço e manda um pedido com fotos pela própria conta; o tatuador aprova o valor, pergunta ou recusa (ADR 0024). Marcar o horário do pedido aprovado é a próxima etapa. Na API de reserva, o cliente cria uma reserva pelo gateway, o Booking publica `BookingRequested` pelo outbox, o Notification envia o e-mail e o tatuador faz login e vê só as próprias reservas. A agenda recusa horários sobrepostos e o reenvio com `Idempotency-Key` não duplica a reserva. Sem comprovante no prazo (2 horas, configurável em `Bookings:ProofDeadline`), a reserva expira, o horário é liberado e o cliente é avisado. O cliente envia o comprovante por um link que recebe no e-mail, e o tatuador é avisado. O tatuador aprova ou recusa, e o cliente é avisado. Sem resposta, o tatuador recebe até 3 lembretes, um a cada 4 horas. Orçamento, envio do comprovante, validação e preços têm tela no nankora-web. O assistente já indexa o que cada estúdio publicou e busca os trechos de um estúdio por vez; o cliente, com conta, conversa com ele em `/pedir/<slug>/chat`, e a conversa termina num resumo da ideia, que preenche o pedido. O piloto do MVP 1 é por convite: só e-mail liberado pela administração cria estúdio (ADR 0023). O diagrama abaixo é a arquitetura alvo.
 
 ## Objetivo
 
@@ -99,7 +99,7 @@ Crie uma chave em https://aistudio.google.com/apikey e coloque em `GEMINI_API_KE
 dotnet run --project src/Nankora.Assistant
 ```
 
-O chat é `POST /v1/public/{slug}/chat` ([contrato](docs/api/README.md)); na tela, fica na página do tatuador.
+O chat é `POST /v1/public/{slug}/chat` ([contrato](docs/api/README.md)), com login; na tela, fica em `/pedir/<slug>/chat`, aonde a página do tatuador leva.
 
 Para usar o [OpenRouter](https://openrouter.ai/keys) no lugar do Gemini, preencha `OPENROUTER_API_KEY` e mude `ASSISTANT_PROVIDER` para `openrouter`. Ele é pago; o serviço nunca troca de provedor sozinho.
 
@@ -153,7 +153,7 @@ No CI eles rodam a cada pull request. O relatório, com vídeos, capturas e trac
 
 ## Rotas
 
-O tatuador também pode se cadastrar sozinho em http://localhost:4200/register: o e-mail de confirmação chega no Mailpit e o estúdio é criado no primeiro acesso. Para o login com Google, preencha `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `GOOGLE_LOGIN_ENABLED=true` no `.env` e recrie o Keycloak.
+Qualquer pessoa pode se cadastrar em http://localhost:4200/register: o e-mail de confirmação chega no Mailpit. Quem tatua cria o estúdio no painel, em "Criar meu estúdio". Para o login com Google, preencha `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `GOOGLE_LOGIN_ENABLED=true` no `.env` e recrie o Keycloak.
 
 Para usar pelas telas, rode o [nankora-web](https://github.com/jauregao/nankora-web) com estes serviços no ar. O realm do Keycloak precisa ser reimportado se o contêiner já existia: `docker compose up -d --force-recreate keycloak`.
 

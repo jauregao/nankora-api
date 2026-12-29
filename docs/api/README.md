@@ -7,19 +7,19 @@ Combinado antes de cada etapa, para o front e o back andarem em paralelo. O nave
 | Rota | Para quê |
 |---|---|
 | `GET /bff/login?returnUrl=/caminho` | Abre o login; volta para um caminho do próprio site |
-| `GET /bff/register?returnUrl=/caminho` | Abre o cadastro de tatuador; depois de confirmar o e-mail, volta como o login |
+| `GET /bff/register?returnUrl=/caminho&login_hint=` | Abre o cadastro, de cliente ou de tatuador; depois de confirmar o e-mail, volta como o login. `login_hint` (opcional, até 254 caracteres) preenche o e-mail |
 | `GET /bff/user` | `200` com quem está logado, `401` sem sessão |
 | `GET <logoutUrl>` | Sai, usando o `logoutUrl` de `/bff/user` |
 
 ```json
-{ "name": "ana", "roles": ["tatuador"], "logoutUrl": "/bff/logout?sid=..." }
+{ "name": "ana", "logoutUrl": "/bff/logout?sid=...", "roles": [] }
 ```
 
-Papéis: `tatuador` e `cliente`. O estúdio não vem no token.
+O único papel de pessoa é `admin`. Tatuador é quem tem estúdio (ADR 0025), e o estúdio não vem no token: a mesma conta pode ser cliente e tatuador.
 
 ## Estúdio do tatuador
 
-`GET /v1/studio/me`: `200` para tatuador com estúdio, `401` sem sessão, `403` sem o papel ou sem estúdio.
+`GET /v1/studio/me`: `200` para quem tem estúdio, `401` sem sessão, `403` sem estúdio ou suspenso.
 
 ```json
 { "slug": "ana", "displayName": "Ana Tattoo", "published": true }
@@ -27,16 +27,16 @@ Papéis: `tatuador` e `cliente`. O estúdio não vem no token.
 
 `published` (etapa 2) é `false` até o formulário de liberação ser enviado. Enquanto isso, o painel mostra o formulário e `/v1/public/{slug}` responde `404`.
 
-`PUT /v1/studio/me` (etapa 1): cria o estúdio de quem entrou pela primeira vez. Sem corpo. Pode repetir: nunca cria dois.
+`PUT /v1/studio/me` (etapa 1): cria o estúdio de quem pediu pelo botão "Criar meu estúdio". Sem corpo. Pode repetir: nunca cria dois.
 
 | Resposta | Quando |
 |---|---|
 | `201` com o estúdio | criou agora |
 | `200` com o estúdio | já existia |
-| `403` | sem o papel `tatuador` ou com e-mail não confirmado |
+| `403` | com e-mail não confirmado |
 | `403` com `type: "pilot_closed"` | e-mail sem convite (o pedido fica pendente) ou acesso revogado |
 
-O `slug` e o nome nascem do e-mail e do cadastro e são provisórios: o formulário da etapa 2 escolhe os definitivos. O front chama esta rota quando o `GET` responde `403` e o usuário tem o papel.
+O `slug` e o nome nascem do e-mail e do cadastro e são provisórios: o formulário da etapa 2 escolhe os definitivos. O front só chama esta rota quando a pessoa clica no botão, nunca sozinho.
 
 ## Piloto por convite
 
@@ -50,7 +50,7 @@ Só com o papel `admin` (ADR 0023). O e-mail vai no corpo, nunca na URL.
 
 ## Formulário de liberação (etapa 2)
 
-Todas exigem o papel `tatuador` e valem só para o próprio estúdio.
+Todas exigem sessão com estúdio e valem só para o próprio estúdio.
 
 | Rota | Para quê |
 |---|---|
@@ -125,7 +125,7 @@ O front trata pelo `status`: `401` sessão acabou, `403` sem acesso, `404` não 
 
 ## Chat do cliente
 
-`POST /v1/public/{slug}/chat`, com login (`401` sem sessão) e `X-CSRF`, atendido pelo Assistant.
+`POST /v1/public/{slug}/chat`, com login (`401` sem sessão), atendido pelo Assistant. Com sessão, o `X-CSRF` é obrigatório. Na tela fica em `/pedir/{slug}/chat`, no endereço principal.
 
 ```json
 { "messages": [{ "role": "user", "content": "Quero um corvo no braço" }] }
@@ -140,7 +140,7 @@ De 1 a 30 mensagens, `role` `user` ou `assistant`, a última do cliente e com at
 | `error` | `text`: aviso para mostrar; a conversa pode ser reenviada |
 | `done` | Fim da resposta |
 
-`400` para histórico inválido, `404` para estúdio não publicado, `403` sem o CAPTCHA, `429` acima de 10 mensagens por minuto por IP e `503` sem o modelo ou acima do teto diário (neste caso com `type: "daily-limit"`) (200 por estúdio, 1000 no total).
+`400` para histórico inválido, `404` para estúdio não publicado, `403` sem o CAPTCHA, `429` acima de 10 mensagens por minuto por usuário e `503` sem o modelo ou acima do teto diário (neste caso com `type: "daily-limit"`) (200 por estúdio, 1000 no total).
 
 `GET /v1/studio/assistant/conversations`, do tatuador: as 50 conversas mais recentes, `[{ id, updatedAt, turns: [{ role, content }], summary }]`.
 

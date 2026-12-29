@@ -14,15 +14,28 @@ public class GatewayTests
     [InlineData("/bff/user", HttpStatusCode.Unauthorized)]
     public async Task Rotas_protegidas_nao_passam_sem_sessao(string path, HttpStatusCode expected)
     {
-        await using var gateway = new WebApplicationFactory<GatewayMarker>().WithWebHostBuilder(builder =>
-        {
-            builder.UseEnvironment("Testing");
-            builder.UseSetting("Auth:Authority", "https://keycloak.invalid/realms/nankora");
-            builder.UseSetting("GATEWAY_CLIENT_SECRET", "somente-teste");
-        });
+        await using var gateway = Gateway();
 
         var response = await gateway.CreateClient().GetAsync(path, TestContext.Current.CancellationToken);
 
         Assert.Equal(expected, response.StatusCode);
     }
+
+    [Fact]
+    public async Task O_chat_nao_passa_sem_sessao()
+    {
+        await using var gateway = Gateway();
+
+        var response = await gateway.CreateClient().PostAsync("/v1/public/ana/chat", null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    private static WebApplicationFactory<GatewayMarker> Gateway() =>
+        new WebApplicationFactory<GatewayMarker>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Testing");
+            builder.UseSetting("Auth:Authority", "https://keycloak.invalid/realms/nankora");
+            builder.UseSetting("GATEWAY_CLIENT_SECRET", "somente-teste");
+        });
 }
