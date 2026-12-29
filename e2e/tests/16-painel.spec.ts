@@ -112,6 +112,35 @@ test.describe('Painel: caminho feliz', () => {
     await studio.context().close();
   });
 
+  test('o faturamento mostra a sessão confirmada por situação e por cliente', async ({ browser }, info) => {
+    test.setTimeout(180_000);
+    const client = await newClient(browser);
+    const studio = await (await browser.newContext(browserOptions)).newPage();
+    await signIn(studio);
+    const name = `Vera ${Date.now()}`;
+    const order = await (await createOrder(client, {}, { clientName: name })).json();
+    await studio.request.post(`/v1/studio/orders/${order.id}/approve`, {
+      headers: csrf,
+      data: { price: order.minPrice, minutes: 60 },
+    });
+    const [startsAt] = await freeSlots(client, order.id);
+    const booking = await (await book(client, order.id, startsAt)).json();
+    expect((await review(studio, booking.booking.id, 'approve')).status()).toBe(200);
+
+    await studio.getByRole('link', { name: 'Faturamento' }).click();
+    await studio.getByRole('button', { name: 'Escolher datas' }).click();
+    await studio.getByLabel('De').fill(startsAt.slice(0, 10));
+    await studio.getByLabel('Até').fill(startsAt.slice(0, 10));
+    await studio.getByRole('button', { name: 'Ver período' }).click();
+    await expect(studio.getByRole('row', { name: new RegExp(name) })).toContainText('1');
+    await expect(studio.getByRole('row', { name: /^Confirmado/ })).toBeVisible();
+    await info.attach('faturamento', { body: await studio.screenshot({ fullPage: true }), contentType: 'image/png' });
+    await studio.setViewportSize({ width: 390, height: 844 });
+    await info.attach('faturamento no celular', { body: await studio.screenshot({ fullPage: true }), contentType: 'image/png' });
+    await client.page.context().close();
+    await studio.context().close();
+  });
+
   test('bloqueia um dia e desbloqueia', async ({ page }) => {
     await signIn(page);
     await page.goto('/painel/calendario');

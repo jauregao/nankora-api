@@ -78,6 +78,31 @@ public class PanelTests(BookingApp app) : IClassFixture<BookingApp>
     }
 
     [Fact]
+    public async Task Faturamento_separa_por_situacao_e_so_do_proprio_estudio()
+    {
+        // Os outros testes dividem o estúdio: cada sessão vai para um dia antigo, que só este consulta.
+        var (_, done) = await Confirmed();
+        await Past(done.Booking!.Id, 400);
+        (await Studio.PostAsync($"/v1/studio/sessions/{done.Booking.Id}/complete", null, Ct)).EnsureSuccessStatusCode();
+        var (_, confirmed) = await Confirmed();
+        await Past(confirmed.Booking!.Id, 401);
+
+        var day = DateOnly.FromDateTime(DateTime.UtcNow);
+        var url = $"/v1/studio/billing?from={day.AddDays(-403):yyyy-MM-dd}&to={day.AddDays(-398):yyyy-MM-dd}";
+        var billing = (await Studio.GetFromJsonAsync<BillingView>(url, Ct))!;
+
+        Assert.Equal(done.Price + confirmed.Price, billing.Total);
+        Assert.Equal([("aguardando", 0), ("confirmado", 1), ("realizado", 1)],
+            billing.Groups.Select(g => (g.Status, g.Sessions)));
+        Assert.Equal(2, billing.Clients.Sum(c => c.Sessions));
+        Assert.DoesNotContain("@", await Studio.GetStringAsync(url, Ct));
+        Assert.Equal(0, (await app.ClientFor(BookingApp.Bruno).GetFromJsonAsync<BillingView>(url, Ct))!.Total);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await Studio.GetAsync("/v1/studio/billing?from=2027-02-01&to=2027-01-01", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await app.CreateClient().GetAsync(url, Ct)).StatusCode);
+    }
+
+    [Fact]
     public async Task Cancelar_libera_o_horario_e_o_cliente_marca_de_novo()
     {
         var (customer, order) = await Confirmed();

@@ -94,6 +94,7 @@ app.MapPilotEndpoints();
 app.MapOrderEndpoints();
 app.MapSessionEndpoints();
 app.MapPanelEndpoints();
+app.MapBillingEndpoints();
 app.MapHealthRecordEndpoints();
 
 app.Run();
