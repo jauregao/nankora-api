@@ -67,7 +67,8 @@
       "secret": "${BOOKING_CLIENT_SECRET}",
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": true
+      "serviceAccountsEnabled": true,
+      "defaultClientScopes": ["basic", "roles", "kc-admin-api"]
     },
     {
       "clientId": "nankora-notification",
