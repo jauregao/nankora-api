@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DailyAgendaDue",
+  "description": "De manhã, para quem ligou o resumo da agenda. As sessões são consultadas na hora do envio.",
+  "type": "object",
+  "required": ["eventId", "type", "occurredAt", "tenantId", "date"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "type": { "const": "DailyAgendaDue" },
+    "occurredAt": { "type": "string", "format": "date-time", "description": "UTC, ISO 8601" },
+    "tenantId": { "type": "string", "format": "uuid" },
+    "date": { "type": "string", "format": "date", "description": "O dia, no fuso do estúdio" }
+  },
+  "additionalProperties": true
+}

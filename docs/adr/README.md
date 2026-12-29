@@ -60,3 +60,4 @@ flowchart LR
 | [0028](0028-guarda-e-exclusao-de-dados.md) | Guarda, exportação e exclusão de dados | Aceito |
 | [0029](0029-sem-dado-de-saude-e-cadastro-do-cliente.md) | Sem dado de saúde; o que se guarda do cliente | Aceito |
 | [0030](0030-taxa-do-estudio.md) | Taxa que o tatuador paga ao estúdio | Proposto |
+| [0031](0031-preferencias-de-notificacao-e-chat.md) | Preferências de e-mail e chat desligável | Proposto |

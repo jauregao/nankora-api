@@ -27,6 +27,12 @@ public class Tenant
     public DateTimeOffset? SuspendedAt { get; set; }
     /// <summary>Quando o tatuador excluiu o estúdio. A linha fica só para o endereço não ser reusado (ADR 0028).</summary>
     public DateTimeOffset? DeletedAt { get; set; }
+    /// <summary>Desligado, a página e o chat não oferecem o assistente; o formulário continua (ADR 0031).</summary>
+    public bool ChatEnabled { get; set; } = true;
+    /// <summary>JSON de <see cref="Studio.EmailChoices"/>. Nulo é o padrão.</summary>
+    public string? EmailChoices { get; set; }
+    /// <summary>O último dia, no fuso do estúdio, em que o resumo da agenda saiu.</summary>
+    public DateOnly? AgendaSummarySentOn { get; set; }
 }
 
 /// <summary>
@@ -281,6 +287,9 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
             tenant.Property(t => t.PublishedAt).HasColumnName("published_at");
             tenant.Property(t => t.SuspendedAt).HasColumnName("suspended_at");
             tenant.Property(t => t.DeletedAt).HasColumnName("deleted_at");
+            tenant.Property(t => t.ChatEnabled).HasColumnName("chat_enabled");
+            tenant.Property(t => t.EmailChoices).HasColumnName("email_choices").HasColumnType("jsonb");
+            tenant.Property(t => t.AgendaSummarySentOn).HasColumnName("agenda_summary_sent_on");
             tenant.HasIndex(t => t.Slug).IsUnique();
         });
 

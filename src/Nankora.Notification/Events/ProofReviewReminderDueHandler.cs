@@ -15,6 +15,9 @@ public class ProofReviewReminderDueHandler
             return;
 
         var contact = await contacts.GetAsync(message.TenantId, message.BookingId, ct);
+        // O tatuador desligou este e-mail nas configurações (ADR 0031).
+        if (contact.Muted?.Contains("proofReminder") == true)
+            return;
         await sender.SendAsync(new Email.Email(
             message.EventId,
             contact.TattooerEmail,

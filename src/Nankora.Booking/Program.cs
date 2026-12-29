@@ -39,6 +39,7 @@ builder.Host.UseWolverine(options =>
     options.PublishMessage<ProofRejected>().ToKafkaTopic("booking.events").UseDurableOutbox();
     options.PublishMessage<ProofReviewReminderDue>().ToKafkaTopic("booking.events").UseDurableOutbox();
     options.PublishMessage<StudioFeeReminderDue>().ToKafkaTopic("booking.events").UseDurableOutbox();
+    options.PublishMessage<DailyAgendaDue>().ToKafkaTopic("booking.events").UseDurableOutbox();
 });
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
@@ -96,6 +97,7 @@ app.MapHealthChecks("/health");
 app.MapBookingEndpoints();
 app.MapStudioEndpoints();
 app.MapStudioKnowledge();
+app.MapAgendaSummary();
 app.MapProofEndpoints();
 app.MapReviewEndpoints();
 app.MapScheduleEndpoints();

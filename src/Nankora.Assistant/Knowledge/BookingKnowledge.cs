@@ -7,7 +7,7 @@ public record KnowledgeSection(string Title, string Text);
 
 public record StudioContent(string StudioName, IReadOnlyList<KnowledgeSection> Sections);
 
-public record PublishedStudio(Guid TenantId, string DisplayName, IReadOnlyList<string> BodyParts);
+public record PublishedStudio(Guid TenantId, string DisplayName, IReadOnlyList<string> BodyParts, bool Chat = true);
 
 public record EstimateRequest(decimal WidthCm, decimal HeightCm, string BodyPart, bool Color, bool Shading);
 

@@ -25,6 +25,7 @@ builder.Services.AddServiceClient(HttpBookingContacts.ClientName, new Uri(config
 builder.Services.AddSingleton<IBookingContacts, HttpBookingContacts>();
 builder.Services.AddSingleton<IOrderContacts, HttpOrderContacts>();
 builder.Services.AddSingleton<IStudioFeeContacts, HttpStudioFeeContacts>();
+builder.Services.AddSingleton<IStudioAgendas, HttpStudioAgendas>();
 
 builder.UseWolverine(options =>
 {

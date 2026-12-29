@@ -11,7 +11,7 @@ public record BookingResponse(Guid Id, string ClientName, DateTimeOffset StartsA
 public record BookingPage(IReadOnlyList<BookingResponse> Items, int Page, bool HasNext);
 
 public record BookingContact(string ClientName, string ClientEmail, string TattooerName, string TattooerEmail,
-    string ClientLink, string PanelLink, string TimeZone);
+    string ClientLink, string PanelLink, string TimeZone, IReadOnlyList<string> Muted);
 
 public static class BookingEndpoints
 {
@@ -59,7 +59,7 @@ public static class BookingEndpoints
         var path = contact.booking.OrderId is { } orderId ? $"/{orderId}" : "";
         return Results.Ok(new BookingContact(contact.booking.ClientName, contact.booking.ClientEmail,
             contact.tenant.DisplayName, contact.tenant.Email, $"{web}/meus-pedidos{path}", $"{web}/painel/orcamentos{path}",
-            contact.tenant.TimeZone));
+            contact.tenant.TimeZone, EmailChoices.Of(contact.tenant.EmailChoices).Muted()));
     }
 
     private static BookingResponse ToResponse(Data.Booking b) => new(b.Id, b.ClientName, b.StartsAt, b.EndsAt, b.Status, b.OrderId);
