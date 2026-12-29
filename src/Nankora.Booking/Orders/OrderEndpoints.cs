@@ -377,7 +377,9 @@ public static class OrderEndpoints
             o.Status == OrderStatus.Approved ? Local(o.UpdatedAt + OrderStatus.BookingWindow) : null,
             Sessions.Current(bookings) is { } current ? Booked(current) : null, o.Sessions,
             [.. (bookings ?? []).Where(b => b.Status != BookingStatus.Expired).OrderBy(b => b.StartsAt).Select(Booked)],
-            hasHealth);
+            hasHealth,
+            // O prazo do comprovante passou e nada foi marcado depois: o cliente precisa saber por que voltou.
+            o.Status == OrderStatus.Approved && bookings?.MaxBy(b => b.CreatedAt)?.Status == BookingStatus.Expired);
 
         OrderBooking Booked(Data.Booking b) => new(b.Id, b.Status, Local(b.StartsAt), Local(b.EndsAt), b.Deposit,
             Local(b.ProofDeadline), b.RejectionNote, b.SessionNumber,
