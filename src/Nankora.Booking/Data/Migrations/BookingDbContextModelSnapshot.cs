@@ -568,6 +568,34 @@ namespace Nankora.Booking.Data.Migrations
                     b.ToTable("studio_onboarding", (string)null);
                 });
 
+            modelBuilder.Entity("Nankora.Booking.Data.StudioPage", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Draft")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("draft");
+
+                    b.Property<string>("Published")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("published");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("saved_at");
+
+                    b.HasKey("TenantId");
+
+                    b.ToTable("studio_pages", (string)null);
+                });
+
             modelBuilder.Entity("Nankora.Booking.Data.StudioSettings", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -845,6 +873,15 @@ namespace Nankora.Booking.Data.Migrations
                     b.HasOne("Nankora.Booking.Data.Tenant", null)
                         .WithOne()
                         .HasForeignKey("Nankora.Booking.Data.StudioOnboarding", "TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Nankora.Booking.Data.StudioPage", b =>
+                {
+                    b.HasOne("Nankora.Booking.Data.Tenant", null)
+                        .WithOne()
+                        .HasForeignKey("Nankora.Booking.Data.StudioPage", "TenantId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

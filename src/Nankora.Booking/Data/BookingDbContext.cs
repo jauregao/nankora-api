@@ -215,8 +215,19 @@ public class ShowcaseItem
     public DateTimeOffset CreatedAt { get; set; }
 }
 
+/// <summary>A montagem da página pública: o rascunho e o que está no ar.</summary>
+public class StudioPage
+{
+    public Guid TenantId { get; set; }
+    public required string Draft { get; set; }
+    public string? Published { get; set; }
+    public DateTimeOffset? PublishedAt { get; set; }
+    public DateTimeOffset SavedAt { get; set; }
+}
+
 public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbContext(options)
 {
+    public DbSet<StudioPage> StudioPages => Set<StudioPage>();
     public DbSet<ShowcaseItem> ShowcaseItems => Set<ShowcaseItem>();
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<StudioMember> StudioMembers => Set<StudioMember>();
@@ -468,6 +479,18 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
             item.Property(i => i.CreatedAt).HasColumnName("created_at");
             item.HasOne<Tenant>().WithMany().HasForeignKey(i => i.TenantId);
             item.HasIndex(i => new { i.TenantId, i.Kind, i.CreatedAt });
+        });
+
+        model.Entity<StudioPage>(page =>
+        {
+            page.ToTable("studio_pages");
+            page.HasKey(p => p.TenantId);
+            page.Property(p => p.TenantId).HasColumnName("tenant_id");
+            page.Property(p => p.Draft).HasColumnName("draft").HasColumnType("jsonb");
+            page.Property(p => p.Published).HasColumnName("published").HasColumnType("jsonb");
+            page.Property(p => p.PublishedAt).HasColumnName("published_at");
+            page.Property(p => p.SavedAt).HasColumnName("saved_at");
+            page.HasOne<Tenant>().WithOne().HasForeignKey<StudioPage>(p => p.TenantId);
         });
 
         // As tabelas do outbox ficam no schema do Wolverine e são criadas por ele, não pelas migrações.

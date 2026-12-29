@@ -11,7 +11,8 @@ namespace Nankora.Booking.Studio;
 
 /// <summary>O que a página pública mostra. Cidade, Instagram e cuidados vêm do formulário de liberação.</summary>
 public record PublicStudio(string Slug, string DisplayName, string? Bio, string TimeZone, IReadOnlyList<string> BodyParts,
-    string? City, string? Instagram, string? CareBefore, string? WhatsApp = null);
+    string? City, string? Instagram, string? CareBefore, string? WhatsApp = null, int? MinimumAge = null, IReadOnlyList<Faq>? Faq = null,
+    IReadOnlyList<string>? Policies = null, PageConfig? Page = null);
 
 public record QuoteRequest(decimal WidthCm, decimal HeightCm, string? BodyPart, bool Color, bool Shading);
 
@@ -63,8 +64,29 @@ public static class StudioEndpoints
         // Sem tabela, a lista vem vazia e a página não oferece orçamento. Os preços em si não saem daqui.
         var parts = table?.BodyPartMultipliers.Keys.Order().ToList() ?? [];
         var data = await OnboardingOfAsync(db, tenant.Id, ct);
+        PageConfig page;
+        await using (await db.BeginTenantTransactionAsync(tenant.Id, ct))
+            page = await PageEndpoints.PublishedOfAsync(db, ct);
+        // Pergunta sem resposta fica de fora.
+        var faq = data?.Policies?.Faq?.Where(f => !string.IsNullOrWhiteSpace(f.Question) && !string.IsNullOrWhiteSpace(f.Answer))
+            .ToList();
         return Results.Ok(new PublicStudio(tenant.Slug, tenant.DisplayName, tenant.Bio, tenant.TimeZone, parts,
-            data?.City, data?.Instagram, data?.Care?.Before, data?.WhatsApp));
+            data?.City, data?.Instagram, data?.Care?.Before, data?.WhatsApp, tenant.MinimumAge, faq ?? [], Policies(data), page));
+    }
+
+    /// <summary>O sinal e as regras do estúdio, em frases. A chave Pix não entra.</summary>
+    private static List<string> Policies(OnboardingData? data)
+    {
+        var lines = new List<string>();
+        var brazil = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+        if (data?.Deposit is { Value: > 0 } deposit)
+            lines.Add(deposit.Type == "fixed"
+                ? $"Sinal de {deposit.Value.Value.ToString("C", brazil)} para reservar."
+                : $"Sinal de {deposit.Value.Value.ToString("0.##", brazil)}% para reservar.");
+        foreach (var text in new[] { data?.Policies?.Reschedule, data?.Policies?.Cancel, data?.Policies?.NoShow })
+            if (!string.IsNullOrWhiteSpace(text))
+                lines.Add(text.Trim());
+        return lines;
     }
 
     private static async Task<IResult> QuoteAsync(string slug, QuoteRequest request, BookingDbContext db, CancellationToken ct)
