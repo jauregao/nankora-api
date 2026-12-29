@@ -1,6 +1,6 @@
 # 0020. Base de conhecimento do assistente
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-12-28
 
 ## Contexto

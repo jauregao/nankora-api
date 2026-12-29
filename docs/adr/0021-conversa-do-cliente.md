@@ -1,15 +1,15 @@
 # 0021. Conversa do cliente com o assistente
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-12-28
 
 ## Contexto
 
-O cliente chega sem conta e, muitas vezes, sem saber o que quer. O chat tira dúvidas e ajuda a definir a ideia. Os pedidos ainda não existem (etapa 3).
+O cliente muitas vezes chega sem saber o que quer. O chat tira dúvidas, ajuda a definir a ideia e leva ao formulário do pedido ([0024](0024-pedido-antes-do-horario.md)).
 
 ## Decisão
 
-- `POST /v1/public/{slug}/chat` pelo gateway, com resposta em SSE.
+- `POST /v1/public/{slug}/chat` pelo gateway, com login ([0025](0025-contas-e-enderecos.md)) e resposta em SSE.
 - O navegador manda o histórico a cada mensagem.
 - E-mail, telefone e documento são apagados das mensagens antes de irem para o modelo.
 - A cada mensagem, os quatro trechos mais próximos do estúdio entram nas instruções.
@@ -20,6 +20,6 @@ O cliente chega sem conta e, muitas vezes, sem saber o que quer. O chat tira dú
 ## Consequências
 
 - O cliente pode forjar falas anteriores do assistente, mas só na própria conversa.
-- Recarregar a página apaga a conversa.
-- Na etapa 3, `resumir_pedido` passa a preencher o pedido, com imagens de referência.
+- Recarregar a página apaga a conversa. O navegador só a guarda quando a sessão expira, para voltar depois do login.
+- O resumo de `resumir_pedido` começa o formulário do pedido; as imagens de referência são anexadas lá.
 - Guardar as conversas para o tatuador é decidido no [0022](0022-protecao-do-chat.md).
