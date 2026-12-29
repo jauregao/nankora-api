@@ -1,6 +1,6 @@
 # 0033. Área admin: realm próprio, segundo fator e auditoria
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-12-29
 
 ## Contexto
