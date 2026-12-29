@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.EntityFrameworkCore.Storage;
+using Nankora.Booking.Orders;
 using Wolverine.EntityFrameworkCore;
 
 namespace Nankora.Booking.Data;
@@ -114,6 +115,47 @@ public class Booking
     public int RemindersSent { get; set; }
 }
 
+/// <summary>Pedido de orçamento (ADR 0024).</summary>
+public class Order
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    /// <summary>A claim <c>sub</c> de quem pediu.</summary>
+    public required string UserId { get; set; }
+    public required string ClientName { get; set; }
+    public required string ClientEmail { get; set; }
+    public required string Idea { get; set; }
+    public required string BodyPart { get; set; }
+    public decimal WidthCm { get; set; }
+    public decimal HeightCm { get; set; }
+    public bool Color { get; set; }
+    public bool Shading { get; set; }
+    /// <summary>A faixa que o cliente viu ao pedir: o preço aprovado fica dentro dela.</summary>
+    public decimal MinPrice { get; set; }
+    public decimal MaxPrice { get; set; }
+    public int EstimatedMinutes { get; set; }
+    public required string Status { get; set; }
+    public decimal? Price { get; set; }
+    public int? Minutes { get; set; }
+    /// <summary>Recado da aprovação ou motivo da recusa.</summary>
+    public string? Note { get; set; }
+    public List<OrderPhoto> Photos { get; set; } = [];
+    public List<OrderMessage> Messages { get; set; } = [];
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+/// <summary>
+/// De quem é cada pedido e em que estúdio está. Sem RLS, como <see cref="StudioMember"/>: é por aqui que o
+/// cliente acha os próprios pedidos em vários estúdios.
+/// </summary>
+public class ClientOrder
+{
+    public required string UserId { get; set; }
+    public Guid OrderId { get; set; }
+    public Guid TenantId { get; set; }
+}
+
 public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbContext(options)
 {
     public DbSet<Tenant> Tenants => Set<Tenant>();
@@ -124,6 +166,8 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
     public DbSet<StudioOnboarding> Onboardings => Set<StudioOnboarding>();
     public DbSet<StudioSettings> StudioSettings => Set<StudioSettings>();
     public DbSet<PilotAccess> PilotAccesses => Set<PilotAccess>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<ClientOrder> ClientOrders => Set<ClientOrder>();
 
     /// <summary>
     /// Toma a chave para este pedido, dentro da transação dele. Falso se outro pedido já a tem; se o outro ainda
@@ -256,9 +300,57 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
             settings.HasOne<Tenant>().WithOne().HasForeignKey<StudioSettings>(s => s.TenantId);
         });
 
+        model.Entity<Order>(order =>
+        {
+            order.ToTable("orders");
+            order.Property(o => o.Id).HasColumnName("id");
+            order.Property(o => o.TenantId).HasColumnName("tenant_id");
+            order.Property(o => o.UserId).HasColumnName("user_id").HasMaxLength(64);
+            order.Property(o => o.ClientName).HasColumnName("client_name").HasMaxLength(120);
+            order.Property(o => o.ClientEmail).HasColumnName("client_email").HasMaxLength(254);
+            order.Property(o => o.Idea).HasColumnName("idea").HasMaxLength(1000);
+            order.Property(o => o.BodyPart).HasColumnName("body_part").HasMaxLength(20);
+            order.Property(o => o.WidthCm).HasColumnName("width_cm").HasPrecision(5, 1);
+            order.Property(o => o.HeightCm).HasColumnName("height_cm").HasPrecision(5, 1);
+            order.Property(o => o.Color).HasColumnName("color");
+            order.Property(o => o.Shading).HasColumnName("shading");
+            order.Property(o => o.MinPrice).HasColumnName("min_price").HasPrecision(10, 2);
+            order.Property(o => o.MaxPrice).HasColumnName("max_price").HasPrecision(10, 2);
+            order.Property(o => o.EstimatedMinutes).HasColumnName("estimated_minutes");
+            order.Property(o => o.Status).HasColumnName("status").HasMaxLength(20);
+            order.Property(o => o.Price).HasColumnName("price").HasPrecision(10, 2);
+            order.Property(o => o.Minutes).HasColumnName("minutes");
+            order.Property(o => o.Note).HasColumnName("note").HasMaxLength(500);
+            order.Property(o => o.Photos).HasColumnName("photos").HasColumnType("jsonb").HasConversion(
+                list => JsonSerializer.Serialize(list, JsonSerializerOptions.Default),
+                json => JsonSerializer.Deserialize<List<OrderPhoto>>(json, JsonSerializerOptions.Default)!,
+                ListComparer<OrderPhoto>());
+            order.Property(o => o.Messages).HasColumnName("messages").HasColumnType("jsonb").HasConversion(
+                list => JsonSerializer.Serialize(list, JsonSerializerOptions.Default),
+                json => JsonSerializer.Deserialize<List<OrderMessage>>(json, JsonSerializerOptions.Default)!,
+                ListComparer<OrderMessage>());
+            order.Property(o => o.CreatedAt).HasColumnName("created_at");
+            order.Property(o => o.UpdatedAt).HasColumnName("updated_at");
+            order.HasOne<Tenant>().WithMany().HasForeignKey(o => o.TenantId);
+            order.HasIndex(o => new { o.TenantId, o.UpdatedAt });
+        });
+
+        model.Entity<ClientOrder>(mine =>
+        {
+            mine.ToTable("client_orders");
+            mine.HasKey(o => new { o.UserId, o.OrderId });
+            mine.Property(o => o.UserId).HasColumnName("user_id").HasMaxLength(64);
+            mine.Property(o => o.OrderId).HasColumnName("order_id");
+            mine.Property(o => o.TenantId).HasColumnName("tenant_id");
+            mine.HasOne<Order>().WithMany().HasForeignKey(o => o.OrderId);
+        });
+
         // As tabelas do outbox ficam no schema do Wolverine e são criadas por ele, não pelas migrações.
         model.MapWolverineEnvelopeStorage("wolverine");
     }
+
+    private static ValueComparer<List<T>> ListComparer<T>() =>
+        new((a, b) => a!.SequenceEqual(b!), list => list.Count, list => list.ToList());
 
     /// <summary>
     /// Abre uma transação com o tenant definido. Sem isso o Row-Level Security não mostra nem aceita linhas.
