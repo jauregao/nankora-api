@@ -5,7 +5,8 @@ using MimeKit;
 
 namespace Nankora.Notification.Email;
 
-public record Email(Guid EventId, string To, string Subject, string Body);
+/// <summary><c>Copy</c> separa o Message-ID quando o mesmo evento gera um segundo e-mail.</summary>
+public record Email(Guid EventId, string To, string Subject, string Body, string? Copy = null);
 
 public interface IEmailSender
 {
@@ -21,7 +22,7 @@ public class SmtpEmailSender(IConfiguration configuration) : IEmailSender
         {
             Subject = email.Subject,
             Body = new TextPart("plain") { Text = email.Body },
-            MessageId = $"{email.EventId}@nankora"
+            MessageId = $"{email.EventId}{email.Copy}@nankora"
         };
         message.From.Add(MailboxAddress.Parse(configuration["Smtp:From"]!));
         message.To.Add(MailboxAddress.Parse(email.To));
