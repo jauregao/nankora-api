@@ -2,9 +2,12 @@ using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Nankora.Booking.Data;
 using Nankora.Booking.Events;
+using Nankora.Booking.Orders;
+using Nankora.Booking.Proofs;
 using Npgsql;
 using Wolverine.EntityFrameworkCore;
 
@@ -51,6 +54,7 @@ public record PricePreview(string BodyPart, decimal WidthCm, decimal HeightCm, d
 public static partial class OnboardingEndpoints
 {
     private const int MaxDraftLength = 40_000;
+    private const int MaxPhotoBytes = 5 * 1024 * 1024;
 
     public static void MapOnboarding(this RouteGroupBuilder studio)
     {
@@ -60,6 +64,11 @@ public static partial class OnboardingEndpoints
         form.MapGet("/slug", CheckSlugAsync);
         form.MapPost("/preview", Preview);
         form.MapPost("/submit", SubmitAsync);
+        // Sem antiforgery do ASP.NET: o gateway já exige o cabeçalho X-CSRF em quem tem sessão.
+        form.MapPut("/photo", PutPhotoAsync).DisableAntiforgery()
+            .WithMetadata(new RequestSizeLimitAttribute(MaxPhotoBytes + 64 * 1024));
+        form.MapGet("/photo", GetPhotoAsync);
+        form.MapDelete("/photo", DeletePhotoAsync);
     }
 
     private static async Task<IResult> GetAsync(ClaimsPrincipal user, BookingDbContext db, CancellationToken ct)
@@ -98,6 +107,48 @@ public static partial class OnboardingEndpoints
             """, ct);
         await transaction.CommitAsync(ct);
         return Results.Ok(new SavedAt(now));
+    }
+
+    /// <summary>Uma foto ou logo por estúdio, sempre no mesmo nome: a nova substitui a anterior.</summary>
+    private static string PhotoKey(Guid tenantId) => $"{tenantId}/estudio/foto";
+
+    private static async Task<IResult> PutPhotoAsync(IFormFile? photo, ClaimsPrincipal user, BookingDbContext db,
+        ProofStorage storage, CancellationToken ct)
+    {
+        if (await db.StudioOfAsync(user, ct) is not { } tenantId)
+            return Results.Forbid();
+        if (photo is null || photo.Length is 0 or > MaxPhotoBytes)
+            return Results.ValidationProblem(Error("photo", "A imagem pode ter até 5 MB."));
+
+        using var content = new MemoryStream();
+        await photo.CopyToAsync(content, ct);
+        // O tipo vem do conteúdo; local e aparelho saem antes de guardar.
+        if (PhotoSanitizer.Clean(content.GetBuffer().AsSpan(0, (int)content.Length)) is not { } clean)
+            return Results.ValidationProblem(Error("photo", "Envie uma imagem em JPG ou PNG."));
+        using var stream = new MemoryStream(clean.Content);
+        await storage.SaveAsync(PhotoKey(tenantId), stream, clean.ContentType, ct);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> GetPhotoAsync(ClaimsPrincipal user, BookingDbContext db, ProofStorage storage,
+        HttpContext http, CancellationToken ct)
+    {
+        if (await db.StudioOfAsync(user, ct) is not { } tenantId)
+            return Results.Forbid();
+        if (await storage.FindAsync(PhotoKey(tenantId), ct) is not { } photo)
+            return Results.NotFound();
+        http.Response.Headers.XContentTypeOptions = "nosniff";
+        http.Response.Headers.CacheControl = "private, no-store";
+        return Results.Stream(photo.Content, photo.ContentType);
+    }
+
+    private static async Task<IResult> DeletePhotoAsync(ClaimsPrincipal user, BookingDbContext db, ProofStorage storage,
+        CancellationToken ct)
+    {
+        if (await db.StudioOfAsync(user, ct) is not { } tenantId)
+            return Results.Forbid();
+        await storage.DeleteAsync(PhotoKey(tenantId), ct);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> CheckSlugAsync(string? value, ClaimsPrincipal user, BookingDbContext db, CancellationToken ct)

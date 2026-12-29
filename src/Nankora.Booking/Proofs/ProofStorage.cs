@@ -27,5 +27,21 @@ public sealed class ProofStorage(IConfiguration configuration) : IDisposable
     public async Task<Stream> OpenAsync(string key, CancellationToken ct) =>
         (await _client.GetObjectAsync(Bucket, key, ct)).ResponseStream;
 
+    /// <summary>Nulo quando não há arquivo com esse nome.</summary>
+    public async Task<(Stream Content, string ContentType)?> FindAsync(string key, CancellationToken ct)
+    {
+        try
+        {
+            var found = await _client.GetObjectAsync(Bucket, key, ct);
+            return (found.ResponseStream, found.Headers.ContentType);
+        }
+        catch (AmazonS3Exception e) when (e.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
+    public async Task DeleteAsync(string key, CancellationToken ct) => await _client.DeleteObjectAsync(Bucket, key, ct);
+
     public void Dispose() => _client.Dispose();
 }

@@ -59,6 +59,7 @@ Todas exigem sessão com estúdio e valem só para o próprio estúdio.
 | `GET /v1/studio/onboarding/slug?value=` | Diz se o endereço está livre |
 | `POST /v1/studio/onboarding/preview` | Simula um orçamento com os preços digitados |
 | `POST /v1/studio/onboarding/submit` | Confere tudo, publica e libera o painel. `{ "confirmed": true }` |
+| `PUT` `GET` `DELETE /v1/studio/onboarding/photo` | Foto ou logo do estúdio (campo `photo`, JPG ou PNG até 5 MB, sem metadados). Só o dono vê; `GET` sem foto responde 404 |
 
 ```json
 {
