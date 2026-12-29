@@ -84,6 +84,31 @@ public class NotificationTests
     }
 
     [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task Lembrete_da_taxa_para_quando_ja_nao_ha_o_que_pagar(bool open, int emails)
+    {
+        var sender = new FakeSender();
+        var sent = new FakeSentEmails();
+        var message = JsonSerializer.Deserialize<StudioFeeReminderDue>(
+            File.ReadAllText(Repository.File("docs/events/examples/StudioFeeReminderDue.json")), JsonSerializerOptions.Web)!;
+
+        for (var i = 0; i < 2; i++)
+            await StudioFeeReminderDueHandler.Handle(message, new FakeFeeContacts(open), sender, sent,
+                TestContext.Current.CancellationToken);
+
+        Assert.Equal(emails, sender.Sent.Count);
+        Assert.All(sender.Sent, e => Assert.Equal("Lembrete: a taxa do Galpão 9 vence sexta-feira, 15/01", e.Subject));
+    }
+
+    private sealed class FakeFeeContacts(bool open) : IStudioFeeContacts
+    {
+        public Task<StudioFeeContact> GetAsync(Guid tenantId, Guid chargeId, CancellationToken ct) =>
+            Task.FromResult(new StudioFeeContact("Ana", "ana@nankora.test", "Galpão 9", 720, new DateOnly(2027, 1, 15),
+                open, "http://web.test/painel/faturamento/taxa"));
+    }
+
+    [Theory]
     [InlineData("submitted", "newOrder", "caio@exemplo.test")]
     [InlineData("client_canceled", "changes", null)]
     [InlineData("answered", "newOrder", "ana@nankora.test")]

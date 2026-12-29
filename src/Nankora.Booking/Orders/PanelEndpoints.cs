@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Nankora.Booking.Data;
 using Nankora.Booking.Endpoints;
 using Nankora.Booking.Studio;
+using Nankora.Booking.StudioFees;
 
 namespace Nankora.Booking.Orders;
 
@@ -21,7 +22,7 @@ public record OrderToAnswer(Guid OrderId, string ClientName, string Title, strin
 public record WeekSummary(int Total, int Confirmed, int AwaitingDeposit, decimal Expected);
 
 public record HomeView(string Slug, string StudioName, DateTimeOffset Now, IReadOnlyList<ProofToReview> Proofs,
-    IReadOnlyList<OrderToAnswer> Orders, IReadOnlyList<SessionView> Today, WeekSummary Week);
+    IReadOnlyList<OrderToAnswer> Orders, IReadOnlyList<SessionView> Today, WeekSummary Week, HomeFee? Fee = null);
 
 /// <summary>O Início e o calendário do painel.</summary>
 public static class PanelEndpoints
@@ -80,6 +81,11 @@ public static class PanelEndpoints
         var orderIds = week.Select(s => s.OrderId).Distinct().ToList();
         var prices = await db.Orders.AsNoTracking().Where(o => orderIds.Contains(o.Id))
             .ToDictionaryAsync(o => o.Id, o => (o.Price ?? 0) / o.Sessions, ct);
+        var expected = week.Where(s => s.Status != BookingStatus.NoShow)
+            .Select(s => new FeeSession(DateOnly.FromDateTime(s.StartsAt.DateTime), prices.GetValueOrDefault(s.OrderId)))
+            .ToList();
+        var fee = await FeeLedger.HomeAsync(db, zone, today, expected, ct);
+        await transaction.CommitAsync(ct);
 
         return Results.Ok(new HomeView(tenant.Slug, tenant.DisplayName, now,
             [.. proofs.Select(b => new ProofToReview(b.OrderId!.Value, b.ClientName, b.Deposit,
@@ -89,7 +95,7 @@ public static class PanelEndpoints
             [.. week.Where(s => DateOnly.FromDateTime(s.StartsAt.DateTime) == today)],
             new WeekSummary(week.Count, week.Count(s => s.Status is BookingStatus.Confirmed or BookingStatus.Done),
                 week.Count(s => s.Status is BookingStatus.Reviewing or BookingStatus.Rejected),
-                Math.Round(week.Where(s => s.Status != BookingStatus.NoShow).Sum(s => prices.GetValueOrDefault(s.OrderId)), 2))));
+                Math.Round(expected.Sum(s => s.Value), 2)), fee));
     }
 
     private static async Task<List<SessionView>> SessionsAsync(BookingDbContext db, TimeZoneInfo zone, DateTimeOffset from,

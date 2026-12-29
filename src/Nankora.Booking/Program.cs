@@ -7,6 +7,7 @@ using Nankora.Booking.Orders;
 using Nankora.Booking.Privacy;
 using Nankora.Booking.Proofs;
 using Nankora.Booking.Studio;
+using Nankora.Booking.StudioFees;
 using Nankora.ServiceDefaults;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -37,6 +38,7 @@ builder.Host.UseWolverine(options =>
     options.PublishMessage<BookingConfirmed>().ToKafkaTopic("booking.events").UseDurableOutbox();
     options.PublishMessage<ProofRejected>().ToKafkaTopic("booking.events").UseDurableOutbox();
     options.PublishMessage<ProofReviewReminderDue>().ToKafkaTopic("booking.events").UseDurableOutbox();
+    options.PublishMessage<StudioFeeReminderDue>().ToKafkaTopic("booking.events").UseDurableOutbox();
     options.PublishMessage<DailyAgendaDue>().ToKafkaTopic("booking.events").UseDurableOutbox();
 });
 
@@ -69,6 +71,8 @@ builder.Services.AddSingleton<ExpirationService>();
 builder.Services.AddHostedService(services => services.GetRequiredService<ExpirationService>());
 builder.Services.AddSingleton<RetentionService>();
 builder.Services.AddHostedService(services => services.GetRequiredService<RetentionService>());
+builder.Services.AddSingleton<FeeReminderService>();
+builder.Services.AddHostedService(services => services.GetRequiredService<FeeReminderService>());
 builder.Services.AddSingleton<IAccounts, KeycloakAccounts>();
 builder.Services.AddServiceClient(KeycloakAccounts.ClientName, new Uri(config["Auth:Authority"] ?? "http://localhost:8080/realms/nankora"),
     "nankora-booking", "BOOKING_CLIENT_SECRET");
@@ -107,6 +111,7 @@ app.MapOrderEndpoints();
 app.MapSessionEndpoints();
 app.MapPanelEndpoints();
 app.MapBillingEndpoints();
+app.MapStudioFeeEndpoints();
 app.MapShowcaseEndpoints();
 app.MapPageEndpoints();
 app.MapExportEndpoints();

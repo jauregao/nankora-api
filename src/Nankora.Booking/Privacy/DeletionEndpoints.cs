@@ -122,6 +122,8 @@ public static class DeletionEndpoints
         await db.ClientOrders.Where(c => c.TenantId == tenantId).ExecuteDeleteAsync(ct);
         await db.Orders.ExecuteDeleteAsync(ct);
         await db.AgendaBlocks.ExecuteDeleteAsync(ct);
+        await db.StudioFeeCharges.ExecuteDeleteAsync(ct);
+        await db.StudioFees.ExecuteDeleteAsync(ct);
         await db.ShowcaseItems.ExecuteDeleteAsync(ct);
         await db.StudioPages.ExecuteDeleteAsync(ct);
         await db.PriceTables.ExecuteDeleteAsync(ct);

@@ -41,6 +41,14 @@ test.describe('Área admin: caminho feliz', () => {
     const offline = await request.get(`/v1/public/${slug}`);
     expect((await offline.json()).type).toBe('urn:nankora:studio-offline');
 
+    // O HTML montado no servidor, sem JavaScript, também já vem fora do ar.
+    const visitor = await browser.newContext({ javaScriptEnabled: false, locale: 'pt-BR' });
+    const publicPage = await visitor.newPage();
+    const served = await publicPage.goto(`http://${slug}.localhost:4200/`);
+    expect(served!.status()).toBe(404);
+    await expect(publicPage.getByRole('heading', { name: 'Esta página está fora do ar' })).toBeVisible();
+    await visitor.close();
+
     await admin.getByRole('button', { name: 'Reativar estúdio' }).click();
     await sheet.getByRole('textbox', { name: /Motivo/ }).fill('Teste concluído');
     await sheet.getByRole('button', { name: 'Reativar estúdio' }).click();
