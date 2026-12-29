@@ -45,3 +45,8 @@ export async function confirmEmail(page: Page, request: APIRequestContext, email
   await choosePassword(page);
   await page.waitForURL('http://localhost:4200/painel');
 }
+
+/** Quem tatua cria o estúdio pelo botão do painel; antes disso a conta é só de cliente. */
+export async function createStudio(page: Page) {
+  await page.getByRole('button', { name: 'Criar meu estúdio' }).click();
+}

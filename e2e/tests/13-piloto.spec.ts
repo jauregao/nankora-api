@@ -1,5 +1,5 @@
 import type { Browser } from '@playwright/test';
-import { confirmEmail, newEmail, register, slugOf } from '../support/cadastro.ts';
+import { confirmEmail, createStudio, newEmail, register, slugOf } from '../support/cadastro.ts';
 import { env, expect, test } from '../support/stack.ts';
 
 // Piloto por convite (ADR 0023): quem não foi convidado não entra; a administração libera e revoga.
@@ -25,6 +25,7 @@ test.describe('Piloto: caminho feliz', () => {
     const email = newEmail();
     await register(page, email, { invited: false });
     await confirmEmail(page, request, email);
+    await createStudio(page);
     await expect(page.getByRole('heading', { name: 'Piloto fechado' })).toBeVisible();
     await info.attach('piloto fechado', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
 
@@ -36,6 +37,7 @@ test.describe('Piloto: caminho feliz', () => {
     await info.attach('administração', { body: await admin.screenshot({ fullPage: true }), contentType: 'image/png' });
 
     await page.reload();
+    await createStudio(page);
     await expect(page.getByRole('heading', { name: 'Seu estúdio' })).toBeVisible();
     await admin.reload();
     await expect(row).toContainText(slugOf(email));
@@ -43,6 +45,7 @@ test.describe('Piloto: caminho feliz', () => {
     await row.getByRole('button', { name: 'Revogar' }).click();
     await expect(row).toContainText('Revogado');
     await page.reload();
+    await createStudio(page);
     await expect(page.getByRole('heading', { name: 'Piloto fechado' })).toBeVisible();
     await admin.context().close();
   });

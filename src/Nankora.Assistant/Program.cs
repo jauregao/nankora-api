@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Nankora.Assistant;
@@ -21,6 +22,16 @@ if (config["ASSISTANT_DB_PASSWORD"] is { Length: > 0 } password)
 builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(database.ConnectionString));
 builder.Services.AddHealthChecks().AddCheck<PgVectorHealthCheck>("postgres-pgvector");
 builder.Services.AddProblemDetails();
+
+// O chat exige conta: o token é o mesmo que o gateway manda ao Booking.
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
+{
+    options.Authority = config["Auth:Authority"];
+    options.Audience = "booking-api";
+    options.MapInboundClaims = false;
+    options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
+});
+builder.Services.AddAuthorization();
 
 // Sem chave o serviço sobe, e a pergunta responde 503.
 if (AssistantModels.Create(config) is { } model)
@@ -64,6 +75,8 @@ if (config["Kafka:BootstrapServers"] is { Length: > 0 } kafka)
 var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapHealthChecks("/health");
 app.MapConversation();
 

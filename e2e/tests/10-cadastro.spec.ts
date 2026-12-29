@@ -1,8 +1,8 @@
 import { mailpit, waitForEmail } from '../support/api.ts';
-import { choosePassword, confirmEmail, linkSentTo, newEmail, register, slugOf } from '../support/cadastro.ts';
+import { choosePassword, confirmEmail, createStudio, invite, linkSentTo, newEmail, register, slugOf } from '../support/cadastro.ts';
 import { expect, test } from '../support/stack.ts';
 
-// Home, cadastro com confirmação de e-mail, estúdio criado no primeiro acesso e recuperação de senha.
+// Home, cadastro com confirmação de e-mail, conta de cliente, estúdio criado pelo botão e recuperação de senha.
 test.use({ baseURL: 'http://localhost:4200', locale: 'pt-BR' });
 
 test.beforeEach(async ({ stack }) => {
@@ -23,7 +23,7 @@ test.describe('Cadastro: caminho feliz', () => {
     await info.attach('cadastro', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
 
-  test('cadastrar, confirmar o e-mail e entrar cria um estúdio só', async ({ page, request }, info) => {
+  test('cadastrar e confirmar o e-mail não cria estúdio; o botão cria um só', async ({ page, request }, info) => {
     const email = newEmail();
     const creations: number[] = [];
     page.on('response', (r) => {
@@ -35,6 +35,10 @@ test.describe('Cadastro: caminho feliz', () => {
     await info.attach('confirme o e-mail', { body: await page.screenshot(), contentType: 'image/png' });
     await confirmEmail(page, request, email);
 
+    await expect(page.getByRole('heading', { name: 'Você ainda não tem estúdio' })).toBeVisible();
+    await info.attach('sem estúdio', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+    expect(creations).toEqual([]);
+    await createStudio(page);
     await expect(page.getByRole('heading', { name: 'Seu estúdio' })).toBeVisible();
     await expect(page.getByText(`${slugOf(email)}.localhost:4200`).first()).toBeVisible();
     await info.attach('painel novo', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
@@ -62,8 +66,40 @@ test.describe('Cadastro: caminho feliz', () => {
     await other.locator('[type=submit]').click();
 
     await other.waitForURL('http://localhost:4200/painel');
-    await expect(other.getByRole('heading', { name: 'Seu estúdio' })).toBeVisible();
+    await expect(other.getByRole('heading', { name: 'Você ainda não tem estúdio' })).toBeVisible();
     await other.context().close();
+  });
+});
+
+test.describe('Cadastro: conta de cliente', () => {
+  test('pede login para conversar, cria a conta, volta ao chat e não vira tatuador', async ({ page, request }, info) => {
+    const email = newEmail();
+    invite(email); // convidado ou não, o cadastro não cria estúdio
+    await page.goto('http://ana.localhost:4200/');
+    await page.getByRole('link', { name: 'Conversar sobre a ideia' }).click();
+    await expect(page.getByRole('heading', { name: 'Entre para conversar' })).toBeVisible();
+    await info.attach('chat pede login', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+
+    await page.getByRole('link', { name: 'Criar conta', exact: true }).click();
+    await page.locator('#email').fill(email);
+    await page.locator('#firstName').fill('Caio');
+    await page.locator('[type=submit]').click();
+    await page.goto(await linkSentTo(request, email));
+    await choosePassword(page);
+
+    await page.waitForURL('http://localhost:4200/pedir/ana/chat');
+    await expect(page.getByLabel('Sua mensagem')).toBeVisible();
+    const user = await (await page.request.get('/bff/user')).json();
+    expect(user.roles ?? []).not.toContain('tatuador');
+    expect((await page.request.get('/v1/studio/me')).status()).toBe(403);
+    expect((await request.get(`/v1/public/${slugOf(email)}`)).status()).toBe(404);
+  });
+
+  test('o cadastro abre com o e-mail que a pessoa já tinha digitado', async ({ page }) => {
+    const email = newEmail();
+    await page.goto(`/bff/register?returnUrl=/pedir/ana&login_hint=${encodeURIComponent(email)}`);
+
+    await expect(page.locator('#email')).toHaveValue(email);
   });
 });
 
@@ -110,5 +146,4 @@ test.describe('Cadastro: casos de borda', () => {
   });
 
   test.fixme('entrar com Google: falta a credencial OAuth', async () => {});
-  test.fixme('cliente ainda não tem conta própria: quem se cadastra vira tatuador (etapa 4)', async () => {});
 });

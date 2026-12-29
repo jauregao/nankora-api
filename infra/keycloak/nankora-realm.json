@@ -14,16 +14,8 @@
         "description": "Assistant lê o conteúdo publicado de um estúdio"
       },
       {
-        "name": "tatuador",
-        "description": "Cuida de um estúdio"
-      },
-      {
         "name": "admin",
         "description": "Administra o piloto"
-      },
-      {
-        "name": "cliente",
-        "description": "Pede orçamento e agenda"
       }
     ]
   },
@@ -150,9 +142,6 @@
           "value": "${DEV_USER_PASSWORD}",
           "temporary": false
         }
-      ],
-      "realmRoles": [
-        "tatuador"
       ]
     },
     {
@@ -169,9 +158,6 @@
           "value": "${DEV_USER_PASSWORD}",
           "temporary": false
         }
-      ],
-      "realmRoles": [
-        "tatuador"
       ]
     },
     {
@@ -253,16 +239,5 @@
         "clientSecret": "${GOOGLE_CLIENT_SECRET}"
       }
     }
-  ],
-  "groups": [
-    {
-      "name": "tatuadores",
-      "realmRoles": [
-        "tatuador"
-      ]
-    }
-  ],
-  "defaultGroups": [
-    "/tatuadores"
   ]
 }
