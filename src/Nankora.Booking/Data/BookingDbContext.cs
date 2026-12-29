@@ -24,6 +24,8 @@ public class Tenant
     public DateTimeOffset? PublishedAt { get; set; }
     /// <summary>Acesso ao piloto revogado: o painel fecha e a página sai do ar, sem apagar nada (ADR 0023).</summary>
     public DateTimeOffset? SuspendedAt { get; set; }
+    /// <summary>Quando o tatuador excluiu o estúdio. A linha fica só para o endereço não ser reusado (ADR 0028).</summary>
+    public DateTimeOffset? DeletedAt { get; set; }
 }
 
 /// <summary>
@@ -81,6 +83,21 @@ public class IdempotencyKey
     public required string RequestHash { get; set; }
     public Guid BookingId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>
+/// O que foi apagado a pedido, sem dado pessoal: depois de restaurar um backup, a lista é reaplicada (ADR 0028).
+/// </summary>
+public class Erasure
+{
+    public const string Client = "client";
+    public const string Studio = "studio";
+
+    public Guid Id { get; set; }
+    public required string Kind { get; set; }
+    /// <summary>A claim <c>sub</c> do cliente ou o id do estúdio.</summary>
+    public required string SubjectId { get; set; }
+    public DateTimeOffset ErasedAt { get; set; }
 }
 
 /// <summary>Regras de preço de um tatuador, uma linha por tenant.</summary>
@@ -226,6 +243,7 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<ClientOrder> ClientOrders => Set<ClientOrder>();
     public DbSet<AgendaBlock> AgendaBlocks => Set<AgendaBlock>();
+    public DbSet<Erasure> Erasures => Set<Erasure>();
 
     /// <summary>
     /// Toma a chave para este pedido, dentro da transação dele. Falso se outro pedido já a tem; se o outro ainda
@@ -259,7 +277,17 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
             tenant.Property(t => t.MinimumAge).HasColumnName("minimum_age");
             tenant.Property(t => t.PublishedAt).HasColumnName("published_at");
             tenant.Property(t => t.SuspendedAt).HasColumnName("suspended_at");
+            tenant.Property(t => t.DeletedAt).HasColumnName("deleted_at");
             tenant.HasIndex(t => t.Slug).IsUnique();
+        });
+
+        model.Entity<Erasure>(erasure =>
+        {
+            erasure.ToTable("erasures");
+            erasure.Property(e => e.Id).HasColumnName("id");
+            erasure.Property(e => e.Kind).HasColumnName("kind").HasMaxLength(10);
+            erasure.Property(e => e.SubjectId).HasColumnName("subject_id").HasMaxLength(64);
+            erasure.Property(e => e.ErasedAt).HasColumnName("erased_at");
         });
 
         model.Entity<PilotAccess>(access =>

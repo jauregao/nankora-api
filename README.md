@@ -2,7 +2,7 @@
 
 Back-end da Nankora. O front-end fica no repositório [nankora-web](https://github.com/jauregao/nankora-web).
 
-> **Estado atual:** a fundação, o orçamento e o formulário de liberação estão prontos: o tatuador novo preenche o estúdio, para quando quiser, e a página só vai ao ar no envio. O cliente vê a página pública do tatuador, recebe a faixa de preço e manda um pedido com fotos pela própria conta; o tatuador aprova o valor, pergunta ou recusa (ADR 0024). No pedido aprovado, o cliente escolhe um dos horários livres e manda o comprovante do sinal no mesmo envio (ADR 0026). A agenda recusa horários sobrepostos e o reenvio com `Idempotency-Key` não duplica a reserva. O tatuador confirma ou recusa, e o cliente é avisado; recusado, ele pode mandar outro. Sem resposta, o tatuador recebe até 3 lembretes, um a cada 4 horas. O Booking publica os eventos pelo outbox e o Notification envia os e-mails. Orçamento, envio do comprovante, validação e preços têm tela no nankora-web. O assistente já indexa o que cada estúdio publicou e busca os trechos de um estúdio por vez; o cliente, com conta, conversa com ele em `/pedir/<slug>/chat`, e a conversa termina num resumo da ideia, que preenche o pedido. No painel, o tatuador vê o dia e o calendário, remarca, cancela, conclui, bloqueia horários, divide um projeto em várias sessões e lê a ficha de saúde que o cliente preenche (ADR 0027). O piloto do MVP 1 é por convite: só e-mail liberado pela administração cria estúdio (ADR 0023). O diagrama abaixo é a arquitetura alvo.
+> **Estado atual:** a fundação, o orçamento e o formulário de liberação estão prontos: o tatuador novo preenche o estúdio, para quando quiser, e a página só vai ao ar no envio. O cliente vê a página pública do tatuador, recebe a faixa de preço e manda um pedido com fotos pela própria conta; o tatuador aprova o valor, pergunta ou recusa (ADR 0024). No pedido aprovado, o cliente escolhe um dos horários livres e manda o comprovante do sinal no mesmo envio (ADR 0026). A agenda recusa horários sobrepostos e o reenvio com `Idempotency-Key` não duplica a reserva. O tatuador confirma ou recusa, e o cliente é avisado; recusado, ele pode mandar outro. Sem resposta, o tatuador recebe até 3 lembretes, um a cada 4 horas. O Booking publica os eventos pelo outbox e o Notification envia os e-mails. Orçamento, envio do comprovante, validação e preços têm tela no nankora-web. O assistente já indexa o que cada estúdio publicou e busca os trechos de um estúdio por vez; o cliente, com conta, conversa com ele em `/pedir/<slug>/chat`, e a conversa termina num resumo da ideia, que preenche o pedido. No painel, o tatuador vê o dia e o calendário, remarca, cancela, conclui, bloqueia horários, divide um projeto em várias sessões (ADR 0027). Cliente e tatuador baixam os próprios dados e podem apagá-los, e os prazos de guarda são aplicados uma vez por dia (ADR 0028). O piloto do MVP 1 é por convite: só e-mail liberado pela administração cria estúdio (ADR 0023). O diagrama abaixo é a arquitetura alvo.
 
 ## Objetivo
 
@@ -127,6 +127,14 @@ Precisam só do Docker: sobem PostgreSQL e Kafka próprios.
 dotnet test --solution Nankora.slnx
 ```
 
+### Dados e conta
+
+Apagar a conta do cliente usa a credencial de serviço `nankora-booking`. Se o `.env` é anterior a ela, acrescente `BOOKING_CLIENT_SECRET` e recrie o Keycloak com `docker compose up -d --force-recreate keycloak` (os usuários cadastrados no Keycloak local se perdem).
+
+A credencial tem o papel `manage-users` do Keycloak. Ele não se limita a apagar: quem tiver o segredo também cria e altera usuários.
+
+Depois de restaurar um backup do banco, reaplique o que foi apagado a pedido: a tabela `erasures` lista o `sub` de cada cliente e o id de cada estúdio. Ela precisa ser copiada do banco atual antes da restauração.
+
 ### Testes de comportamento
 
 Os testes das telas usam o [nankora-web](https://github.com/jauregao/nankora-web) clonado ao lado deste repositório (ou onde `WEB_DIR` apontar), com `npm ci` feito. No CI ele é baixado com uma deploy key só de leitura, guardada no segredo `WEB_DEPLOY_KEY`, no branch de mesmo nome, se houver.
@@ -233,6 +241,7 @@ Os bancos ficam na mesma instância PostgreSQL. Todos os serviços enviarão tra
 | Conteúdo do estúdio buscado pela API, indexado com o tenant em cada trecho | Nada de texto no Kafka, chave Pix fora do modelo e um estúdio nunca vê o de outro | [0020](docs/adr/0020-base-de-conhecimento.md) |
 | Docker Compose numa VPS | Menos operação; Kubernetes fica para depois | [0010](docs/adr/0010-hospedagem-e-recuperacao.md) |
 | Sem dado de saúde: ficha e termo em papel; o nome civil só aparece ao estúdio na conferência do comprovante | Menos dado sensível para guardar e proteger | [0029](docs/adr/0029-sem-dado-de-saude-e-cadastro-do-cliente.md) |
+| Prazos de guarda aplicados por uma tarefa diária; exclusão anonimiza e mantém valores e datas | O faturamento fechado não muda e o dado pessoal não se acumula | [0028](docs/adr/0028-guarda-e-exclusao-de-dados.md) |
 
 ## Documentação
 

@@ -22,6 +22,20 @@ public class KnowledgeTests(BookingApp app) : IClassFixture<BookingApp>
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task Excluir_o_estudio_apaga_a_base_de_conhecimento()
+    {
+        await using var assistant = Assistant(new FakeEmbeddings());
+        assistant.CreateClient();
+        var studio = await PublishAsync("Cobrir com plástico filme.");
+        await IndexedAsync(assistant, studio.TenantId, "plástico");
+
+        var name = (await studio.Client.GetFromJsonAsync<JsonNode>("/v1/studio/me", Ct))?["displayName"]?.GetValue<string>();
+        (await studio.Client.PostAsJsonAsync("/v1/studio/data/delete", new { confirm = name }, Ct)).EnsureSuccessStatusCode();
+
+        await UntilAsync(async () => (await Search(assistant, studio.TenantId, "plástico")).Count == 0);
+    }
+
+    [Fact]
     public async Task Publicar_indexa_o_estudio_e_a_busca_nunca_traz_o_de_outro()
     {
         await using var assistant = Assistant(new FakeEmbeddings());

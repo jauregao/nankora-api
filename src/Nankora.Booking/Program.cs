@@ -4,6 +4,7 @@ using Nankora.Booking.Endpoints;
 using Nankora.Booking.Events;
 using Nankora.Booking.Expiration;
 using Nankora.Booking.Orders;
+using Nankora.Booking.Privacy;
 using Nankora.Booking.Proofs;
 using Nankora.Booking.Studio;
 using Nankora.ServiceDefaults;
@@ -29,6 +30,7 @@ builder.Host.UseWolverine(options =>
     options.UseEntityFrameworkCoreTransactions();
     options.UseKafka(config["Kafka:BootstrapServers"]!);
     options.PublishMessage<StudioKnowledgeChanged>().ToKafkaTopic("studio.events").UseDurableOutbox();
+    options.PublishMessage<StudioDeleted>().ToKafkaTopic("studio.events").UseDurableOutbox();
     options.PublishMessage<OrderChanged>().ToKafkaTopic("booking.events").UseDurableOutbox();
     options.PublishMessage<BookingExpired>().ToKafkaTopic("booking.events").UseDurableOutbox();
     options.PublishMessage<ProofSubmitted>().ToKafkaTopic("booking.events").UseDurableOutbox();
@@ -62,6 +64,11 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ProofStorage>();
 builder.Services.AddSingleton<ExpirationService>();
 builder.Services.AddHostedService(services => services.GetRequiredService<ExpirationService>());
+builder.Services.AddSingleton<RetentionService>();
+builder.Services.AddHostedService(services => services.GetRequiredService<RetentionService>());
+builder.Services.AddSingleton<IAccounts, KeycloakAccounts>();
+builder.Services.AddServiceClient(KeycloakAccounts.ClientName, new Uri(config["Auth:Authority"] ?? "http://localhost:8080/realms/nankora"),
+    "nankora-booking", "BOOKING_CLIENT_SECRET");
 builder.Services.AddHealthChecks().AddDbContextCheck<BookingDbContext>();
 
 if (config.GetValue<bool>("Database:MigrateOnStartup"))
@@ -95,6 +102,8 @@ app.MapPanelEndpoints();
 app.MapBillingEndpoints();
 app.MapShowcaseEndpoints();
 app.MapPageEndpoints();
+app.MapExportEndpoints();
+app.MapDeletionEndpoints();
 
 app.Run();
 

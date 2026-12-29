@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "StudioDeleted",
+  "description": "O tatuador excluiu o estúdio: quem guarda dado dele apaga.",
+  "type": "object",
+  "required": ["eventId", "type", "occurredAt", "tenantId"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "type": { "const": "StudioDeleted" },
+    "occurredAt": { "type": "string", "format": "date-time", "description": "UTC, ISO 8601" },
+    "tenantId": { "type": "string", "format": "uuid" }
+  },
+  "additionalProperties": true
+}
