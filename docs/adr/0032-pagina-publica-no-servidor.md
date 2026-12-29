@@ -1,6 +1,6 @@
 # 0032. Página do tatuador montada no servidor
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-12-29
 
 ## Contexto

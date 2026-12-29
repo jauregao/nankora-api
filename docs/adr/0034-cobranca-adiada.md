@@ -1,6 +1,6 @@
 # 0034. Cobrança dos tatuadores fica para o MVP 2
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-12-29
 
 ## Contexto

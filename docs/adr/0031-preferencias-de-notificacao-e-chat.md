@@ -1,6 +1,6 @@
 # 0031. Preferências de e-mail e chat desligável
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-12-29
 
 ## Contexto
