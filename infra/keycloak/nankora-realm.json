@@ -61,6 +61,16 @@
       ]
     },
     {
+      "clientId": "nankora-booking",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${BOOKING_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "defaultClientScopes": ["basic", "roles", "kc-admin-api"]
+    },
+    {
       "clientId": "nankora-notification",
       "enabled": true,
       "publicClient": false,
@@ -128,6 +138,12 @@
     }
   ],
   "users": [
+    {
+      "username": "service-account-nankora-booking",
+      "enabled": true,
+      "serviceAccountClientId": "nankora-booking",
+      "clientRoles": { "realm-management": ["manage-users"] }
+    },
     {
       "id": "a1000000-0000-4000-8000-000000000001",
       "username": "ana",

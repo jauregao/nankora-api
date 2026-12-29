@@ -43,5 +43,26 @@ public sealed class ProofStorage(IConfiguration configuration) : IDisposable
 
     public async Task DeleteAsync(string key, CancellationToken ct) => await _client.DeleteObjectAsync(Bucket, key, ct);
 
+    /// <summary>Nomes dos arquivos que começam com o prefixo.</summary>
+    public async Task<IReadOnlyList<string>> ListAsync(string prefix, CancellationToken ct)
+    {
+        var keys = new List<string>();
+        var request = new ListObjectsV2Request { BucketName = Bucket, Prefix = prefix };
+        ListObjectsV2Response page;
+        do
+        {
+            page = await _client.ListObjectsV2Async(request, ct);
+            keys.AddRange(page.S3Objects?.Select(o => o.Key) ?? []);
+            request.ContinuationToken = page.NextContinuationToken;
+        } while (page.IsTruncated == true);
+        return keys;
+    }
+
+    public async Task DeleteAllAsync(string prefix, CancellationToken ct)
+    {
+        foreach (var key in await ListAsync(prefix, ct))
+            await DeleteAsync(key, ct);
+    }
+
     public void Dispose() => _client.Dispose();
 }

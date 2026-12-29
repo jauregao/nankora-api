@@ -195,6 +195,15 @@ JPG ou PNG de até 5 MB; local e aparelho saem antes de guardar. Até 60 flashes
 
 `GET /v1/studio/billing?from=2027-01-01&to=2027-01-31`, só o tatuador. As duas datas entram, no fuso do estúdio, com no máximo dois anos entre elas. Devolve `{ from, to, total, groups: [{ status, sessions, value }], clients: [{ name, sessions, total, lastSession }] }`; `status` é `aguardando`, `confirmado` ou `realizado`. O valor de cada sessão é o orçamento aprovado dividido pelo número de sessões. Falta e sessão cancelada ou expirada não entram, e o e-mail do cliente não sai.
 
+## Dados e conta (ADR 0028)
+
+| Rota | Quem | O que faz |
+|---|---|---|
+| `GET /v1/client/data` | Cliente com e-mail confirmado | `.zip` com `dados.json`, fotos e comprovantes, de todos os estúdios. |
+| `POST /v1/client/data/erase` | Cliente | Corpo `{"confirm":"APAGAR"}`. `409` com sessão marcada ou comprovante em análise; `503` se a conta de login não saiu (repita). Responde `{"accountDeleted":true}`; `false` quando a conta cuida de um estúdio. |
+| `GET /v1/studio/data` | Tatuador | `.zip` do estúdio e dos pedidos recebidos, sem o nome civil de quem usa nome social (nem o comprovante dessa pessoa). |
+| `POST /v1/studio/data/delete` | Tatuador | Corpo `{"confirm":"<nome do estúdio>"}`. `409` com sessão confirmada no futuro. `204`; a página sai do ar e o endereço fica reservado. |
+
 ## Escrita com sessão
 
 Todo método que não seja `GET`, `HEAD` ou `OPTIONS` manda o cabeçalho `X-CSRF`, com qualquer valor. Sem ele, `403`.

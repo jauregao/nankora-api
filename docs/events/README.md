@@ -62,6 +62,7 @@ flowchart LR
 | Evento | Quando | Consumidor |
 |---|---|---|
 | [`StudioKnowledgeChanged`](schemas/StudioKnowledgeChanged.schema.json) ([exemplo](examples/StudioKnowledgeChanged.json)) | Estúdio publicado, ou perfil ou tabela de preços alterados. | Assistant: busca o conteúdo pela API e reindexa. |
+| [`StudioDeleted`](schemas/StudioDeleted.schema.json) ([exemplo](examples/StudioDeleted.json)) | O tatuador excluiu o estúdio. | Assistant: apaga a base de conhecimento e as conversas. |
 
 Mesmas partições e retenção. A chave é o `tenantId`, e o evento não tem `bookingId` nem conteúdo.
 
