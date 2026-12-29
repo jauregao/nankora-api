@@ -132,7 +132,9 @@ public class PanelTests(BookingApp app) : IClassFixture<BookingApp>
         Assert.Equal(HttpStatusCode.Conflict, (await customer.PostAsJsonAsync($"{url}/decline", new { }, Ct)).StatusCode);
 
         // Em cima da hora, não remarca; com folga, remarca.
-        await app.Sql($"UPDATE bookings SET starts_at = now() + interval '1 day', ends_at = now() + interval '25 hours', blocked_until = now() + interval '26 hours' WHERE id = '{order.Booking!.Id}' RETURNING id");
+        // De madrugada no estúdio, para não bater com as sessões dos outros testes.
+        const string soon = "date_trunc('day', now(), 'UTC') + interval '27 hours'";
+        await app.Sql($"UPDATE bookings SET starts_at = {soon}, ends_at = {soon} + interval '1 hour', blocked_until = {soon} + interval '2 hours' WHERE id = '{order.Booking!.Id}' RETURNING id");
         Assert.Equal(HttpStatusCode.Conflict, (await customer.GetAsync($"{url}/move", Ct)).StatusCode);
         await Past(order.Booking.Id, -40);
         var free = (await customer.GetFromJsonAsync<Availability>($"{url}/move", Ct))!;
