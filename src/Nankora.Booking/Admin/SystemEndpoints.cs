@@ -82,7 +82,7 @@ public static class SystemEndpoints
         }
     }
 
-    private static async Task<int?> DeadLettersAsync(BookingDbContext db, CancellationToken ct)
+    internal static async Task<int?> DeadLettersAsync(BookingDbContext db, CancellationToken ct)
     {
         try
         {

@@ -89,6 +89,7 @@ public class AdminTests(BookingApp app) : IClassFixture<BookingApp>
 
         var overview = await app.Admin().GetFromJsonAsync<AdminOverview>("/v1/admin/overview", Ct);
         Assert.True(overview!.Studios["online"] >= 3);
+        Assert.NotNull(overview.DeadLetters);
         Assert.Equal(HttpStatusCode.BadRequest, (await app.Admin().GetAsync("/v1/admin/studios?status=ativo", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await app.Admin().GetAsync($"/v1/admin/studios/{Guid.NewGuid()}", Ct)).StatusCode);
     }
