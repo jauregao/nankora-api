@@ -151,5 +151,6 @@ O gateway não encaminha `/internal`. Cada serviço entra no Keycloak com o pró
 | Rota no Booking | Papel | Resposta |
 |---|---|---|
 | `GET /internal/v1/bookings/{bookingId}/contact?tenantId=` | `booking-internal` (Notification) | Contato para o e-mail |
+| `GET /internal/v1/orders/{orderId}/contact?tenantId=` | `booking-internal` (Notification) | Contato para o e-mail |
 | `GET /internal/v1/studios/by-slug/{slug}` | `studio-knowledge` | `{ tenantId, displayName, bodyParts }` |
 | `GET /internal/v1/studios/{tenantId}/knowledge` | `studio-knowledge` (Assistant) | `{ studioName, sections: [{ title, text }] }`; `404` se o estúdio não foi publicado. Sem chave Pix |
