@@ -112,6 +112,57 @@ test.describe('Painel: caminho feliz', () => {
     await studio.context().close();
   });
 
+  test('o cliente remarca, vê os cuidados, cancela e recusa o orçamento', async ({ browser }, info) => {
+    test.setTimeout(240_000);
+    const client = await newClient(browser);
+    const studio = await (await browser.newContext(browserOptions)).newPage();
+    await signIn(studio);
+    const order = await (await createOrder(client, {}, { clientName: `Nina ${Date.now()}` })).json();
+    await studio.request.post(`/v1/studio/orders/${order.id}/approve`, {
+      headers: csrf,
+      data: { price: order.minPrice, minutes: 60 },
+    });
+    // Longe o bastante para o cliente poder remarcar sozinho.
+    const slots = await freeSlots(client, order.id);
+    const startsAt = slots[slots.length - 20];
+    const booking = await (await book(client, order.id, startsAt)).json();
+    expect((await review(studio, booking.booking.id, 'approve')).status()).toBe(200);
+    const page = client.page;
+    const current = async () => (await (await page.request.get(`/v1/orders/${order.id}`)).json()) as {
+      status: string;
+      booking: { startsAt: string } | null;
+    };
+
+    await page.goto(`http://localhost:4200/meus-pedidos/${order.id}`);
+    await page.getByRole('link', { name: 'Ver cuidados' }).click();
+    await expect(page.getByRole('heading', { name: 'Cuidados' })).toBeVisible();
+    await info.attach('cuidados', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+    await page.getByRole('link', { name: 'Voltar' }).click();
+
+    await page.getByRole('button', { name: 'Remarcar' }).click();
+    const sheet = page.getByRole('dialog');
+    await sheet.getByRole('group', { name: 'Horário' }).getByRole('button').first().click();
+    await info.attach('remarcar', { body: await page.screenshot(), contentType: 'image/png' });
+    await sheet.getByRole('button', { name: 'Remarcar' }).click();
+    await expect(sheet).toHaveCount(0);
+    expect((await current()).booking!.startsAt).not.toBe(booking.booking.startsAt);
+
+    await page.getByRole('button', { name: 'Cancelar sessão' }).click();
+    await info.attach('cancelar', { body: await page.screenshot(), contentType: 'image/png' });
+    await sheet.getByRole('button', { name: 'Cancelar sessão' }).click();
+    await expect(page.getByText('Você cancelou o horário.')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Recusar o orçamento' }).click();
+    await sheet.getByRole('button', { name: 'Recusar' }).click();
+    await expect(page.getByRole('heading', { name: 'Você recusou o orçamento' })).toBeVisible();
+    await info.attach('orçamento recusado', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+    expect((await current()).status).toBe('Desistido');
+
+    await studio.goto(`/painel/orcamentos/${order.id}`);
+    await expect(studio.getByText('O cliente recusou o orçamento.')).toBeVisible();
+    await studio.context().close();
+  });
+
   test('o faturamento mostra a sessão confirmada por situação e por cliente', async ({ browser }, info) => {
     test.setTimeout(180_000);
     const client = await newClient(browser);
