@@ -153,6 +153,9 @@ test.describe('Painel: caminho feliz', () => {
     await expect(page.getByText('Você cancelou o horário.')).toBeVisible();
 
     await page.getByRole('button', { name: 'Recusar o orçamento' }).click();
+    await sheet.getByRole('button', { name: 'Outros' }).click();
+    await sheet.getByLabel('Escreva o motivo').fill('Vou juntar o dinheiro antes.');
+    await info.attach('motivo da recusa', { body: await page.screenshot(), contentType: 'image/png' });
     await sheet.getByRole('button', { name: 'Recusar' }).click();
     await expect(page.getByRole('heading', { name: 'Você recusou o orçamento' })).toBeVisible();
     await info.attach('orçamento recusado', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
@@ -160,6 +163,7 @@ test.describe('Painel: caminho feliz', () => {
 
     await studio.goto(`/painel/orcamentos/${order.id}`);
     await expect(studio.getByText('O cliente recusou o orçamento.')).toBeVisible();
+    await expect(studio.getByText('Vou juntar o dinheiro antes.')).toBeVisible();
     await studio.context().close();
   });
 

@@ -24,9 +24,14 @@ public static partial class SessionEndpoints
         client.MapPost("/move", MoveAsync);
     }
 
-    private static async Task<IResult> DeclineAsync(Guid orderId, ClaimsPrincipal user,
+    private static async Task<IResult> DeclineAsync(Guid orderId, TextRequest request, ClaimsPrincipal user,
         IDbContextOutbox<BookingDbContext> outbox, TimeProvider clock, CancellationToken ct)
     {
+        // O motivo é opcional; quando vem, fica junto da conversa do pedido.
+        var reason = request.Text?.Trim();
+        if (reason is { Length: > 500 }
+            || reason?.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t')) == true)
+            return Invalid("text", "O motivo pode ter até 500 caracteres.");
         var db = outbox.DbContext;
         if (await OrderEndpoints.OwnedAsync(db, user, orderId, ct) is not { } tenantId)
             return Results.NotFound();
@@ -41,6 +46,8 @@ public static partial class SessionEndpoints
             return Conflict("Este orçamento não está esperando a sua resposta.");
 
         order.Status = OrderStatus.Declined;
+        if (!string.IsNullOrEmpty(reason))
+            order.Messages = [.. order.Messages, new("decline", reason, now)];
         order.UpdatedAt = now;
         await PublishAsync(outbox, order, OrderChanged.Declined, now);
         await outbox.SaveChangesAndFlushMessagesAsync(ct);

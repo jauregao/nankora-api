@@ -160,7 +160,7 @@ Só o dono do pedido; os três `POST` devolvem o pedido atualizado e avisam o ta
 
 | Rota | O que faz |
 |---|---|
-| `POST /v1/orders/{id}/decline` | Recusa o orçamento aprovado, sem sessão marcada nem feita. O pedido fica `Desistido` |
+| `POST /v1/orders/{id}/decline` | `{ text }` opcional com o motivo, até 500 caracteres. Recusa o orçamento aprovado, sem sessão marcada nem feita. O pedido fica `Desistido` |
 | `POST /v1/orders/{id}/cancel` | Cancela a próxima sessão. A devolução do sinal é combinada direto com o estúdio |
 | `GET /v1/orders/{id}/move` | Dias e horários para onde a sessão confirmada pode ir |
 | `POST /v1/orders/{id}/move` | `{ startsAt }`. Vale até 48 horas antes; depois disso, só com o estúdio |

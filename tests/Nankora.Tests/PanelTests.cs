@@ -129,7 +129,7 @@ public class PanelTests(BookingApp app) : IClassFixture<BookingApp>
         var stranger = app.Customer();
         Assert.Equal(HttpStatusCode.NotFound, (await stranger.PostAsync($"{url}/cancel", null, Ct)).StatusCode);
         // Com o horário marcado, já não dá para recusar o orçamento.
-        Assert.Equal(HttpStatusCode.Conflict, (await customer.PostAsync($"{url}/decline", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await customer.PostAsJsonAsync($"{url}/decline", new { }, Ct)).StatusCode);
 
         // Em cima da hora, não remarca; com folga, remarca.
         await app.Sql($"UPDATE bookings SET starts_at = now() + interval '1 day', ends_at = now() + interval '25 hours', blocked_until = now() + interval '26 hours' WHERE id = '{order.Booking!.Id}' RETURNING id");
@@ -142,8 +142,11 @@ public class PanelTests(BookingApp app) : IClassFixture<BookingApp>
 
         var canceled = await (await customer.PostAsync($"{url}/cancel", null, Ct)).OrderOf();
         Assert.Equal(("Aprovado", "Cancelada"), (canceled.Status, Assert.Single(canceled.History).Status));
-        var declined = await (await customer.PostAsync($"{url}/decline", null, Ct)).OrderOf();
-        Assert.Equal("Desistido", declined.Status);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await customer.PostAsJsonAsync($"{url}/decline", new { text = new string('a', 501) }, Ct)).StatusCode);
+        var declined = await (await customer.PostAsJsonAsync($"{url}/decline", new { text = "Preço" }, Ct)).OrderOf();
+        Assert.Equal(("Desistido", "decline", "Preço"),
+            (declined.Status, declined.Messages[^1].From, declined.Messages[^1].Text));
         Assert.Equal(HttpStatusCode.Conflict, (await customer.GetAsync($"{url}/availability", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await customer.PostAsync($"{url}/cancel", null, Ct)).StatusCode);
     }
