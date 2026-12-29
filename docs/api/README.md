@@ -152,7 +152,7 @@ Do cliente, só no próprio pedido.
 | `POST /v1/orders/{id}/reschedule` | `{ accept }`: aceita o horário proposto ou fica com o atual |
 | `GET` `PUT` `DELETE /v1/orders/{id}/health` | `{ allergy, diabetes, keloid, anticoagulant, pregnancy, notes, accepted }`. Só depois do orçamento aprovado |
 
-Cada pedido traz também `sessions`, `history` (as sessões) e `hasHealth`.
+Cada pedido traz também `sessions`, `history` (as sessões), `hasHealth` e `released` (o prazo do comprovante passou, o horário foi liberado e o cliente ainda não marcou outro).
 
 ## O que o cliente muda no pedido
 

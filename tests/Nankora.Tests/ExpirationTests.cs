@@ -32,8 +32,9 @@ public class ExpirationTests(BookingApp app) : IClassFixture<BookingApp>
         Assert.Equal("Expirada", await StatusOf(id));
         var back = await Mine(customer, order.Id);
         Assert.Equal(("Aprovado", null), (back.Status, back.Booking));
+        Assert.True(back.Released);
         // O mesmo horário volta a ser oferecido, e o pedido pode marcar de novo.
-        await (await customer.Book(order.Id, order.Booking.StartsAt)).OrderOf();
+        Assert.False((await (await customer.Book(order.Id, order.Booking.StartsAt)).OrderOf()).Released);
 
         using var consumer = new ConsumerBuilder<string, string>(new ConsumerConfig
         {

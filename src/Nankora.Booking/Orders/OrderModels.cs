@@ -12,7 +12,7 @@ public record OrderView(Guid Id, string StudioSlug, string StudioName, string Cl
     string BodyPart, decimal WidthCm, decimal HeightCm, bool Color, bool Shading, decimal MinPrice, decimal MaxPrice,
     int EstimatedMinutes, string Status, decimal? Price, int? Minutes, string? Note, int Photos,
     IReadOnlyList<OrderMessage> Messages, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset? BookBy,
-    OrderBooking? Booking, int Sessions, IReadOnlyList<OrderBooking> History, bool HasHealth);
+    OrderBooking? Booking, int Sessions, IReadOnlyList<OrderBooking> History, bool HasHealth, bool Released);
 
 /// <summary>A reserva viva do pedido, com os horários no fuso do estúdio.</summary>
 public record OrderBooking(Guid Id, string Status, DateTimeOffset StartsAt, DateTimeOffset EndsAt, decimal? Deposit,
