@@ -154,6 +154,10 @@ Do cliente, só no próprio pedido.
 
 Cada pedido traz também `sessions`, `history` (as sessões) e `hasHealth`.
 
+## Faturamento
+
+`GET /v1/studio/billing?from=2027-01-01&to=2027-01-31`, só o tatuador. As duas datas entram, no fuso do estúdio, com no máximo dois anos entre elas. Devolve `{ from, to, total, groups: [{ status, sessions, value }], clients: [{ name, sessions, total, lastSession }] }`; `status` é `aguardando`, `confirmado` ou `realizado`. O valor de cada sessão é o orçamento aprovado dividido pelo número de sessões. Falta e sessão cancelada ou expirada não entram, e o e-mail do cliente não sai.
+
 ## Escrita com sessão
 
 Todo método que não seja `GET`, `HEAD` ou `OPTIONS` manda o cabeçalho `X-CSRF`, com qualquer valor. Sem ele, `403`.
