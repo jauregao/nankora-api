@@ -1,6 +1,7 @@
-using System.Net.Http.Headers;
+﻿using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
+using Nankora.Gateway;
 using Nankora.ServiceDefaults;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -13,8 +14,9 @@ builder.AddServiceDefaults("nankora-gateway");
 var config = builder.Configuration;
 
 // BFF (ADR 0008): o navegador só recebe um cookie HttpOnly; o token fica no gateway.
-builder.Services
-    .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+var authentication = builder.Services
+    .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme);
+authentication
     .AddCookie(options =>
     {
         options.Cookie.Name = "nankora.session";
@@ -55,7 +57,10 @@ builder.Services
             return Task.CompletedTask;
         };
     });
-builder.Services.AddAuthorization();
+authentication.AddAdminSession(config, builder.Environment.IsDevelopment());
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddAuthorizationBuilder().AddPolicy(AdminSession.Policy, policy => policy
+    .AddAuthenticationSchemes(AdminSession.Cookie).RequireAuthenticatedUser());
 
 // Limite por IP nas rotas públicas, em memória (ADR 0012).
 builder.Services.AddRateLimiter(options =>
@@ -86,8 +91,14 @@ builder.Services.AddReverseProxy()
         context.ProxyRequest.Headers.Remove("Cookie");
         context.ProxyRequest.Headers.Authorization = null;
 
-        if (context.HttpContext.User.Identity?.IsAuthenticated == true
-            && await context.HttpContext.GetTokenAsync("access_token") is { } token)
+        // A administração vai com o token do cookie dela; as outras rotas, nunca com ele.
+        var admin = context.HttpContext.Request.Path.StartsWithSegments("/v1/admin");
+        var token = admin
+            ? await context.HttpContext.GetTokenAsync(AdminSession.Cookie, "access_token")
+            : context.HttpContext.User.Identity?.IsAuthenticated == true
+                ? await context.HttpContext.GetTokenAsync(CookieAuthenticationDefaults.AuthenticationScheme, "access_token")
+                : null;
+        if (token is not null)
         {
             context.ProxyRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
@@ -104,7 +115,8 @@ app.Use(async (context, next) =>
 {
     var safe = HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method)
         || HttpMethods.IsOptions(context.Request.Method);
-    if (!safe && context.User.Identity?.IsAuthenticated == true && !context.Request.Headers.ContainsKey("X-CSRF"))
+    if (!safe && (context.User.Identity?.IsAuthenticated == true || context.Request.Path.StartsWithSegments("/v1/admin"))
+        && !context.Request.Headers.ContainsKey("X-CSRF"))
     {
         context.Response.StatusCode = StatusCodes.Status403Forbidden;
         return;
@@ -154,6 +166,7 @@ app.MapGet("/bff/logout", (ClaimsPrincipal user, string? sid) =>
             [CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme])
         : Results.BadRequest()).RequireAuthorization();
 
+app.MapAdminSession(IsLocalPath);
 app.MapHealthChecks("/health");
 app.MapReverseProxy();
 

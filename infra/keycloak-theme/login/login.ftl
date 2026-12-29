@@ -20,7 +20,7 @@
   <#if erro || falhaGoogle>
     <div class="alerta" role="alert">${falhaGoogle?then("O Google não respondeu. Tente de novo ou entre com e-mail e senha.", kcSanitize(messagesPerField.getFirstError('username','password'))?no_esc)}</div>
   <#else>
-    <p class="sub">Área do tatuador</p>
+    <p class="sub">${(realm.name == 'nankora-admin')?then("Área admin", "Área do tatuador")}</p>
     <#if aviso?has_content><div class="alerta ${(message.type == 'error')?then('', 'neutro')}" role="status">${kcSanitize(aviso)?no_esc}</div></#if>
     <#if google?has_content>
       <@nk.google href=google />
@@ -41,7 +41,7 @@
   <#if falhaGoogle && google?has_content>
     <@nk.google href=google rotulo="Tentar com Google" classe="b o" />
   </#if>
-  <#if erro>
+  <#if erro && realm.resetPasswordAllowed>
     <p class="centro"><a href="${url.loginResetCredentialsUrl}">Esqueci a senha</a></p>
   <#elseif !falhaGoogle && realm.registrationAllowed && !registrationDisabled??>
     <p class="centro">Ainda não tem conta? <a class="forte" href="${url.registrationUrl}">Criar conta</a></p>

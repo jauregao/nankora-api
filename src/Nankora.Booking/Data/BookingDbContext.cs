@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Design;
@@ -24,6 +24,11 @@ public class Tenant
     public DateTimeOffset? PublishedAt { get; set; }
     /// <summary>Acesso ao piloto revogado: o painel fecha e a página sai do ar, sem apagar nada (ADR 0023).</summary>
     public DateTimeOffset? SuspendedAt { get; set; }
+    /// <summary>
+    /// Suspensão por descumprimento dos termos, feita na área admin (ADR 0033). Enquanto preenchida,
+    /// <see cref="SuspendedAt"/> também fica, e convidar de novo pelo piloto não reativa.
+    /// </summary>
+    public DateTimeOffset? BlockedAt { get; set; }
     /// <summary>Quando o tatuador excluiu o estúdio. A linha fica só para o endereço não ser reusado (ADR 0028).</summary>
     public DateTimeOffset? DeletedAt { get; set; }
 }
@@ -98,6 +103,23 @@ public class Erasure
     /// <summary>A claim <c>sub</c> do cliente ou o id do estúdio.</summary>
     public required string SubjectId { get; set; }
     public DateTimeOffset ErasedAt { get; set; }
+}
+
+/// <summary>
+/// O que foi feito na área admin (ADR 0033). Só acrescenta: o banco recusa alterar ou apagar. Não tem tenant
+/// porque é da plataforma, e nenhuma rota de tatuador ou de cliente a lê.
+/// </summary>
+public class AdminAudit
+{
+    public Guid Id { get; set; }
+    public DateTimeOffset At { get; set; }
+    /// <summary>A claim <c>sub</c> de quem fez, no realm admin.</summary>
+    public required string ActorId { get; set; }
+    public required string Action { get; set; }
+    public Guid? StudioId { get; set; }
+    /// <summary>Sobre o quê: nome do estúdio ou e-mail mascarado.</summary>
+    public required string Subject { get; set; }
+    public string? Reason { get; set; }
 }
 
 /// <summary>Regras de preço de um tatuador, uma linha por tenant.</summary>
@@ -244,6 +266,7 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
     public DbSet<ClientOrder> ClientOrders => Set<ClientOrder>();
     public DbSet<AgendaBlock> AgendaBlocks => Set<AgendaBlock>();
     public DbSet<Erasure> Erasures => Set<Erasure>();
+    public DbSet<AdminAudit> AdminAudits => Set<AdminAudit>();
 
     /// <summary>
     /// Toma a chave para este pedido, dentro da transação dele. Falso se outro pedido já a tem; se o outro ainda
@@ -278,6 +301,7 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
             tenant.Property(t => t.PublishedAt).HasColumnName("published_at");
             tenant.Property(t => t.SuspendedAt).HasColumnName("suspended_at");
             tenant.Property(t => t.DeletedAt).HasColumnName("deleted_at");
+            tenant.Property(t => t.BlockedAt).HasColumnName("blocked_at");
             tenant.HasIndex(t => t.Slug).IsUnique();
         });
 
@@ -288,6 +312,19 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
             erasure.Property(e => e.Kind).HasColumnName("kind").HasMaxLength(10);
             erasure.Property(e => e.SubjectId).HasColumnName("subject_id").HasMaxLength(64);
             erasure.Property(e => e.ErasedAt).HasColumnName("erased_at");
+        });
+
+        model.Entity<AdminAudit>(audit =>
+        {
+            audit.ToTable("admin_audit");
+            audit.Property(a => a.Id).HasColumnName("id");
+            audit.Property(a => a.At).HasColumnName("at");
+            audit.Property(a => a.ActorId).HasColumnName("actor_id").HasMaxLength(64);
+            audit.Property(a => a.Action).HasColumnName("action").HasMaxLength(30);
+            audit.Property(a => a.StudioId).HasColumnName("studio_id");
+            audit.Property(a => a.Subject).HasColumnName("subject").HasMaxLength(254);
+            audit.Property(a => a.Reason).HasColumnName("reason").HasMaxLength(500);
+            audit.HasIndex(a => a.At);
         });
 
         model.Entity<PilotAccess>(access =>

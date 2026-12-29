@@ -12,10 +12,6 @@
       {
         "name": "studio-knowledge",
         "description": "Assistant lê o conteúdo publicado de um estúdio"
-      },
-      {
-        "name": "admin",
-        "description": "Administra o piloto"
       }
     ]
   },
@@ -174,25 +170,6 @@
           "value": "${DEV_USER_PASSWORD}",
           "temporary": false
         }
-      ]
-    },
-    {
-      "id": "a1000000-0000-4000-8000-000000000003",
-      "username": "admin",
-      "enabled": true,
-      "email": "admin@nankora.test",
-      "emailVerified": true,
-      "firstName": "Admin",
-      "lastName": "Dev",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "${DEV_USER_PASSWORD}",
-          "temporary": false
-        }
-      ],
-      "realmRoles": [
-        "admin"
       ]
     },
     {
