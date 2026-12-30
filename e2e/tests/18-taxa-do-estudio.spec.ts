@@ -3,7 +3,7 @@ import { anaTenant, csrf, newClient, reserve, review, sql } from '../support/age
 import { env, expect, test } from '../support/stack.ts';
 
 // Taxa do estúdio (ADR 0030). O lembrete por e-mail e as contas de cada modelo são cobertos pelos testes .NET.
-const browserOptions = { baseURL: 'http://localhost:4200', locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' };
+const browserOptions = { baseURL: 'http://nankora.localhost:4200', locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' };
 test.use(browserOptions);
 
 test.beforeEach(async ({ stack }) => {
@@ -21,7 +21,7 @@ async function signIn(page: Page) {
   await page.locator('#username').fill('ana');
   await page.locator('#password').fill(env.DEV_USER_PASSWORD);
   await page.locator('#kc-login').click();
-  await page.waitForURL('http://localhost:4200/painel');
+  await page.waitForURL('http://nankora.localhost:4200/painel');
 }
 
 test.describe('Taxa do estúdio: caminho feliz', () => {

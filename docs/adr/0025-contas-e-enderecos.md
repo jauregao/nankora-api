@@ -1,6 +1,6 @@
 # 0025. Uma conta para cliente e tatuador
 
-- **Status:** Aceito
+- **Status:** Aceito (endereço do cliente e sessão substituídos pelo 0037)
 - **Data:** 2026-12-28
 
 ## Contexto

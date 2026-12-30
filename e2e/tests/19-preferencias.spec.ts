@@ -3,7 +3,7 @@ import { login, mailpit, waitForEmail } from '../support/api.ts';
 import { env, expect, test } from '../support/stack.ts';
 
 // Os interruptores das configurações (ADR 0031): chat da página e e-mails do tatuador.
-test.use({ baseURL: 'http://localhost:4200', locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
+test.use({ baseURL: 'http://nankora.localhost:4200', locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
 
 const api = 'http://localhost:5253';
 const standard = {
@@ -45,13 +45,13 @@ test('o tatuador desliga o chat e o aviso de pedido novo, e os dois passam a val
   await info.attach('configurações', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
 
   // Na página e no formulário, nada de chat; o endereço dele leva ao formulário.
-  const visitor = await (await browser.newContext({ baseURL: 'http://localhost:4200', locale: 'pt-BR' })).newPage();
-  await visitor.goto('http://ana.localhost:4200');
+  const visitor = await (await browser.newContext({ baseURL: 'http://nankora.localhost:4200', locale: 'pt-BR' })).newPage();
+  await visitor.goto('http://ana.nankora.localhost:4200');
   await expect(visitor.getByRole('link', { name: 'Pedir orçamento' }).first()).toBeVisible();
   await expect(visitor.getByRole('link', { name: 'Conversar sobre a ideia' })).toHaveCount(0);
   await info.attach('página sem chat', { body: await visitor.screenshot({ fullPage: true }), contentType: 'image/png' });
   await visitor.goto('/pedir/ana/chat');
-  await visitor.waitForURL('http://localhost:4200/pedir/ana');
+  await visitor.waitForURL('http://ana.nankora.localhost:4200/pedir/ana');
   await expect(visitor.getByRole('link', { name: 'Prefiro conversar' })).toHaveCount(0);
 
   const client = await newClient(browser);

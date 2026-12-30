@@ -4,7 +4,7 @@ import { emailsTo } from '../support/api.ts';
 import { env, expect, test } from '../support/stack.ts';
 
 // Painel do tatuador (ADR 0027): agenda, remarcar, cancelar, bloquear e nome social.
-const browserOptions = { baseURL: 'http://localhost:4200', locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' };
+const browserOptions = { baseURL: 'http://nankora.localhost:4200', locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' };
 test.use(browserOptions);
 
 test.beforeEach(async ({ stack }) => {
@@ -18,7 +18,7 @@ async function signIn(page: Page) {
   await page.locator('#username').fill('ana');
   await page.locator('#password').fill(env.DEV_USER_PASSWORD);
   await page.locator('#kc-login').click();
-  await page.waitForURL('http://localhost:4200/painel');
+  await page.waitForURL('http://nankora.localhost:4200/painel');
 }
 
 /** Abre a agenda no dia da sessão e deixa a sessão deste cliente aberta. */
@@ -88,7 +88,7 @@ test.describe('Painel: caminho feliz', () => {
     await expect(studio.getByText(/Novo horário proposto/)).toBeVisible();
     await info.attach('proposta no painel', { body: await studio.screenshot({ fullPage: true }), contentType: 'image/png' });
 
-    await page.goto(`http://localhost:4200/meus-pedidos/${orderId}`);
+    await page.goto(`http://nankora.localhost:4200/meus-pedidos/${orderId}`);
     await page.getByRole('button', { name: 'Aceitar novo horário' }).click();
     await expect(page.getByRole('button', { name: 'Aceitar novo horário' })).toHaveCount(0);
     const moved = (await (await page.request.get(`/v1/orders/${orderId}`)).json()).booking.startsAt;
@@ -129,7 +129,7 @@ test.describe('Painel: caminho feliz', () => {
       booking: { startsAt: string } | null;
     };
 
-    await page.goto(`http://localhost:4200/meus-pedidos/${order.id}`);
+    await page.goto(`http://nankora.localhost:4200/meus-pedidos/${order.id}`);
     await page.getByRole('link', { name: 'Ver cuidados' }).click();
     await expect(page.getByRole('heading', { name: 'Cuidados' })).toBeVisible();
     await info.attach('cuidados', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
@@ -323,7 +323,7 @@ test.describe('Painel: minha página', () => {
     await signIn(studio);
     const visitor = await (await browser.newContext(browserOptions)).newPage();
     const open = async () => {
-      await visitor.goto('http://ana.localhost:4200/');
+      await visitor.goto('http://ana.nankora.localhost:4200/');
       await expect(visitor.getByRole('heading', { level: 1 })).toBeVisible();
     };
     const contact = visitor.getByRole('heading', { name: 'Contato' });

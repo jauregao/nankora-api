@@ -3,7 +3,7 @@ import { createOrder, newClient } from '../support/agenda.ts';
 import { env, expect, test } from '../support/stack.ts';
 
 // Baixar, apagar e excluir (ADR 0028). Os prazos e a exclusão do estúdio são cobertos pelos testes .NET.
-const browserOptions = { baseURL: 'http://localhost:4200', locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' };
+const browserOptions = { baseURL: 'http://nankora.localhost:4200', locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' };
 test.use(browserOptions);
 
 test.beforeEach(async ({ stack }) => {
@@ -17,7 +17,7 @@ async function signIn(page: Page) {
   await page.locator('#username').fill('ana');
   await page.locator('#password').fill(env.DEV_USER_PASSWORD);
   await page.locator('#kc-login').click();
-  await page.waitForURL('http://localhost:4200/painel');
+  await page.waitForURL('http://nankora.localhost:4200/painel');
 }
 
 /** O nome do arquivo que o link baixa, e se ele é mesmo um zip. */
@@ -37,7 +37,7 @@ test.describe('Dados e conta: caminho feliz', () => {
     const order = await (await createOrder(client, {}, { clientName: name })).json();
     const page = client.page;
 
-    await page.goto('http://localhost:4200/meus-pedidos');
+    await page.goto('http://nankora.localhost:4200/meus-pedidos');
     await page.getByRole('link', { name: 'Meus dados: baixar ou apagar' }).click();
     expect(await download(page, 'Baixar meus dados')).toBe('nankora-meus-dados.zip');
     await info.attach('meus dados', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
@@ -49,7 +49,7 @@ test.describe('Dados e conta: caminho feliz', () => {
     await info.attach('confirmação', { body: await page.screenshot(), contentType: 'image/png' });
     await dialog.getByRole('button', { name: 'Apagar meus dados' }).click();
     // A conta deixou de existir: a sessão termina e o site volta para a home.
-    await page.waitForURL('http://localhost:4200/');
+    await page.waitForURL('http://nankora.localhost:4200/');
 
     const studio = await (await browser.newContext(browserOptions)).newPage();
     await signIn(studio);

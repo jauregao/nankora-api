@@ -3,9 +3,9 @@ import { env, expect, test } from '../support/stack.ts';
 
 // O modelo de verdade não entra: o CI não tem chave. A rota passa pelo gateway até o Assistant de verdade,
 // e na tela a resposta é simulada no formato do contrato.
-test.use({ baseURL: 'http://localhost:4200', locale: 'pt-BR' });
+test.use({ baseURL: 'http://nankora.localhost:4200', locale: 'pt-BR' });
 
-const ana = 'http://ana.localhost:4200';
+const ana = 'http://ana.nankora.localhost:4200';
 const api = 'http://localhost:5253';
 
 test.beforeEach(async ({ stack }) => {

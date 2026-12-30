@@ -3,10 +3,10 @@ import { createOrder, newClient, seedBookings } from '../support/agenda.ts';
 import { env, expect, test } from '../support/stack.ts';
 
 // Pelas telas do nankora-web, servidas pelo Angular com o proxy para o gateway.
-test.use({ baseURL: 'http://localhost:4200', timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
+test.use({ baseURL: 'http://nankora.localhost:4200', timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
 
 /** A página de cada tatuador mora no próprio subdomínio. */
-const ana = 'http://ana.localhost:4200';
+const ana = 'http://ana.nankora.localhost:4200';
 
 async function signIn(page: Page, user: 'ana' | 'bruno') {
   await page.goto('/painel');
@@ -14,7 +14,7 @@ async function signIn(page: Page, user: 'ana' | 'bruno') {
   await page.locator('#username').fill(user);
   await page.locator('#password').fill(env.DEV_USER_PASSWORD);
   await page.locator('#kc-login').click();
-  await page.waitForURL('http://localhost:4200/painel');
+  await page.waitForURL('http://nankora.localhost:4200/painel');
   await expect(page.getByRole('link', { name: 'Sair' })).toBeVisible();
 }
 
@@ -42,7 +42,7 @@ test.describe('Telas: caminho feliz', () => {
     await info.attach('painel da ana', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
 
     await page.getByRole('link', { name: 'Sair' }).first().click();
-    await page.waitForURL('http://localhost:4200/');
+    await page.waitForURL('http://nankora.localhost:4200/tatuador');
     await page.goto('/painel');
     await expect(page.getByRole('link', { name: 'Entrar' })).toBeVisible();
     expect(errors).toEqual([]);
@@ -88,13 +88,13 @@ test.describe('Telas: segurança', () => {
     await page.locator('#password').fill(env.DEV_USER_PASSWORD);
     await page.locator('#kc-login').click();
 
-    await page.waitForURL('http://localhost:4200/bff/user');
+    await page.waitForURL('http://nankora.localhost:4200/bff/user');
   });
 });
 
 test.describe('Telas: casos de borda', () => {
   test('tatuador inexistente mostra "não encontrado"', async ({ page }) => {
-    await page.goto('http://ninguem.localhost:4200');
+    await page.goto('http://ninguem.nankora.localhost:4200');
 
     await expect(page.getByRole('heading', { name: 'Este estúdio não existe' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Pedir orçamento' })).toHaveCount(0);
@@ -106,7 +106,7 @@ test.describe('Telas: casos de borda', () => {
     await expect(page.getByRole('heading', { name: 'Página não encontrada' })).toBeVisible();
     await page.getByRole('link', { name: 'Ver a página do estúdio' }).click();
 
-    await expect(page.getByRole('link', { name: 'Pedir orçamento' }).first()).toHaveAttribute('href', 'http://localhost:4200/pedir/ana');
+    await expect(page.getByRole('link', { name: 'Pedir orçamento' }).first()).toHaveAttribute('href', '/pedir/ana');
     expect(errors).toEqual([]);
   });
 

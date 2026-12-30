@@ -3,7 +3,7 @@ import { confirmEmail, createStudio, newEmail, register, slugOf } from '../suppo
 import { expect, test } from '../support/stack.ts';
 
 // Piloto por convite (ADR 0023): quem não foi convidado não entra; a administração libera e revoga.
-test.use({ baseURL: 'http://localhost:4200', locale: 'pt-BR' });
+test.use({ baseURL: 'http://nankora.localhost:4200', locale: 'pt-BR' });
 
 test.beforeEach(async ({ stack }) => {
   await stack.start('Web');

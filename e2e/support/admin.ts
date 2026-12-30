@@ -24,7 +24,7 @@ async function freshCode(page: Page) {
 }
 
 export async function adminPage(browser: Browser): Promise<Page> {
-  const context = await browser.newContext({ baseURL: 'http://localhost:4200', locale: 'pt-BR' });
+  const context = await browser.newContext({ baseURL: 'http://nankora.localhost:4200', locale: 'pt-BR' });
   const page = await context.newPage();
   await page.goto('/admin');
   await page.getByRole('link', { name: 'Entrar' }).click();

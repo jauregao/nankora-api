@@ -4,7 +4,7 @@ import { fillSignup, linkSentTo, newEmail } from '../support/cadastro.ts';
 import { env, expect, test } from '../support/stack.ts';
 
 // Pedido de orçamento (ADR 0024): o cliente pede na própria conta e o tatuador responde no painel.
-test.use({ baseURL: 'http://localhost:4200', locale: 'pt-BR' });
+test.use({ baseURL: 'http://nankora.localhost:4200', locale: 'pt-BR' });
 
 const photo = { name: 'referencia.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') };
 
@@ -30,11 +30,11 @@ async function createAccount(page: Page, request: APIRequestContext, email: stri
   await fillSignup(page, email, 'Caio');
   await expect(page.getByRole('heading', { name: 'Confirme seu e-mail' })).toBeVisible();
   await page.goto(await linkSentTo(request, email));
-  await page.waitForURL(`http://localhost:4200${back}`);
+  await page.waitForURL(`http://ana.nankora.localhost:4200${back}`);
 }
 
 async function studioPage(browser: Browser, path: string) {
-  const page = await (await browser.newContext({ baseURL: 'http://localhost:4200', locale: 'pt-BR' })).newPage();
+  const page = await (await browser.newContext({ baseURL: 'http://nankora.localhost:4200', locale: 'pt-BR' })).newPage();
   await page.goto(path);
   await page.getByRole('link', { name: 'Entrar' }).click();
   await page.locator('#username').fill('ana');

@@ -21,7 +21,8 @@ export function invite(email: string) {
 /** Nome, e-mail, senha e o aceite dos termos, tudo na mesma tela. */
 export async function register(page: Page, email: string, { invited = true } = {}) {
   if (invited) invite(email);
-  await page.goto('/register');
+  // Quem se cadastra aqui é tatuador: a volta é para o painel.
+  await page.goto('/register?returnUrl=/painel');
   await page.locator('#email').fill(email);
   await fillSignup(page, email, 'Rafa');
 }
@@ -49,7 +50,7 @@ export async function linkSentTo(request: APIRequestContext, email: string) {
 
 export async function confirmEmail(page: Page, request: APIRequestContext, email: string) {
   await page.goto(await linkSentTo(request, email));
-  await page.waitForURL('http://localhost:4200/painel');
+  await page.waitForURL('http://nankora.localhost:4200/painel');
 }
 
 /** Quem tatua cria o estúdio pelo botão do painel; antes disso a conta é só de cliente. */

@@ -4,7 +4,7 @@ import { emailsTo } from '../support/api.ts';
 import { env, expect, test } from '../support/stack.ts';
 
 // Pelas telas: do pedido aprovado ao horário confirmado. O pedido em si é testado em 14-pedidos.
-test.use({ baseURL: 'http://localhost:4200', timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
+test.use({ baseURL: 'http://nankora.localhost:4200', timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
 
 const proof = { name: 'comprovante.pdf', mimeType: 'application/pdf', buffer: pdf };
 
@@ -23,17 +23,17 @@ async function signIn(page: Page, user: string, password: string) {
 async function scenario(browser: Browser) {
   // A conta e o pedido nascem pela API; a mesma sessão vale nas telas, porque o cookie é do localhost.
   const client = await newClient(browser);
-  const studio = await (await browser.newContext({ baseURL: 'http://localhost:4200', locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' })).newPage();
+  const studio = await (await browser.newContext({ baseURL: 'http://nankora.localhost:4200', locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' })).newPage();
   await studio.goto('/painel');
   await studio.getByRole('link', { name: 'Entrar' }).click();
   await signIn(studio, 'ana', env.DEV_USER_PASSWORD);
-  await studio.waitForURL('http://localhost:4200/painel');
+  await studio.waitForURL('http://nankora.localhost:4200/painel');
   const orderId = await approvedOrder(client, studio);
   return { client, studio, orderId };
 }
 
 async function bookOnScreen(page: Page, orderId: string) {
-  await page.goto(`http://localhost:4200/meus-pedidos/${orderId}`);
+  await page.goto(`http://nankora.localhost:4200/meus-pedidos/${orderId}`);
   await page.getByRole('link', { name: 'Marcar horário' }).click();
   await page.locator('app-month-calendar .livre').first().click();
   await page.locator('app-month-calendar .horarios button').first().click();

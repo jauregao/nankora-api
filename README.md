@@ -78,7 +78,7 @@ dotnet run --project src/Nankora.Assistant
 Invoke-RestMethod -Method Post -Uri http://localhost:5253/v1/public/ana/quotes -ContentType application/json -Body (@{ widthCm = 10; heightCm = 15; bodyPart = 'braco' } | ConvertTo-Json)
 ```
 
-5. Para ir do pedido à sessão confirmada, use as telas do [nankora-web](https://github.com/jauregao/nankora-web): o cliente pede em http://localhost:4200/pedir/ana, a `ana` aprova no painel, o cliente marca o horário com o comprovante e a `ana` confirma.
+5. Para ir do pedido à sessão confirmada, use as telas do [nankora-web](https://github.com/jauregao/nankora-web): o cliente pede em http://nankora.localhost:4200/pedir/ana, a `ana` aprova no painel, o cliente marca o horário com o comprovante e a `ana` confirma.
 
 6. Confira o resultado:
 
@@ -91,7 +91,7 @@ Invoke-RestMethod -Method Post -Uri http://localhost:5253/v1/public/ana/quotes -
 
 ### Área admin
 
-A administração entra em http://localhost:4200/admin com o usuário `admin`, a senha `DEV_USER_PASSWORD` e um código de 6 dígitos. Preencha `ADMIN_CLIENT_SECRET` e `ADMIN_DEV_TOTP_SECRET` no `.env` (sem eles o Compose não sobe) e, se o Keycloak já existia, recrie-o com `docker compose up -d --force-recreate keycloak` (os usuários cadastrados no Keycloak local se perdem).
+A administração entra em http://nankora.localhost:4200/admin com o usuário `admin`, a senha `DEV_USER_PASSWORD` e um código de 6 dígitos. Preencha `ADMIN_CLIENT_SECRET` e `ADMIN_DEV_TOTP_SECRET` no `.env` (sem eles o Compose não sobe) e, se o Keycloak já existia, recrie-o com `docker compose up -d --force-recreate keycloak` (os usuários cadastrados no Keycloak local se perdem).
 
 Para o aplicativo autenticador, o segredo vai em Base32:
 
@@ -171,7 +171,7 @@ No CI eles rodam a cada pull request. O relatório, com vídeos, capturas e trac
 
 ## Rotas
 
-Qualquer pessoa pode se cadastrar em http://localhost:4200/register: o e-mail de confirmação chega no Mailpit. Quem tatua cria o estúdio no painel, em "Criar meu estúdio". Para o login com Google, preencha `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `GOOGLE_LOGIN_ENABLED=true` no `.env` e recrie o Keycloak.
+Qualquer pessoa pode se cadastrar em http://nankora.localhost:4200/register: o e-mail de confirmação chega no Mailpit. Quem tatua cria o estúdio no painel, em "Criar meu estúdio". Para o login com Google, preencha `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `GOOGLE_LOGIN_ENABLED=true` no `.env` e recrie o Keycloak.
 
 Para usar pelas telas, rode o [nankora-web](https://github.com/jauregao/nankora-web) com estes serviços no ar. O realm do Keycloak precisa ser reimportado se o contêiner já existia: `docker compose up -d --force-recreate keycloak`.
 

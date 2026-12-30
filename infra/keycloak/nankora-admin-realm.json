@@ -55,11 +55,12 @@
       "directAccessGrantsEnabled": false,
       "redirectUris": [
         "http://localhost:5253/signin-oidc-admin",
-        "http://localhost:4200/signin-oidc-admin"
+        "http://localhost:4200/signin-oidc-admin",
+        "http://nankora.localhost:4200/signin-oidc-admin"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:5253/signout-callback-oidc-admin##http://localhost:4200/signout-callback-oidc-admin"
+        "post.logout.redirect.uris": "http://localhost:5253/signout-callback-oidc-admin##http://localhost:4200/signout-callback-oidc-admin##http://nankora.localhost:4200/signout-callback-oidc-admin"
       },
       "defaultClientScopes": ["web-origins", "acr", "roles", "profile", "basic", "email", "kc-admin-api"],
       "protocolMappers": [

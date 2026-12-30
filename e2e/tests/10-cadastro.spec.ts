@@ -3,7 +3,7 @@ import { fillSignup, confirmEmail, createStudio, invite, linkSentTo, newEmail, r
 import { expect, test } from '../support/stack.ts';
 
 // Home, cadastro com confirmação de e-mail, conta de cliente, estúdio criado pelo botão e recuperação de senha.
-test.use({ baseURL: 'http://localhost:4200', locale: 'pt-BR' });
+test.use({ baseURL: 'http://nankora.localhost:4200', locale: 'pt-BR' });
 
 test.beforeEach(async ({ stack }) => {
   await stack.start('Web');
@@ -55,8 +55,8 @@ test.describe('Cadastro: caminho feliz', () => {
     await confirmEmail(page, request, email);
     await request.delete(`${mailpit}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`);
 
-    const other = await (await browser.newContext({ baseURL: 'http://localhost:4200', locale: 'pt-BR' })).newPage();
-    await other.goto('/login');
+    const other = await (await browser.newContext({ baseURL: 'http://nankora.localhost:4200', locale: 'pt-BR' })).newPage();
+    await other.goto('/login?returnUrl=/painel');
     await other.locator('a[href*="reset-credentials"]').click();
     await other.locator('#username').fill(email);
     await other.locator('[type=submit]').click();
@@ -65,7 +65,7 @@ test.describe('Cadastro: caminho feliz', () => {
     await other.locator('#password-confirm').fill('outra-senha-de-teste');
     await other.locator('[type=submit]').click();
 
-    await other.waitForURL('http://localhost:4200/painel');
+    await other.waitForURL('http://nankora.localhost:4200/painel');
     await expect(other.getByRole('heading', { name: 'Você ainda não tem estúdio' })).toBeVisible();
     await other.context().close();
   });
@@ -75,7 +75,7 @@ test.describe('Cadastro: conta de cliente', () => {
   test('pede login para conversar, cria a conta, volta ao chat e não vira tatuador', async ({ page, request }, info) => {
     const email = newEmail();
     invite(email); // convidado ou não, o cadastro não cria estúdio
-    await page.goto('http://ana.localhost:4200/');
+    await page.goto('http://ana.nankora.localhost:4200/');
     await page.getByRole('link', { name: 'Conversar sobre a ideia' }).click();
     await expect(page.getByRole('heading', { name: 'Entre para conversar' })).toBeVisible();
     await info.attach('chat pede login', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
@@ -85,7 +85,7 @@ test.describe('Cadastro: conta de cliente', () => {
     await expect(page.getByRole('heading', { name: 'Confirme seu e-mail' })).toBeVisible();
     await page.goto(await linkSentTo(request, email));
 
-    await page.waitForURL('http://localhost:4200/pedir/ana/chat');
+    await page.waitForURL('http://ana.nankora.localhost:4200/pedir/ana/chat');
     await expect(page.getByLabel('Sua mensagem')).toBeVisible();
     const user = await (await page.request.get('/bff/user')).json();
     expect(user.roles ?? []).not.toContain('tatuador');

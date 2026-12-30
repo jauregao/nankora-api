@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { env, expect, test } from '../support/stack.ts';
 
 // Painel do tatuador: configurar preços. A conferência do comprovante é testada em 15-agenda-telas.
-test.use({ baseURL: 'http://localhost:4200', timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
+test.use({ baseURL: 'http://nankora.localhost:4200', timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
 
 async function signIn(page: Page, user: 'ana' | 'bruno', path = '/painel') {
   await page.goto(path);
@@ -10,7 +10,7 @@ async function signIn(page: Page, user: 'ana' | 'bruno', path = '/painel') {
   await page.locator('#username').fill(user);
   await page.locator('#password').fill(env.DEV_USER_PASSWORD);
   await page.locator('#kc-login').click();
-  await page.waitForURL(`http://localhost:4200${path}`);
+  await page.waitForURL(`http://nankora.localhost:4200${path}`);
 }
 
 test.beforeEach(async ({ stack }) => {
@@ -33,7 +33,7 @@ test.describe('Painel: caminho feliz', () => {
     await expect(page.getByRole('status')).toContainText('Preços salvos');
     await info.attach('preços salvos', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
 
-    await page.goto('http://localhost:4200/pedir/bruno');
+    await page.goto('http://nankora.localhost:4200/pedir/bruno');
     await page.getByLabel('Largura (cm)').fill('10');
     await page.getByLabel('Altura (cm)').fill('10');
     await page.getByRole('group', { name: 'Local do corpo' }).getByRole('button', { name: 'Braço', exact: true }).click();
