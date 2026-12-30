@@ -34,6 +34,8 @@ public static class ShowcaseEndpoints
     private const int MaxPhotoBytes = 5 * 1024 * 1024;
     private const int MaxFlashes = 60;
     private const int MaxGallery = 30;
+    /// <summary>A declaração que a tela pede; o que foi aceito fica gravado com a foto.</summary>
+    public const string AuthorizationText = "A pessoa tatuada autorizou o uso destas fotos.";
     private static readonly string[] Statuses = ["Disponivel", "Reservado", "Vendido"];
 
     public static void MapShowcaseEndpoints(this IEndpointRouteBuilder app)
@@ -97,6 +99,11 @@ public static class ShowcaseEndpoints
         if (errors.Count > 0)
             return Results.ValidationProblem(errors);
         item.ContentType = photo!.Value.ContentType;
+        if (item.Kind == Gallery)
+        {
+            item.AuthorizedAt = item.CreatedAt;
+            item.Authorization = AuthorizationText;
+        }
 
         await using var transaction = await db.BeginTenantTransactionAsync(tenantId, ct);
         // Dois envios ao mesmo tempo não passam do limite.

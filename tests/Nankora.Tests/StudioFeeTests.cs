@@ -70,16 +70,20 @@ public class StudioFeeTests(BookingApp app) : IClassFixture<BookingApp>
     private Task<object?> Since(int daysAgo) => app.Sql(
         $"UPDATE studio_fees SET charge_from = date_trunc('week', now() - interval '{daysAgo} days')::date RETURNING 1");
 
+    /// <summary>Os testes dividem o banco: as sessões já feitas saem das contas e liberam o horário.</summary>
+    private Task<object?> Shelve() => app.Sql(
+        "UPDATE bookings SET status = 'Expirada' WHERE status = 'Concluida'; SELECT 1");
+
     /// <summary>Uma sessão de R$ 600 realizada há tantos dias.</summary>
-    private async Task Done(int daysAgo)
+    private async Task Done(int daysAgo, int hoursEarlier = 0)
     {
         var (_, order) = await app.Reserve();
         var id = order.Booking!.Id;
         (await app.Review(id, "approve")).EnsureSuccessStatusCode();
         await app.Sql($"""
-            UPDATE bookings SET starts_at = now() - interval '{daysAgo} days',
-                ends_at = now() - interval '{daysAgo} days' + interval '1 hour',
-                blocked_until = now() - interval '{daysAgo} days' + interval '2 hours'
+            UPDATE bookings SET starts_at = now() - interval '{daysAgo} days {hoursEarlier} hours',
+                ends_at = now() - interval '{daysAgo} days {hoursEarlier} hours' + interval '1 hour',
+                blocked_until = now() - interval '{daysAgo} days {hoursEarlier} hours' + interval '2 hours'
             WHERE id = '{id}' RETURNING id
             """);
         (await Studio.PostAsync($"/v1/studio/sessions/{id}/complete", null, Ct)).EnsureSuccessStatusCode();
@@ -103,6 +107,38 @@ public class StudioFeeTests(BookingApp app) : IClassFixture<BookingApp>
         var body = await invalid.Content.ReadAsStringAsync(Ct);
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         Assert.All(new[] { "place", "value", "dueDay" }, field => Assert.Contains($"\"{field}\"", body));
+    }
+
+    [Fact]
+    public async Task O_valor_digitado_substitui_o_calculado_e_a_sessao_atrasada_so_e_avisada()
+    {
+        await Clean();
+        await Shelve();
+        await Save(Weekly());
+        await Since(28);
+        await Done(21);
+        var charge = Assert.Single((await Statement()).Charges);
+        var path = $"/v1/studio/fee/charges/{charge.Id}";
+        async Task<HttpStatusCode> Type(HttpClient client, decimal? amount) =>
+            (await client.PutAsJsonAsync($"{path}/amount", new FeeAmount(amount), Ct)).StatusCode;
+        async Task<(decimal, bool, int)> Shown() =>
+            Assert.Single((await Statement()).Charges) is var c ? (c.Amount, c.Custom, c.LateSessions) : default;
+
+        Assert.Equal(HttpStatusCode.BadRequest, await Type(Studio, 0));
+        Assert.Equal(HttpStatusCode.NotFound, await Type(app.ClientFor(BookingApp.Bruno), 10));
+        Assert.Equal(HttpStatusCode.NoContent, await Type(Studio, 150));
+        Assert.Equal((150m, true, 0), await Shown());
+        Assert.Equal(HttpStatusCode.NoContent, await Type(Studio, null));
+        Assert.Equal((180m, false, 0), await Shown());
+
+        // Paga, a sessão que entra depois só é avisada: o valor não muda.
+        (await Studio.PostAsJsonAsync($"{path}/pay", new FeePayment(null, null, null, null), Ct)).EnsureSuccessStatusCode();
+        await Done(21, hoursEarlier: 3);
+        Assert.Equal((180m, false, 1), await Shown());
+        Assert.Equal(HttpStatusCode.BadRequest, await Type(Studio, null));
+        Assert.Equal(HttpStatusCode.NoContent, await Type(Studio, 360));
+        Assert.Equal((360m, true, 0), await Shown());
+        await Shelve();
     }
 
     [Fact]

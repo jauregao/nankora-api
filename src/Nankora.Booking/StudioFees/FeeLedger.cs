@@ -7,7 +7,7 @@ namespace Nankora.Booking.StudioFees;
 /// <summary><c>FirstDay</c> e <c>LastDay</c> são os das sessões; sem sessão, ficam nulos.</summary>
 public record ChargeView(Guid Id, DateOnly From, DateOnly To, DateOnly? FirstDay, DateOnly? LastDay, DateOnly DueOn,
     string Place, string Model, decimal Value, int Sessions, decimal SessionsValue, int Days, decimal Amount,
-    DateOnly? PaidOn, string? Note);
+    DateOnly? PaidOn, string? Note, bool Custom, int LateSessions);
 
 /// <summary>A conta da semana no Início: uma previsão sobre as sessões marcadas.</summary>
 public record WeekFee(string Model, decimal Value, int Days, decimal Amount, decimal Keep);
@@ -78,7 +78,10 @@ public static class FeeLedger
         sessions.Count > 0 ? sessions.Min(s => s.Day) : null, sessions.Count > 0 ? sessions.Max(s => s.Day) : null,
         c.DueOn, c.Place, c.Model, c.Value, sessions.Count, Math.Round(sessions.Sum(s => s.Value), 2),
         c.PaidDays ?? sessions.Select(s => s.Day).Distinct().Count(),
-        c.PaidAmount ?? FeeRules.Amount(c.Model, c.Value, sessions), c.PaidOn, c.Note);
+        c.PaidAmount ?? c.CustomAmount ?? FeeRules.Amount(c.Model, c.Value, sessions), c.PaidOn, c.Note,
+        c.CustomAmount is not null,
+        // Na fixa do mês, uma sessão a mais não muda o valor: não há o que avisar.
+        c.PaidOn is null || c.Model == FeeRules.PerMonth ? 0 : Math.Max(0, sessions.Count - (c.PaidSessions ?? sessions.Count)));
 
     /// <summary>
     /// O que o Início mostra com a taxa ligada: o que está a pagar, do vencimento mais antigo em diante, e a

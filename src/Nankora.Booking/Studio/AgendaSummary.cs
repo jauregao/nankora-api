@@ -9,7 +9,7 @@ public record AgendaEntry(DateTimeOffset StartsAt, string ClientName);
 public record StudioAgenda(string TattooerEmail, string PanelLink, string TimeZone, bool Wanted,
     IReadOnlyList<AgendaEntry> Sessions);
 
-/// <summary>O resumo do dia: o contato e os nomes saem daqui, e não no evento (ADR 0014).</summary>
+/// <summary>O resumo do dia: o contato e os primeiros nomes saem daqui, e não no evento (ADR 0014).</summary>
 public static class AgendaSummary
 {
     public static void MapAgendaSummary(this IEndpointRouteBuilder app) =>
@@ -28,7 +28,7 @@ public static class AgendaSummary
         var found = await db.Bookings.AsNoTracking()
             .Where(b => b.Status == BookingStatus.Confirmed && b.StartsAt >= from && b.StartsAt < to)
             .OrderBy(b => b.StartsAt).ToListAsync(ct);
-        return found.Select(b => new AgendaEntry(TimeZoneInfo.ConvertTime(b.StartsAt, zone), b.ClientName)).ToList();
+        return found.Select(b => new AgendaEntry(TimeZoneInfo.ConvertTime(b.StartsAt, zone), b.ClientName.Trim().Split(' ')[0])).ToList();
     }
 
     private static async Task<IResult> GetAsync(Guid tenantId, DateOnly date, BookingDbContext db,

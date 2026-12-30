@@ -70,7 +70,7 @@ public class PreferenceTests(BookingApp app) : IClassFixture<BookingApp>
     {
         var (_, order) = await app.Reserve();
         await app.Review(order.Booking!.Id, "approve");
-        await app.Sql($"UPDATE bookings SET starts_at = '2027-03-10 14:00-03', ends_at = '2027-03-10 15:00-03', blocked_until = '2027-03-10 15:30-03' WHERE id = '{order.Booking.Id}'");
+        await app.Sql($"UPDATE bookings SET starts_at = '2027-03-10 14:00-03', ends_at = '2027-03-10 15:00-03', blocked_until = '2027-03-10 15:30-03', client_name = 'Maria da Silva' WHERE id = '{order.Booking.Id}'");
         Task<object?> SentOn() => app.Sql($"SELECT agenda_summary_sent_on::text FROM tenants WHERE id = '{BookingApp.Ana}'");
         Task RunAt(string moment) => ActivatorUtilities
             .CreateInstance<ExpirationService>(app.Services, new ClockAt(DateTimeOffset.Parse(moment)))
@@ -100,6 +100,8 @@ public class PreferenceTests(BookingApp app) : IClassFixture<BookingApp>
             $"/internal/v1/studios/{BookingApp.Ana}/agenda?date=2027-03-10", Ct);
         Assert.True(agenda!.Wanted);
         Assert.Equal(14, Assert.Single(agenda.Sessions).StartsAt.Hour);
+        // Só o primeiro nome vai no e-mail.
+        Assert.Equal("Maria", Assert.Single(agenda.Sessions).ClientName);
 
         using var consumer = new ConsumerBuilder<string, string>(new ConsumerConfig
         {

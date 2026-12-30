@@ -18,6 +18,9 @@ public record FeeStatement(FeeSettings? Fee, DateOnly Today, decimal Due, FeeMon
 
 public record FeePayment(DateOnly? PaidOn, decimal? Amount, string? Note, int? Days);
 
+/// <summary>Sem <c>Amount</c>, a cobrança volta ao valor calculado.</summary>
+public record FeeAmount(decimal? Amount);
+
 public record FeeContact(string TattooerName, string TattooerEmail, string Place, decimal Amount, DateOnly DueOn,
     bool Open, string PanelLink);
 
@@ -34,6 +37,7 @@ public static class FeeEndpoints
         studio.MapGet("/statement", StatementAsync);
         studio.MapPost("/charges/{chargeId:guid}/pay", PayAsync);
         studio.MapDelete("/charges/{chargeId:guid}/pay", UndoAsync);
+        studio.MapPut("/charges/{chargeId:guid}/amount", AmountAsync);
         app.MapGet("/internal/v1/studio-fee/charges/{chargeId:guid}/contact", ContactAsync)
             .RequireAuthorization(BookingEndpoints.InternalPolicy);
     }
@@ -194,7 +198,9 @@ public static class FeeEndpoints
         var sessions = await FeeLedger.DoneAsync(db, today.Zone, charge.PeriodFrom, charge.PeriodTo, ct);
         charge.PaidOn = paidOn;
         charge.PaidDays = payment.Days;
-        charge.PaidAmount = Math.Round(payment.Amount ?? FeeRules.Amount(charge.Model, charge.Value, sessions, payment.Days), 2);
+        charge.PaidAmount = Math.Round(payment.Amount ?? charge.CustomAmount
+            ?? FeeRules.Amount(charge.Model, charge.Value, sessions, payment.Days), 2);
+        charge.PaidSessions = sessions.Count;
         charge.Note = string.IsNullOrWhiteSpace(payment.Note) ? null : payment.Note.Trim();
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
@@ -214,7 +220,36 @@ public static class FeeEndpoints
         charge.PaidOn = null;
         charge.PaidAmount = null;
         charge.PaidDays = null;
+        charge.PaidSessions = null;
         charge.Note = null;
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> AmountAsync(Guid chargeId, FeeAmount request, ClaimsPrincipal user,
+        BookingDbContext db, CancellationToken ct)
+    {
+        if (await db.StudioOfAsync(user, ct) is not { } tenantId)
+            return Results.Forbid();
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, ct);
+        await FeeLedger.LockAsync(db, ct);
+        var charge = await db.StudioFeeCharges.SingleOrDefaultAsync(c => c.Id == chargeId, ct);
+        if (charge is null)
+            return Results.NotFound();
+        var amount = request.Amount is { } typed ? Math.Round(typed, 2) : (decimal?)null;
+        // Em aberto, zero sumiria com a cobrança da lista; paga, zero é um acerto válido.
+        if (amount is < 0 or > 1_000_000_000 || (charge.PaidOn is null && amount == 0)
+            || (charge.PaidOn is not null && amount is null))
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["amount"] = ["Informe o valor."] });
+        charge.CustomAmount = amount;
+        // Paga: digitar o valor é também dar por vistas as sessões que entraram depois.
+        if (charge.PaidOn is not null)
+        {
+            var zone = await Orders.SessionEndpoints.ZoneAsync(db, tenantId, ct);
+            charge.PaidAmount = amount;
+            charge.PaidSessions = (await FeeLedger.DoneAsync(db, zone, charge.PeriodFrom, charge.PeriodTo, ct)).Count;
+        }
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return Results.NoContent();
