@@ -12,8 +12,10 @@ Combinado antes de cada etapa, para o front e o back andarem em paralelo. O nave
 | `GET <logoutUrl>` | Sai, usando o `logoutUrl` de `/bff/user` |
 
 ```json
-{ "name": "ana", "logoutUrl": "/bff/logout?sid=...", "roles": [] }
+{ "name": "Ana Dev", "logoutUrl": "/bff/logout?sid=...", "roles": [] }
 ```
+
+`name` é o nome do cadastro; sem ele, o nome de usuário.
 
 As contas do site não têm papel. Tatuador é quem tem estúdio (ADR 0025), e o estúdio não vem no token: a mesma conta pode ser cliente e tatuador. A administração tem sessão própria, em [Área admin](#área-admin-adr-0033).
 
@@ -163,7 +165,7 @@ Do tatuador, só do próprio estúdio. As horas vêm no fuso do estúdio; as env
 
 | Rota | Para quê |
 |---|---|
-| `GET /v1/studio/home` | Comprovantes para conferir, pedidos sem resposta, sessões de hoje e resumo da semana |
+| `GET /v1/studio/home` | Comprovantes para conferir, pedidos sem resposta, sessões de hoje e resumo da semana. `openOrders` diz se há pedido em andamento, em qualquer data |
 | `GET /v1/studio/calendar?month=2027-01` | `{ month, timeZone, sessions, blocks }` |
 | `GET /v1/studio/slots?date=&minutes=` | Horários livres num dia, sem a antecedência mínima |
 | `POST /v1/studio/sessions/{id}/reschedule` | `{ startsAt }`: propõe um horário; vale quando o cliente aceita |
