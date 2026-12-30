@@ -1,0 +1,7 @@
+# Só o que o Dockerfile copia entra na imagem. O .env e os certificados ficam de fora.
+*
+!global.json
+!nuget.config
+!src/
+**/bin/
+**/obj/

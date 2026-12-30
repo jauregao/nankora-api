@@ -15,7 +15,9 @@ public static class CreateStudio
 {
     /// <summary>Endereços que o produto usa ou pode vir a usar como subdomínio.</summary>
     internal static readonly HashSet<string> Reserved =
-        ["www", "app", "api", "auth", "admin", "painel", "login", "register", "mail", "suporte", "ajuda", "nankora", "status"];
+        ["www", "app", "api", "auth", "admin", "painel", "login", "register", "mail", "suporte", "ajuda", "nankora", "status",
+            // "send" é do registro de e-mail no DNS, que ganha do curinga.
+            "send", "contato"];
 
     public const string PilotClosed = "pilot_closed";
 
