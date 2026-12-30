@@ -2,9 +2,9 @@ import type { Page } from '@playwright/test';
 import { env, expect, test } from '../support/stack.ts';
 
 // Página pública montada no servidor (busca e prévia de link) e o tema do estúdio na tela de pedido.
-test.use({ baseURL: 'http://localhost:4200', timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
+test.use({ baseURL: 'http://nankora.localhost:4200', timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
 
-const ana = 'http://ana.localhost:4200';
+const ana = 'http://ana.nankora.localhost:4200';
 const csrf = { 'X-CSRF': '1' };
 
 async function signIn(page: Page) {
@@ -13,7 +13,7 @@ async function signIn(page: Page) {
   await page.locator('#username').fill('ana');
   await page.locator('#password').fill(env.DEV_USER_PASSWORD);
   await page.locator('#kc-login').click();
-  await page.waitForURL('http://localhost:4200/painel');
+  await page.waitForURL('http://nankora.localhost:4200/painel');
   await expect(page.getByRole('link', { name: 'Sair' })).toBeVisible();
 }
 
@@ -41,7 +41,7 @@ test.describe('Página do tatuador montada no servidor', () => {
   });
 
   test('a foto publicada vira a imagem da prévia', async ({ browser }) => {
-    const studio = await (await browser.newContext({ baseURL: 'http://localhost:4200', locale: 'pt-BR' })).newPage();
+    const studio = await (await browser.newContext({ baseURL: 'http://nankora.localhost:4200', locale: 'pt-BR' })).newPage();
     await signIn(studio);
     const canvas = await studio.context().newPage();
     await canvas.setViewportSize({ width: 320, height: 320 });
@@ -59,7 +59,7 @@ test.describe('Página do tatuador montada no servidor', () => {
       const page = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
       await page.goto(`${ana}/`);
       const image = page.locator('meta[property="og:image"]');
-      await expect(image).toHaveAttribute('content', /^http:\/\/ana\.localhost:4200\/v1\/public\/ana\/showcase\/.+\/photo$/);
+      await expect(image).toHaveAttribute('content', /^http:\/\/ana\.nankora.localhost:4200\/v1\/public\/ana\/showcase\/.+\/photo$/);
       expect((await studio.request.get((await image.getAttribute('content'))!.replace(ana, ''))).status()).toBe(200);
     } finally {
       await studio.request.delete(`/v1/studio/showcase/${id}`, { headers: csrf });
@@ -67,7 +67,7 @@ test.describe('Página do tatuador montada no servidor', () => {
   });
 
   test('com o chat desligado, o HTML do servidor já vem sem a conversa', async ({ browser }) => {
-    const studio = await (await browser.newContext({ baseURL: 'http://localhost:4200', locale: 'pt-BR' })).newPage();
+    const studio = await (await browser.newContext({ baseURL: 'http://nankora.localhost:4200', locale: 'pt-BR' })).newPage();
     await signIn(studio);
     const before = await (await studio.request.get('/v1/studio/preferences')).json();
     const save = async (data: object) =>
@@ -86,7 +86,7 @@ test.describe('Página do tatuador montada no servidor', () => {
   });
 
   test('estúdio que não existe responde 404', async ({ page }) => {
-    const response = await page.goto('http://ninguem.localhost:4200/');
+    const response = await page.goto('http://ninguem.nankora.localhost:4200/');
 
     expect(response!.status()).toBe(404);
     await expect(page.getByRole('heading', { name: 'Este estúdio não existe' })).toBeVisible();
@@ -104,17 +104,17 @@ test.describe('Página do tatuador montada no servidor', () => {
     await page.goto(`${ana}/`);
     await page.getByRole('link', { name: 'Pedir orçamento' }).first().click();
 
-    await page.waitForURL('http://localhost:4200/pedir/ana');
+    await page.waitForURL(`${ana}/pedir/ana`);
     await expect(page.getByRole('button', { name: 'Enviar pedido' })).toBeVisible();
-    // A única leitura é a da tela de pedido, no endereço principal.
-    expect(reads).toEqual(['http://localhost:4200/v1/public/ana']);
+    // A única leitura do navegador é a da tela de pedido: a da página veio pronta do servidor.
+    expect(reads).toEqual([`${ana}/v1/public/ana`]);
     expect(errors).toEqual([]);
   });
 });
 
 test.describe('Tema do estúdio na tela de pedido', () => {
   test('cores e fonte publicadas valem no formulário', async ({ browser }, info) => {
-    const studio = await (await browser.newContext({ baseURL: 'http://localhost:4200', locale: 'pt-BR' })).newPage();
+    const studio = await (await browser.newContext({ baseURL: 'http://nankora.localhost:4200', locale: 'pt-BR' })).newPage();
     await signIn(studio);
     const { published } = await (await studio.request.get('/v1/studio/page')).json();
     const publish = async (config: object) => {
@@ -129,7 +129,7 @@ test.describe('Tema do estúdio na tela de pedido', () => {
     });
     try {
       const page = await (await browser.newContext({ locale: 'pt-BR' })).newPage();
-      await page.goto('http://localhost:4200/pedir/ana');
+      await page.goto('http://nankora.localhost:4200/pedir/ana');
       const heading = page.getByRole('heading', { name: 'Pedir orçamento' });
 
       await expect(page.locator('app-public-layout')).toHaveCSS('background-color', 'rgb(244, 239, 230)');

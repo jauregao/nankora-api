@@ -4,7 +4,7 @@ import { confirmEmail, createStudio, newEmail, register, slugOf } from '../suppo
 import { expect, root, test } from '../support/stack.ts';
 
 // Formulário de liberação do estúdio: preencher pela metade, voltar, completar e publicar.
-test.use({ baseURL: 'http://localhost:4200', locale: 'pt-BR' });
+test.use({ baseURL: 'http://nankora.localhost:4200', locale: 'pt-BR' });
 
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true });
 const field = (page: Page, name: string) => page.locator(`[name="${name}"]`);
@@ -103,7 +103,7 @@ test.describe('Liberação: caminho feliz', () => {
     await page.getByRole('link', { name: 'Trocar senha' }).click();
     await expect(page.locator('#password-new')).toBeVisible();
     expect((await request.get(`/v1/public/${slug}`)).status()).toBe(200);
-    await page.goto(`http://${slug}.localhost:4200/`);
+    await page.goto(`http://${slug}.nankora.localhost:4200/`);
     await expect(page.getByText('Corvo Tattoo').first()).toBeVisible();
     await shot(page, info, 'página pública');
 

@@ -15,12 +15,16 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults("nankora-gateway");
 var config = builder.Configuration;
 
+var site = new SiteAddresses(config["App:Domain"]);
+
 // BFF (ADR 0008): o navegador só recebe um cookie HttpOnly; o token fica no gateway.
 var authentication = builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme);
 authentication
     .AddCookie(options =>
     {
+        // Vale no site principal e na página de cada estúdio (ADR 0037).
+        options.Cookie = new SiteCookie(site);
         options.Cookie.Name = "nankora.session";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;
@@ -180,24 +184,25 @@ app.UseRateLimiter();
 
 // O mesmo desafio do login, abrindo direto a tela de cadastro do Keycloak.
 // login_hint é o e-mail que a pessoa já digitou: o Keycloak preenche o campo com ele.
-app.MapGet("/bff/register", (string? returnUrl, [FromQuery(Name = "login_hint")] string? loginHint) =>
+app.MapGet("/bff/register", (HttpRequest request, string? returnUrl, [FromQuery(Name = "login_hint")] string? loginHint) =>
 {
-    var properties = new AuthenticationProperties { RedirectUri = IsLocalPath(returnUrl) ? returnUrl : "/bff/user" };
+    var properties = new AuthenticationProperties { RedirectUri = site.Return(request, returnUrl) ?? "/bff/user" };
     properties.Items["prompt"] = "create";
     if (loginHint is { Length: > 0 and <= 254 } && !loginHint.Any(char.IsControl))
         properties.Items["login_hint"] = loginHint;
     return Results.Challenge(properties, [OpenIdConnectDefaults.AuthenticationScheme]);
 });
 
-// returnUrl só aceita caminho do próprio site, para o login não virar um redirecionamento aberto.
-app.MapGet("/bff/login", (string? returnUrl) => Results.Challenge(
-    new AuthenticationProperties { RedirectUri = IsLocalPath(returnUrl) ? returnUrl : "/bff/user" },
+// O login começa sempre no site principal, que é o endereço cadastrado no Keycloak; o returnUrl diz para
+// onde voltar e só aceita endereço do próprio site.
+app.MapGet("/bff/login", (HttpRequest request, string? returnUrl) => Results.Challenge(
+    new AuthenticationProperties { RedirectUri = site.Return(request, returnUrl) ?? "/bff/user" },
     [OpenIdConnectDefaults.AuthenticationScheme]));
 
 // Trocar a senha é no Keycloak: ele pede a atual quando precisa e volta para o app.
-app.MapGet("/bff/password", (string? returnUrl) =>
+app.MapGet("/bff/password", (HttpRequest request, string? returnUrl) =>
 {
-    var properties = new AuthenticationProperties { RedirectUri = IsLocalPath(returnUrl) ? returnUrl : "/bff/user" };
+    var properties = new AuthenticationProperties { RedirectUri = site.Return(request, returnUrl) ?? "/bff/user" };
     properties.Items["action"] = "UPDATE_PASSWORD";
     return Results.Challenge(properties, [OpenIdConnectDefaults.AuthenticationScheme]);
 }).RequireAuthorization();
@@ -211,9 +216,9 @@ app.MapGet("/bff/user", (ClaimsPrincipal user) => Results.Ok(new
 })).RequireAuthorization();
 
 // O sid na URL impede que outro site derrube a sessão com um link.
-app.MapGet("/bff/logout", (ClaimsPrincipal user, string? sid) =>
+app.MapGet("/bff/logout", (HttpRequest request, ClaimsPrincipal user, string? sid, string? returnUrl) =>
     sid is not null && sid == user.FindFirstValue("sid")
-        ? Results.SignOut(new AuthenticationProperties { RedirectUri = "/" },
+        ? Results.SignOut(new AuthenticationProperties { RedirectUri = site.Return(request, returnUrl) ?? "/" },
             [CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme])
         : Results.BadRequest()).RequireAuthorization();
 

@@ -5,7 +5,7 @@ import { confirmEmail, createStudio, newEmail, register, slugOf } from '../suppo
 import { expect, test } from '../support/stack.ts';
 
 // Área admin (ADR 0033): entrar com o segundo fator, achar o tatuador, suspender, reativar e conferir a auditoria.
-test.use({ baseURL: 'http://localhost:4200', locale: 'pt-BR' });
+test.use({ baseURL: 'http://nankora.localhost:4200', locale: 'pt-BR' });
 
 test.beforeEach(async ({ stack }) => {
   test.setTimeout(150_000);
@@ -46,7 +46,7 @@ test.describe('Área admin: caminho feliz', () => {
     // O HTML montado no servidor, sem JavaScript, também já vem fora do ar.
     const visitor = await browser.newContext({ javaScriptEnabled: false, locale: 'pt-BR' });
     const publicPage = await visitor.newPage();
-    const served = await publicPage.goto(`http://${slug}.localhost:4200/`);
+    const served = await publicPage.goto(`http://${slug}.nankora.localhost:4200/`);
     expect(served!.status()).toBe(404);
     await expect(publicPage.getByRole('heading', { name: 'Esta página está fora do ar' })).toBeVisible();
     await visitor.close();

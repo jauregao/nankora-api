@@ -66,3 +66,4 @@ flowchart LR
 | [0034](0034-cobranca-adiada.md) | Cobrança dos tatuadores fica para o MVP 2 | Aceito |
 | [0035](0035-prazo-de-conferencia-do-comprovante.md) | Prazo de conferência do comprovante | Aceito |
 | [0036](0036-historico-do-chat-no-servidor.md) | Histórico do chat no servidor e teto por conta | Aceito |
+| [0037](0037-cliente-no-endereco-do-estudio.md) | Cliente no endereço do estúdio | Aceito |

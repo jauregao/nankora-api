@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import './support/dns.ts';
 
 export default defineConfig({
   testDir: './tests',

@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../support/stack.ts';
 
 // Orçamento antes de ter conta, com a identidade visual, pelo nankora-web.
-test.use({ baseURL: 'http://localhost:4200', timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
+test.use({ baseURL: 'http://nankora.localhost:4200', timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
 
 test.beforeEach(async ({ stack }) => {
   await stack.start('Web');
