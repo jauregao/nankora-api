@@ -27,6 +27,12 @@ public class TenantDatabase(NpgsqlDataSource database)
             turns jsonb NOT NULL,
             summary jsonb,
             PRIMARY KEY (tenant_id, id));
+        ALTER TABLE conversations ADD COLUMN IF NOT EXISTS account_id text;
+        CREATE TABLE IF NOT EXISTS chat_account_usage (
+            day date NOT NULL,
+            account_id text NOT NULL,
+            messages int NOT NULL,
+            PRIMARY KEY (day, account_id));
         CREATE TABLE IF NOT EXISTS chat_usage (
             day date NOT NULL,
             tenant_id uuid NOT NULL,

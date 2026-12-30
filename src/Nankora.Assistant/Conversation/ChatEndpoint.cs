@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Security.Claims;
 using System.Text;
 using Microsoft.Extensions.AI;
 using Nankora.Assistant.Knowledge;
@@ -21,7 +22,8 @@ public record OrderSummary(string Idea, string BodyPart, decimal WidthCm, decima
 public record ConversationEvent(string Type, string? Text = null, OrderSummary? Summary = null);
 
 /// <summary>
-/// Chat do cliente com o assistente de um estúdio. O servidor não guarda a conversa: o navegador manda o histórico.
+/// Chat do cliente com o assistente de um estúdio. O histórico que vale é o guardado aqui: do navegador só entra a
+/// pergunta nova, para ninguém inventar falas do assistente (ADR 0036). O teste do tatuador não é guardado.
 /// Nada do que é escrito vai para log nem para a telemetria.
 /// </summary>
 public static class ChatEndpoint
@@ -69,28 +71,41 @@ public static class ChatEndpoint
 
         PublishedStudio? studio;
         IReadOnlyList<Chunk> context;
-        var history = request.Messages!.Select(turn => new ChatMessage(
-            turn.Role == "user" ? ChatRole.User : ChatRole.Assistant,
-            PersonalData.Redact(turn.Content!.Trim()))).ToList();
+        var account = http.HttpContext.User.FindFirstValue("sub") ?? "";
+        var turns = request.Messages!;
+        List<ChatMessage> history;
+        var keep = false;
         try
         {
             studio = await booking.FindAsync(slug, cancel);
             if (studio is null)
                 return Results.NotFound();
+            var owner = (!studio.Chat || request.ConversationId is null)
+                && (await booking.StudioOfAsync(http.Headers.Authorization.ToString(), cancel)).Slug == slug;
             // Chat desligado: só quem cuida do estúdio ainda testa o próprio assistente (ADR 0031).
-            if (!studio.Chat
-                && (await booking.StudioOfAsync(http.Headers.Authorization.ToString(), cancel)).Slug != slug)
+            if (!studio.Chat && !owner)
                 return Results.Problem("Este estúdio não está atendendo pelo chat. Use o formulário.",
                     statusCode: StatusCodes.Status404NotFound, type: "chat-off");
+            var stored = request.ConversationId is { } known
+                ? await store.FindAsync(studio.TenantId, known, cancel)
+                : null;
+            // A conversa de outra conta não é continuada nem sobrescrita.
+            var mine = stored is not null && (stored.AccountId is null || stored.AccountId == account);
+            keep = request.ConversationId is not null && (stored is null || mine);
+            // Só o teste do próprio tatuador, sem guardar, usa o histórico que veio do navegador.
+            if (!(owner && request.ConversationId is null))
+                turns = [.. mine ? stored!.Turns.TakeLast(MaxTurns - 1) : [], turns[^1]];
             // Uma conversa já guardada passou pelo CAPTCHA na primeira mensagem.
-            if (captcha.SiteKey is not null
-                && !(request.ConversationId is { } known && await store.ExistsAsync(studio.TenantId, known, cancel))
-                && !await captcha.VerifyAsync(request.CaptchaToken, cancel))
+            if (captcha.SiteKey is not null && !mine && !await captcha.VerifyAsync(request.CaptchaToken, cancel))
                 return Results.Problem("Confirme que você não é um robô e envie de novo.",
                     statusCode: StatusCodes.Status403Forbidden);
-            if (!await store.TryCountAsync(studio.TenantId, cancel))
+            if (!owner && !await store.TryCountAccountAsync(account, cancel)
+                || !await store.TryCountAsync(studio.TenantId, cancel))
                 return Results.Problem(Unavailable, statusCode: StatusCodes.Status503ServiceUnavailable,
                     type: "daily-limit");
+            history = turns.Select(turn => new ChatMessage(
+                turn.Role == "user" ? ChatRole.User : ChatRole.Assistant,
+                PersonalData.Redact(turn.Content!.Trim()))).ToList();
             // A pergunta anterior entra na busca: "e depois?" sozinho não diz do que se fala.
             var question = string.Join("\n", history.Where(m => m.Role == ChatRole.User).TakeLast(2).Select(m => m.Text));
             context = await services.GetRequiredService<KnowledgeIndex>().SearchAsync(studio.TenantId, question, 4, cancel);
@@ -110,11 +125,11 @@ public static class ChatEndpoint
             Tools = Tools(slug, studio, booking, summaries, cancel)
         };
         Func<string, OrderSummary?, Task>? save = null;
-        if (request.ConversationId is { } id)
+        if (keep && request.ConversationId is { } id)
         {
-            var turns = history.Skip(1).Select(m => new ChatTurn(m.Role.Value, m.Text)).ToList();
+            var said = history.Skip(1).Select(m => new ChatTurn(m.Role.Value, m.Text)).ToList();
             save = (answer, summary) =>
-                store.SaveAsync(studio.TenantId, id, [.. turns, new("assistant", answer)], summary, cancel);
+                store.SaveAsync(studio.TenantId, id, account, [.. said, new("assistant", answer)], summary, cancel);
         }
         return TypedResults.ServerSentEvents(StreamAsync(chat, history, options, summaries, save, log, cancel));
     }

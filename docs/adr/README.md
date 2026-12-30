@@ -64,3 +64,5 @@ flowchart LR
 | [0032](0032-pagina-publica-no-servidor.md) | Página do tatuador montada no servidor | Aceito |
 | [0033](0033-area-admin.md) | Área admin: realm próprio, segundo fator e auditoria | Aceito |
 | [0034](0034-cobranca-adiada.md) | Cobrança dos tatuadores fica para o MVP 2 | Aceito |
+| [0035](0035-prazo-de-conferencia-do-comprovante.md) | Prazo de conferência do comprovante | Proposto |
+| [0036](0036-historico-do-chat-no-servidor.md) | Histórico do chat no servidor e teto por conta | Proposto |

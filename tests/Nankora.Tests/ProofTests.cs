@@ -72,7 +72,7 @@ public class ProofTests(BookingApp app) : IClassFixture<BookingApp>
     }
 
     [Fact]
-    public async Task Parado_em_analise_o_tatuador_e_lembrado_ate_tres_vezes()
+    public async Task Parado_em_analise_o_tatuador_e_lembrado_e_o_horario_nao_e_liberado()
     {
         var (_, order) = await app.Reserve();
         var id = order.Booking!.Id;
@@ -88,9 +88,14 @@ public class ProofTests(BookingApp app) : IClassFixture<BookingApp>
         Assert.Equal((0, "EmAnalise"), await Run(hoursAgo: 3)); // o primeiro lembrete sai com 4 horas
         Assert.Equal((1, "EmAnalise"), await Run(hoursAgo: 5));
         Assert.Equal((1, "EmAnalise"), await Run(hoursAgo: 5));
-        await Run(hoursAgo: 100);
-        await Run(hoursAgo: 100);
-        Assert.Equal((3, "EmAnalise"), await Run(hoursAgo: 100));
+        await app.Sql($"UPDATE bookings SET starts_at = now() + interval '30 days', ends_at = now() + interval '30 days 1 hour', blocked_until = now() + interval '30 days 1 hour' WHERE id = '{id}'");
+        await Run(hoursAgo: 20);
+        await Run(hoursAgo: 20);
+        Assert.Equal((3, "EmAnalise"), await Run(hoursAgo: 71)); // os três primeiros; o prazo ainda não venceu
+        Assert.Equal((4, "EmAnalise"), await Run(hoursAgo: 73));
+        Assert.Equal((4, "EmAnalise"), await Run(hoursAgo: 73));
+        Assert.Equal((5, "EmAnalise"), await Run(hoursAgo: 97));
+        Assert.Equal((11, "EmAnalise"), await Run(hoursAgo: 240)); // parado por dias, sai um só
     }
 
     [Fact]

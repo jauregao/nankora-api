@@ -6,6 +6,7 @@ using Nankora.ServiceDefaults;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Yarp.ReverseProxy.Transforms;
@@ -65,11 +66,30 @@ builder.Services.AddHttpClient(AdminSecurity.HttpClientName);
 builder.Services.AddAuthorizationBuilder().AddPolicy(AdminSession.Policy, policy => policy
     .AddAuthenticationSchemes(AdminSession.Cookie).RequireAuthenticatedUser());
 
+// Em produção a conexão é sempre HTTPS: os cookies das duas sessões e os do login nunca saem sem a marca.
+if (builder.Environment.IsProduction())
+{
+    builder.Services.PostConfigureAll<CookieAuthenticationOptions>(options =>
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always);
+    builder.Services.PostConfigureAll<OpenIdConnectOptions>(options =>
+    {
+        options.CorrelationCookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.NonceCookie.SecurePolicy = CookieSecurePolicy.Always;
+    });
+}
+
+// As chaves que protegem o cookie ficam numa pasta que sobrevive ao reinício e é a mesma entre as cópias.
+var keysPath = config["DataProtection:KeysPath"];
+if (!string.IsNullOrWhiteSpace(keysPath))
+    builder.Services.AddDataProtection().SetApplicationName("nankora-gateway")
+        .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+
 // O IP do visitante vem em X-Forwarded-For, mas só de um proxy conhecido (o da frente e o servidor da página).
 // A própria máquina já é conhecida; em produção, as redes deles vão na configuração, separadas por vírgula.
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
-    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
+    // O protocolo também: é dele que saem o endereço de retorno do login e o HSTS.
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
     foreach (var network in (config["ForwardedHeaders:KnownNetworks"] ?? "")
                  .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
@@ -122,6 +142,22 @@ builder.Services.AddHealthChecks();
 var app = builder.Build();
 
 app.UseForwardedHeaders();
+if (app.Environment.IsProduction())
+{
+    if (string.IsNullOrWhiteSpace(keysPath))
+        app.Logger.LogWarning("Sem DataProtection:KeysPath, reiniciar o gateway desloga todo mundo.");
+    app.UseHsts();
+}
+// Nada daqui é página para ser embutida em outro site, nem arquivo para o navegador adivinhar o tipo.
+app.Use((context, next) =>
+{
+    var headers = context.Response.Headers;
+    headers.XContentTypeOptions = "nosniff";
+    headers.XFrameOptions = "DENY";
+    headers.ContentSecurityPolicy = "frame-ancestors 'none'";
+    headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    return next(context);
+});
 app.UseAuthentication();
 
 // CSRF: um site de outra origem não consegue enviar este cabeçalho sem permissão de CORS, que não damos.
