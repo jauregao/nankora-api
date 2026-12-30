@@ -15,6 +15,7 @@ public class GatewayTests
     [InlineData("/v1/admin/overview", HttpStatusCode.Unauthorized)]
     [InlineData("/v1/admin/assistant/usage", HttpStatusCode.Unauthorized)]
     [InlineData("/bff/admin/user", HttpStatusCode.Unauthorized)]
+    [InlineData("/bff/admin/security", HttpStatusCode.Unauthorized)]
     public async Task Rotas_protegidas_nao_passam_sem_sessao(string path, HttpStatusCode expected)
     {
         await using var gateway = Gateway();

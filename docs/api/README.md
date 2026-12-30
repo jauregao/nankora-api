@@ -49,7 +49,10 @@ Sessão própria, do realm `nankora-admin`, com segundo fator. A sessão do site
 | Rota | Para quê |
 |---|---|
 | `GET /bff/admin/login?returnUrl=&again=true` | Entrada. `again=true` pede senha e segundo fator de novo |
-| `GET /bff/admin/user` | `{ name, email, logoutUrl, accountUrl }` ou `401` |
+| `GET /bff/admin/user` | `{ name, email, logoutUrl }` ou `401` |
+| `GET /bff/admin/security` | `{ sessions, factors, signIns }`. `signIns` é `null` sem o papel `view-events` |
+| `DELETE /bff/admin/security/sessions/{id}` | Encerra uma sessão; sem `{id}`, todas menos a atual. Pede `X-CSRF` |
+| `GET /bff/admin/login?action=` | `webauthn-register`, `CONFIGURE_TOTP`, `CONFIGURE_RECOVERY_AUTHN_CODES` ou `delete_credential:{id}`, pedindo o login de novo |
 | `GET <logoutUrl>` | Sai |
 | `POST /v1/admin/session` | Registra a entrada na auditoria, uma vez por login |
 | `GET /v1/admin/overview` | `{ studios: { online, draft, suspended, revoked }, pilotPending, deadLetters, at }`; `deadLetters` é `[{ name, messages, oldest, reason }]`, a fila morta de cada serviço: quantas são, quando a mais antiga foi enviada e o tipo do erro mais frequente, nunca a mensagem dele (`messages` nulo se o serviço não responder) |
