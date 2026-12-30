@@ -147,7 +147,10 @@ public static class FeeEndpoints
             charges.Where(c => c.PaidOn is null).Sum(c => c.Amount), month, charges));
     }
 
-    /// <summary>Cada sessão do mês conta pelo modelo do período dela: o fechado, ou o de agora.</summary>
+    /// <summary>
+    /// Cada sessão do mês conta pelo modelo do período dela: o fechado, ou o de agora. Cobrança com valor digitado
+    /// ou paga vale esse valor, inteiro, no mês em que o período termina.
+    /// </summary>
     private static async Task<FeeMonth> MonthAsync(BookingDbContext db, TimeZoneInfo zone, StudioFee fee, DateOnly today,
         CancellationToken ct)
     {
@@ -155,11 +158,13 @@ public static class FeeEndpoints
         var done = await FeeLedger.DoneAsync(db, zone, from, to, ct);
         var closed = await db.StudioFeeCharges.AsNoTracking().Where(c => c.PeriodTo >= from && c.PeriodFrom <= to)
             .ToListAsync(ct);
-        var byTerms = done.GroupBy(s => closed.FirstOrDefault(c => s.Day >= c.PeriodFrom && s.Day <= c.PeriodTo) is { } charge
+        var settled = closed.Where(c => (c.PaidAmount ?? c.CustomAmount) is not null).ToList();
+        var byTerms = done.Where(s => !settled.Any(c => s.Day >= c.PeriodFrom && s.Day <= c.PeriodTo)).GroupBy(s => closed.FirstOrDefault(c => s.Day >= c.PeriodFrom && s.Day <= c.PeriodTo) is { } charge
             ? (charge.Model, charge.Value)
             : (fee.Model, fee.Value)).ToList();
         var total = byTerms.Where(g => g.Key.Item1 != FeeRules.PerMonth)
             .Sum(g => FeeRules.Amount(g.Key.Item1, g.Key.Item2, [.. g]));
+        total += settled.Where(c => c.PeriodTo <= to).Sum(c => (c.PaidAmount ?? c.CustomAmount)!.Value);
         // A fixa do mês entra uma vez, com ou sem sessão.
         if (fee.Model == FeeRules.PerMonth)
             total += fee.Value;

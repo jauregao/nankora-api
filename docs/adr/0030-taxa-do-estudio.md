@@ -30,7 +30,7 @@ Desligar para os lembretes e o Início e guarda o histórico. Religar não cobra
 
 ### Valor digitado pelo tatuador
 
-A taxa é organização do tatuador: o sistema só aplica o que foi configurado e não decide nada por conta própria. O tatuador pode digitar outro valor em qualquer cobrança, paga ou não, e o valor digitado substitui o calculado. Quando uma sessão é marcada como realizada num período já pago, o sistema só avisa; nada é somado.
+A taxa é organização do tatuador: o sistema só aplica o que foi configurado e não decide nada por conta própria. O tatuador pode digitar outro valor em qualquer cobrança, paga ou não, e o valor digitado substitui o calculado. No resumo do mês, a cobrança com valor digitado ou paga conta inteira no mês em que o período termina. Quando uma sessão é marcada como realizada num período já pago, o sistema só avisa; nada é somado.
 
 Decidido em 29/12/2026.
 

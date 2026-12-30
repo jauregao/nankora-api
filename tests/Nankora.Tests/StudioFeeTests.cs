@@ -128,6 +128,10 @@ public class StudioFeeTests(BookingApp app) : IClassFixture<BookingApp>
         Assert.Equal(HttpStatusCode.NotFound, await Type(app.ClientFor(BookingApp.Bruno), 10));
         Assert.Equal(HttpStatusCode.NoContent, await Type(Studio, 150));
         Assert.Equal((150m, true, 0), await Shown());
+        // O mês usa o valor digitado, se o período termina nele.
+        var typed = await Statement();
+        Assert.Equal(charge.To >= typed.Month!.From ? 150m : 0m, typed.Month.Fee);
+        Assert.Equal(typed.Month.Realized - typed.Month.Fee, typed.Month.Keep);
         Assert.Equal(HttpStatusCode.NoContent, await Type(Studio, null));
         Assert.Equal((180m, false, 0), await Shown());
 
