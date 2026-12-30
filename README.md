@@ -192,7 +192,9 @@ Para usar pelas telas, rode o [nankora-web](https://github.com/jauregao/nankora-
 | `GET /v1/bookings?page=1` | Tatuador logado. 20 por página, datas mais à frente primeiro: `{ items, page, hasNext }` |
 | `GET /bff/login`, `/bff/user`, `/bff/logout` | Sessão. `login?returnUrl=/caminho` volta para uma tela do front |
 
-As rotas públicas somam um limite de 30 requisições por minuto por IP.
+As rotas públicas somam um limite de 30 requisições por minuto por IP. Atrás de um proxy, o IP do visitante vem de `X-Forwarded-For`, aceito só da própria máquina ou das redes em `ForwardedHeaders__KnownNetworks` (CIDR, separadas por vírgula).
+
+A sessão do navegador dura o que durar a do Keycloak: o gateway renova o token de 15 minutos com o refresh token. Cai na saída, depois de 30 minutos sem uso ou em 10 horas.
 
 Requisições que alteram dados com sessão aberta precisam do cabeçalho `X-CSRF`. O Booking tem ainda `/internal/...`, só para outros serviços, que o gateway não encaminha. O slug é resolvido no Booking; o gateway só repassa.
 

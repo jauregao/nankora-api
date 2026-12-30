@@ -77,7 +77,7 @@ public class PrivacyTests(BookingApp app) : IClassFixture<BookingApp>
         Assert.Equal(HttpStatusCode.Conflict, (await erasing.PostAsJsonAsync(url, new EraseRequest("APAGAR"), Ct)).StatusCode);
         Assert.Empty(accounts.Deleted);
 
-        (await customer.PostAsync($"/v1/orders/{booked.Id}/cancel", null, Ct)).EnsureSuccessStatusCode();
+        (await customer.PostAsJsonAsync($"/v1/orders/{booked.Id}/cancel", new SessionRef(booked.Booking!.Id), Ct)).EnsureSuccessStatusCode();
         (await erasing.PostAsJsonAsync(url, new EraseRequest("APAGAR"), Ct)).EnsureSuccessStatusCode();
 
         Assert.Single(accounts.Deleted);
@@ -145,7 +145,7 @@ public class StudioDeletionTests(BookingApp app) : IClassFixture<BookingApp>
         Assert.Equal(HttpStatusCode.BadRequest, (await studio.PostAsJsonAsync(url, new EraseRequest("outro"), Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await studio.PostAsJsonAsync(url, new EraseRequest(name), Ct)).StatusCode);
 
-        (await customer.PostAsync($"/v1/orders/{order.Id}/cancel", null, Ct)).EnsureSuccessStatusCode();
+        (await customer.PostAsJsonAsync($"/v1/orders/{order.Id}/cancel", new SessionRef(order.Booking!.Id), Ct)).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.NoContent, (await studio.PostAsJsonAsync(url, new EraseRequest(name), Ct)).StatusCode);
 
         Assert.Equal(HttpStatusCode.NotFound, (await app.CreateClient().GetAsync("/v1/public/ana", Ct)).StatusCode);

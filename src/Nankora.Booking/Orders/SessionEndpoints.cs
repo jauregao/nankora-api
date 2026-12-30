@@ -13,7 +13,10 @@ namespace Nankora.Booking.Orders;
 
 public record SessionStart(string? StartsAt);
 public record CancelSession(string? Reason);
-public record RescheduleAnswer(bool Accept);
+public record RescheduleAnswer(bool Accept, Guid? SessionId);
+/// <summary>O cliente sempre diz de qual sessão fala: repetir a chamada não atinge a seguinte.</summary>
+public record SessionRef(Guid? SessionId);
+public record MoveRequest(Guid? SessionId, string? StartsAt);
 /// <summary>Datas no fuso do estúdio. Sem horas, o dia todo.</summary>
 public record BlockRequest(string? From, string? To, string? FromTime, string? ToTime, string? Note);
 
@@ -101,6 +104,8 @@ public static partial class SessionEndpoints
     private static async Task<IResult> AnswerAsync(Guid orderId, RescheduleAnswer answer, ClaimsPrincipal user,
         IDbContextOutbox<BookingDbContext> outbox, TimeProvider clock, CancellationToken ct)
     {
+        if (answer.SessionId is not { } sessionId)
+            return NoSessionGiven();
         var db = outbox.DbContext;
         if (await OrderEndpoints.OwnedAsync(db, user, orderId, ct) is not { } tenantId)
             return Results.NotFound();
@@ -108,8 +113,8 @@ public static partial class SessionEndpoints
         var now = clock.GetUtcNow();
         await using var transaction = await db.BeginTenantTransactionAsync(tenantId, ct);
         var booking = await db.Bookings.FromSql($"""
-            SELECT * FROM bookings WHERE order_id = {orderId} AND proposed_starts_at IS NOT NULL
-                AND status = 'Confirmada' ORDER BY starts_at LIMIT 1 FOR UPDATE
+            SELECT * FROM bookings WHERE id = {sessionId} AND order_id = {orderId} AND proposed_starts_at IS NOT NULL
+                AND status = 'Confirmada' FOR UPDATE
             """).SingleOrDefaultAsync(ct);
         var order = await OrderEndpoints.LockAsync(db, orderId, ct);
         if (order is null)
