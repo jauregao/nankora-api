@@ -169,6 +169,58 @@ cd e2e; npm ci; npx playwright install chromium; npm test
 
 No CI eles rodam a cada pull request. O relatório, com vídeos, capturas e traces, fica como artifact da execução e é ligado num comentário do PR.
 
+## Demonstração
+
+Um estúdio pronto, com um cliente em cada situação, para ver a plataforma inteira na sua máquina. As contas só existem no ambiente local.
+
+Com o `.env`, a infraestrutura, os quatro serviços e o [nankora-web](https://github.com/jauregao/nankora-web) no ar (ver [Como executar](#como-executar)), rode, com Node 24:
+
+```powershell
+node demo/seed.mjs --apagar-tudo
+```
+
+> O script **apaga os dados locais** (bancos, contas de cliente e tatuador e e-mails) antes de criar a demonstração. A auditoria do admin fica. Rode de novo para voltar ao estado inicial: as datas são relativas ao dia em que ele roda.
+
+### Contas
+
+Senha de todas as contas abaixo: **`demo-nankora-2026`**. Entre em http://localhost:4200/login (depois de sair de uma conta, ou numa janela anônima para usar duas ao mesmo tempo).
+
+**Tatuadora:** `tatuadora@nankora.test`, painel em http://localhost:4200/painel e página pública em http://ana.localhost:4200.
+
+**Clientes**, cada um numa situação (pedidos em http://localhost:4200/meus-pedidos):
+
+| Login | O que ver |
+|---|---|
+| `julia@nankora.test` | vários pedidos: pergunta do estúdio para responder, horário para marcar, sessão confirmada (remarcar ou cancelar) e concluída (cuidados) |
+| `diego@nankora.test` | orçamento aprovado: marcar o horário com o comprovante, ou desistir |
+| `rafael@nankora.test` | comprovante em análise (a tatuadora confirma ou recusa) |
+| `tiago@nankora.test` | comprovante recusado: reenviar em até 24 horas |
+| `helena@nankora.test` | o estúdio propôs outro horário: aceitar ou manter |
+| `bianca@nankora.test` | projeto de 3 sessões: uma feita, uma marcada, uma por marcar |
+| `marcos@nankora.test`, `paula@nankora.test` | pedido esperando resposta (o da Paula está para vencer) |
+| `carla@nankora.test` | pergunta já respondida, com foto |
+| `lucas@nankora.test` | várias sessões concluídas |
+| `hoje@nankora.test` | sessão de hoje às 9h (a tatuadora conclui ou marca "não veio") |
+| `sofia@nankora.test` | não compareceu |
+| `andre@nankora.test` | o cliente cancelou a sessão: o orçamento volta a aprovado, para marcar de novo |
+| `otavio@nankora.test` | o estúdio cancelou a sessão: o orçamento volta a aprovado, para marcar de novo |
+| `priscila@nankora.test` | pedido recusado |
+| `nina@nankora.test` | cliente desistiu do orçamento |
+| `vencido@nankora.test` | aprovado e não marcado a tempo |
+| `expirado@nankora.test` | pedido que o estúdio não respondeu |
+
+No painel há também calendário com bloqueios, faturamento, taxa paga ao estúdio (com cobranças atrasadas e uma paga), flashes, galeria, editor da página, preços, configurações e uma conversa do assistente. Os e-mails ficam em http://localhost:8025.
+
+### Admin
+
+http://localhost:4200/admin, usuário `admin`, com a senha `DEV_USER_PASSWORD` do seu `.env` e o código de 6 dígitos gerado por:
+
+```powershell
+node demo/seed.mjs --codigo-admin
+```
+
+No piloto há um pedido pendente (`quer-entrar@nankora.test`) e um acesso revogado. Para ver o formulário de liberação de um estúdio novo, aprove o pendente, cadastre-se com esse e-mail, confirme pelo Mailpit e clique em "Criar meu estúdio" no painel.
+
 ## Rotas
 
 Qualquer pessoa pode se cadastrar em http://localhost:4200/register: o e-mail de confirmação chega no Mailpit. Quem tatua cria o estúdio no painel, em "Criar meu estúdio". Para o login com Google, preencha `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `GOOGLE_LOGIN_ENABLED=true` no `.env` e recrie o Keycloak.
