@@ -52,7 +52,7 @@ Sessão própria, do realm `nankora-admin`, com segundo fator. A sessão do site
 | `GET /bff/admin/user` | `{ name, email, logoutUrl, accountUrl }` ou `401` |
 | `GET <logoutUrl>` | Sai |
 | `POST /v1/admin/session` | Registra a entrada na auditoria, uma vez por login |
-| `GET /v1/admin/overview` | `{ studios: { online, draft, suspended, revoked }, pilotPending, deadLetters, at }`; `deadLetters` é `[{ name, messages }]`, a fila morta de cada serviço (`messages` nulo se ele não responder) |
+| `GET /v1/admin/overview` | `{ studios: { online, draft, suspended, revoked }, pilotPending, deadLetters, at }`; `deadLetters` é `[{ name, messages, oldest, reason }]`, a fila morta de cada serviço: quantas são, quando a mais antiga foi enviada e o tipo do erro mais frequente, nunca a mensagem dele (`messages` nulo se o serviço não responder) |
 | `GET /v1/admin/studios?status=&q=&page=` | 20 por página: `{ items: [{ id, name, owner, slug, status, since }], counts, page, hasNext, total }` |
 | `GET /v1/admin/studios/names` | `[{ id, name }]`, para o filtro da auditoria |
 | `GET /v1/admin/studios/{id}` | `{ id, name, owner, email, slug, city, status, publishedAt, blockedAt, timeline }` |

@@ -210,6 +210,11 @@ public class AdminTests(BookingApp app) : IClassFixture<BookingApp>
         await store.Inbox.MoveToDeadLetterStorageAsync(envelope, new InvalidOperationException("falhou"));
         Assert.True(await QueueAsync("Booking") >= 1);
 
+        var booking = (await app.Admin().GetFromJsonAsync<SystemStatus>("/v1/admin/system", Ct))!
+            .DeadLetters.Single(q => q.Name == "Booking");
+        Assert.NotNull(booking.Oldest);
+        Assert.Equal(typeof(InvalidOperationException).FullName, booking.Reason);
+
         var replayed = await app.Admin().PostAsync("/v1/admin/system/dead-letters/Booking/replay", null, Ct);
 
         Assert.True((await replayed.Content.ReadFromJsonAsync<DeadLetterCount>(Ct))!.Messages >= 1);
