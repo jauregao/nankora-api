@@ -6,6 +6,7 @@ using Nankora.ServiceDefaults;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Yarp.ReverseProxy.Transforms;
 
@@ -23,7 +24,10 @@ authentication
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;
         options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        // A sessão acompanha a do Keycloak, renovando o token; este é o teto (o mesmo padrão do SSO, 10 h).
+        options.ExpireTimeSpan = TimeSpan.FromHours(10);
         options.SlidingExpiration = false;
+        options.Events.OnValidatePrincipal = SessionRenewal.RenewAsync;
         // API responde 401/403 em vez de redirecionar para uma página de login.
         options.Events.OnRedirectToLogin = context => Respond(context.Response, StatusCodes.Status401Unauthorized);
         options.Events.OnRedirectToAccessDenied = context => Respond(context.Response, StatusCodes.Status403Forbidden);
@@ -39,8 +43,6 @@ authentication
         options.SaveTokens = true;
         options.MapInboundClaims = false;
         options.TokenValidationParameters.NameClaimType = "preferred_username";
-        // A sessão dura o mesmo que o token. Renovação com refresh token ainda não existe.
-        options.UseTokenLifetime = true;
         options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
         options.CorrelationCookie.SameSite = SameSiteMode.Lax;
         options.CorrelationCookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
@@ -62,6 +64,16 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpClient(AdminSecurity.HttpClientName);
 builder.Services.AddAuthorizationBuilder().AddPolicy(AdminSession.Policy, policy => policy
     .AddAuthenticationSchemes(AdminSession.Cookie).RequireAuthenticatedUser());
+
+// O IP do visitante vem em X-Forwarded-For, mas só de um proxy conhecido (o da frente e o servidor da página).
+// A própria máquina já é conhecida; em produção, as redes deles vão na configuração, separadas por vírgula.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
+    foreach (var network in (config["ForwardedHeaders:KnownNetworks"] ?? "")
+                 .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+});
 
 // Limite por IP nas rotas públicas, em memória (ADR 0012).
 builder.Services.AddRateLimiter(options =>
@@ -109,6 +121,7 @@ builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
 app.UseAuthentication();
 
 // CSRF: um site de outra origem não consegue enviar este cabeçalho sem permissão de CORS, que não damos.

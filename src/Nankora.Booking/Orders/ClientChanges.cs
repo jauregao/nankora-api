@@ -54,9 +54,11 @@ public static partial class SessionEndpoints
         return await ViewAsync(db, order, tenantId, ct);
     }
 
-    private static async Task<IResult> ClientCancelAsync(Guid orderId, ClaimsPrincipal user,
+    private static async Task<IResult> ClientCancelAsync(Guid orderId, SessionRef request, ClaimsPrincipal user,
         IDbContextOutbox<BookingDbContext> outbox, TimeProvider clock, CancellationToken ct)
     {
+        if (request.SessionId is not { } sessionId)
+            return NoSessionGiven();
         var db = outbox.DbContext;
         if (await OrderEndpoints.OwnedAsync(db, user, orderId, ct) is not { } tenantId)
             return Results.NotFound();
@@ -65,14 +67,14 @@ public static partial class SessionEndpoints
         await using var transaction = await db.BeginTenantTransactionAsync(tenantId, ct);
         // A reserva antes do pedido, como na expiração e na conferência.
         var booking = await db.Bookings.FromSql($"""
-            SELECT * FROM bookings WHERE order_id = {orderId} AND status IN ('EmAnalise', 'Recusada', 'Confirmada')
-                AND starts_at > {now} ORDER BY starts_at LIMIT 1 FOR UPDATE
+            SELECT * FROM bookings WHERE id = {sessionId} AND order_id = {orderId}
+                AND status IN ('EmAnalise', 'Recusada', 'Confirmada') AND starts_at > {now} FOR UPDATE
             """).SingleOrDefaultAsync(ct);
         var order = await OrderEndpoints.LockAsync(db, orderId, ct);
         if (order is null)
             return Results.NotFound();
         if (booking is null)
-            return Conflict("Não há sessão marcada para cancelar.");
+            return Conflict("Esta sessão já foi cancelada ou não pode mais ser cancelada.");
 
         booking.Status = BookingStatus.Canceled;
         booking.RejectionNote = CanceledByClient;
@@ -84,17 +86,19 @@ public static partial class SessionEndpoints
         return await ViewAsync(db, order, tenantId, ct);
     }
 
-    private static async Task<IResult> MoveSlotsAsync(Guid orderId, ClaimsPrincipal user, BookingDbContext db,
-        TimeProvider clock, CancellationToken ct)
+    private static async Task<IResult> MoveSlotsAsync(Guid orderId, Guid? sessionId, ClaimsPrincipal user,
+        BookingDbContext db, TimeProvider clock, CancellationToken ct)
     {
+        if (sessionId is null)
+            return NoSessionGiven();
         if (await OrderEndpoints.OwnedAsync(db, user, orderId, ct) is not { } tenantId)
             return Results.NotFound();
 
         var now = clock.GetUtcNow();
         await using var transaction = await db.BeginTenantTransactionAsync(tenantId, ct);
         var booking = await db.Bookings.AsNoTracking()
-            .Where(b => b.OrderId == orderId && b.Status == BookingStatus.Confirmed && b.StartsAt > now)
-            .OrderBy(b => b.StartsAt).FirstOrDefaultAsync(ct);
+            .Where(b => b.Id == sessionId && b.OrderId == orderId && b.Status == BookingStatus.Confirmed && b.StartsAt > now)
+            .SingleOrDefaultAsync(ct);
         if (booking is null || booking.StartsAt - now < ClientMoveNotice)
             return TooLateToMove();
         var tenant = await db.Tenants.AsNoTracking().SingleAsync(t => t.Id == tenantId, ct);
@@ -109,11 +113,13 @@ public static partial class SessionEndpoints
         return Results.Ok(new Availability(minutes, tenant.TimeZone, new DepositInfo(booking.Deposit ?? 0, "", "", ""), days));
     }
 
-    private static async Task<IResult> MoveAsync(Guid orderId, SessionStart request, ClaimsPrincipal user,
+    private static async Task<IResult> MoveAsync(Guid orderId, MoveRequest request, ClaimsPrincipal user,
         IDbContextOutbox<BookingDbContext> outbox, TimeProvider clock, CancellationToken ct)
     {
         if (Parse(request.StartsAt) is not { } startsAt)
             return Invalid("startsAt", "Escolha um dos horários livres.");
+        if (request.SessionId is not { } sessionId)
+            return NoSessionGiven();
         var db = outbox.DbContext;
         if (await OrderEndpoints.OwnedAsync(db, user, orderId, ct) is not { } tenantId)
             return Results.NotFound();
@@ -121,8 +127,8 @@ public static partial class SessionEndpoints
         var now = clock.GetUtcNow();
         await using var transaction = await db.BeginTenantTransactionAsync(tenantId, ct);
         var booking = await db.Bookings.FromSql($"""
-            SELECT * FROM bookings WHERE order_id = {orderId} AND status = 'Confirmada' AND starts_at > {now}
-                ORDER BY starts_at LIMIT 1 FOR UPDATE
+            SELECT * FROM bookings WHERE id = {sessionId} AND order_id = {orderId} AND status = 'Confirmada'
+                AND starts_at > {now} FOR UPDATE
             """).SingleOrDefaultAsync(ct);
         var order = await OrderEndpoints.LockAsync(db, orderId, ct);
         if (order is null)
@@ -156,6 +162,8 @@ public static partial class SessionEndpoints
         }
         return await ViewAsync(db, order, tenantId, ct);
     }
+
+    private static IResult NoSessionGiven() => Invalid("sessionId", "Diga qual é a sessão.");
 
     private static IResult TooLateToMove() =>
         Conflict("A remarcação vale até 48 horas antes. Fale com o estúdio.");

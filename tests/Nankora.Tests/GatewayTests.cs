@@ -1,7 +1,17 @@
-﻿using System.Net;
-using Nankora.Gateway;
+﻿using System.Globalization;
+using System.Net;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Nankora.Gateway;
 
 namespace Nankora.Tests;
 
@@ -43,6 +53,116 @@ public class GatewayTests
         var response = await gateway.CreateClient().PostAsync("/v1/admin/pilot/approve", null, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task O_limite_e_por_visitante_atras_de_um_proxy_conhecido()
+    {
+        await using var gateway = FromAddress();
+        var client = gateway.CreateClient();
+
+        for (var call = 0; call < 30; call++)
+            Assert.NotEqual(HttpStatusCode.TooManyRequests, await Public(client, "127.0.0.1", "203.0.113.1"));
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, await Public(client, "127.0.0.1", "203.0.113.1"));
+        Assert.NotEqual(HttpStatusCode.TooManyRequests, await Public(client, "127.0.0.1", "203.0.113.2"));
+    }
+
+    [Fact]
+    public async Task Quem_nao_e_proxy_nao_escolhe_o_proprio_IP()
+    {
+        await using var gateway = FromAddress();
+        var client = gateway.CreateClient();
+
+        for (var call = 0; call < 30; call++)
+            await Public(client, "198.51.100.7", $"203.0.113.{call}");
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, await Public(client, "198.51.100.7", "203.0.113.200"));
+    }
+
+    [Theory]
+    [InlineData(3600, HttpStatusCode.OK, HttpStatusCode.OK, 0)]
+    [InlineData(10, HttpStatusCode.OK, HttpStatusCode.OK, 1)]
+    [InlineData(-600, HttpStatusCode.OK, HttpStatusCode.OK, 1)]
+    [InlineData(-600, HttpStatusCode.BadRequest, HttpStatusCode.Unauthorized, 1)]
+    [InlineData(-600, HttpStatusCode.ServiceUnavailable, HttpStatusCode.OK, 1)]
+    public async Task O_token_perto_do_fim_e_renovado(int secondsLeft, HttpStatusCode keycloak,
+        HttpStatusCode expected, int calls)
+    {
+        var token = new TokenEndpoint(keycloak);
+        await using var gateway = Gateway().WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.PostConfigure<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme, options =>
+            {
+                options.ConfigurationManager = new Microsoft.IdentityModel.Protocols.StaticConfigurationManager<
+                    OpenIdConnectConfiguration>(new() { TokenEndpoint = "https://keycloak.invalid/token" });
+                options.Backchannel = new HttpClient(token);
+            })));
+        var client = gateway.CreateClient();
+        var cookies = gateway.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+            .Get(CookieAuthenticationDefaults.AuthenticationScheme);
+        var properties = new AuthenticationProperties
+        {
+            IssuedUtc = DateTimeOffset.UtcNow, ExpiresUtc = DateTimeOffset.UtcNow.AddHours(5)
+        };
+        properties.StoreTokens(
+        [
+            new() { Name = "access_token", Value = "antigo" },
+            new() { Name = "refresh_token", Value = "renovavel" },
+            new() { Name = "expires_at", Value = DateTimeOffset.UtcNow.AddSeconds(secondsLeft).ToString("o", CultureInfo.InvariantCulture) }
+        ]);
+        var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim("preferred_username", "ana")], "teste",
+            "preferred_username", "roles"));
+        var ticket = new AuthenticationTicket(user, properties, CookieAuthenticationDefaults.AuthenticationScheme);
+        var request = new HttpRequestMessage(HttpMethod.Get, "/bff/user");
+        request.Headers.Add("Cookie", $"nankora.session={cookies.TicketDataFormat.Protect(ticket)}");
+
+        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, response.StatusCode);
+        Assert.Equal(calls, token.Calls);
+        // Cookie novo só quando renovou; apagado quando o Keycloak encerrou a sessão.
+        var renewed = calls == 1 && keycloak != HttpStatusCode.ServiceUnavailable;
+        Assert.Equal(renewed, response.Headers.Contains("Set-Cookie"));
+    }
+
+    private sealed class TokenEndpoint(HttpStatusCode status) : HttpMessageHandler
+    {
+        public int Calls { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Calls++;
+            return Task.FromResult(new HttpResponseMessage(status)
+            {
+                Content = new StringContent("""{"access_token":"novo","refresh_token":"outro","expires_in":900}""")
+            });
+        }
+    }
+
+    private static async Task<HttpStatusCode> Public(HttpClient client, string connection, string forwardedFor)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, "/v1/public/ana");
+        request.Headers.Add("Test-Connection", connection);
+        request.Headers.Add("X-Forwarded-For", forwardedFor);
+        return (await client.SendAsync(request, TestContext.Current.CancellationToken)).StatusCode;
+    }
+
+    /// <summary>O servidor de teste não tem IP de conexão: cada chamada diz de onde veio.</summary>
+    private static WebApplicationFactory<GatewayMarker> FromAddress() =>
+        Gateway().WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton<IStartupFilter, ConnectionAddress>()));
+
+    private sealed class ConnectionAddress : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use(async (context, proceed) =>
+            {
+                context.Connection.RemoteIpAddress = IPAddress.Parse(context.Request.Headers["Test-Connection"].ToString());
+                await proceed();
+            });
+            next(app);
+        };
     }
 
     private static WebApplicationFactory<GatewayMarker> Gateway() =>
