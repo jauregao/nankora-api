@@ -1,6 +1,6 @@
 # 0036. Histórico do chat no servidor e teto por conta
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-12-30
 
 ## Contexto
@@ -19,3 +19,5 @@ O navegador mandava o histórico inteiro (ADR 0021): dava para inventar falas do
 - Se o modelo falhar, a pergunta daquela vez não fica no histórico.
 - A contagem por conta guarda o identificador dela só até o dia virar.
 - Apagar a conta ainda não apaga as conversas.
+
+Substitui, do 0021, o histórico mandado pelo navegador.

@@ -1,6 +1,6 @@
 # 0035. Prazo de conferência do comprovante
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-12-30
 
 ## Contexto
