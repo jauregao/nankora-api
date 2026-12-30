@@ -22,7 +22,7 @@ public record OrderToAnswer(Guid OrderId, string ClientName, string Title, strin
 public record WeekSummary(int Total, int Confirmed, int AwaitingDeposit, decimal Expected);
 
 public record HomeView(string Slug, string StudioName, DateTimeOffset Now, IReadOnlyList<ProofToReview> Proofs,
-    IReadOnlyList<OrderToAnswer> Orders, IReadOnlyList<SessionView> Today, WeekSummary Week, HomeFee? Fee = null);
+    IReadOnlyList<OrderToAnswer> Orders, IReadOnlyList<SessionView> Today, WeekSummary Week, bool OpenOrders, HomeFee? Fee = null);
 
 /// <summary>O Início e o calendário do painel.</summary>
 public static class PanelEndpoints
@@ -85,6 +85,10 @@ public static class PanelEndpoints
             .Select(s => new FeeSession(DateOnly.FromDateTime(s.StartsAt.DateTime), prices.GetValueOrDefault(s.OrderId)))
             .ToList();
         var fee = await FeeLedger.HomeAsync(db, zone, today, expected, ct);
+        // Pedido em andamento em qualquer semana: o Início só convida a divulgar o link quando não há nenhum.
+        var open = await db.Orders.AnyAsync(o => o.Status == OrderStatus.Sent || o.Status == OrderStatus.InfoRequested
+            || o.Status == OrderStatus.Approved || o.Status == OrderStatus.Reviewing
+            || o.Status == OrderStatus.ProofRejected || o.Status == OrderStatus.Confirmed, ct);
         await transaction.CommitAsync(ct);
 
         return Results.Ok(new HomeView(tenant.Slug, tenant.DisplayName, now,
@@ -95,7 +99,7 @@ public static class PanelEndpoints
             [.. week.Where(s => DateOnly.FromDateTime(s.StartsAt.DateTime) == today)],
             new WeekSummary(week.Count, week.Count(s => s.Status is BookingStatus.Confirmed or BookingStatus.Done),
                 week.Count(s => s.Status is BookingStatus.Reviewing or BookingStatus.Rejected),
-                Math.Round(expected.Sum(s => s.Value), 2)), fee));
+                Math.Round(expected.Sum(s => s.Value), 2)), open, fee));
     }
 
     private static async Task<List<SessionView>> SessionsAsync(BookingDbContext db, TimeZoneInfo zone, DateTimeOffset from,

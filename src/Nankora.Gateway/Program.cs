@@ -204,7 +204,8 @@ app.MapGet("/bff/password", (string? returnUrl) =>
 
 app.MapGet("/bff/user", (ClaimsPrincipal user) => Results.Ok(new
 {
-    name = user.Identity!.Name,
+    // O nome de quem se cadastrou; o preferred_username dessas contas é o e-mail.
+    name = user.FindFirstValue("name") ?? user.Identity!.Name,
     email = user.FindFirstValue("email"),
     roles = user.FindAll("roles").Select(r => r.Value),
     logoutUrl = $"/bff/logout?sid={user.FindFirstValue("sid")}"

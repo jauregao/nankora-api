@@ -256,6 +256,7 @@ public class PanelTests(BookingApp app) : IClassFixture<BookingApp>
         var home = (await Studio.GetFromJsonAsync<HomeView>("/v1/studio/home", Ct))!;
         Assert.Contains(home.Proofs, p => p.OrderId == waiting.Id && p.Deposit == 180m);
         Assert.Contains(home.Orders, o => o.OrderId == sent.Id && o.Title == "Flash de cobra");
+        Assert.True(home.OpenOrders);
 
         await app.Sql($"UPDATE orders SET updated_at = now() - interval '4 days' WHERE id = '{sent.Id}' RETURNING id");
         await app.Services.GetRequiredService<ExpirationService>().ExpireDueAsync(Ct);
