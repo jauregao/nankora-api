@@ -28,6 +28,12 @@ Cada período que termina vira uma linha em `studio_fee_charges`, com o lugar, o
 
 Desligar para os lembretes e o Início e guarda o histórico. Religar não cobra o intervalo.
 
+### Valor digitado pelo tatuador
+
+A taxa é organização do tatuador: o sistema só aplica o que foi configurado e não decide nada por conta própria. O tatuador pode digitar outro valor em qualquer cobrança, paga ou não, e o valor digitado substitui o calculado. No resumo do mês, a cobrança com valor digitado ou paga conta inteira no mês em que o período termina. Quando uma sessão é marcada como realizada num período já pago, o sistema só avisa; nada é somado.
+
+Decidido em 29/12/2026.
+
 ### Lembrete
 
 Opcional. A tarefa publica `StudioFeeReminderDue` N dias antes (de 0 a 7) e no dia do vencimento, a partir das 9h do estúdio, uma vez cada; depois do vencimento, nada. O Notification consulta a cobrança antes de enviar e desiste se ela já foi paga ou a taxa desligada. O evento leva só ids ([0014](0014-dados-pessoais-fora-dos-eventos.md)).
@@ -42,7 +48,7 @@ Não há dado de cliente. A exportação do estúdio leva `studioFee` e `studioF
 
 ## Consequências
 
-- Uma sessão concluída depois de o período já ter sido pago não entra em outra cobrança.
+- Uma sessão concluída depois de o período já ter sido pago não entra em outra cobrança: o sistema avisa, e o tatuador decide se muda o valor.
 - Trocar o ciclo no meio de um período vale para o que ainda não foi fechado; passar de semana para mês fixo cobra o valor cheio do mês em andamento.
 - A conta do mês em "Fica com você" não considera dias corrigidos no pagamento.
 

@@ -245,6 +245,9 @@ public class ShowcaseItem
     public string? Status { get; set; }
     public required string ContentType { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    /// <summary>Só na galeria: quando o tatuador declarou a autorização de uso, e o texto que aceitou.</summary>
+    public DateTimeOffset? AuthorizedAt { get; set; }
+    public string? Authorization { get; set; }
 }
 
 /// <summary>A montagem da página pública: o rascunho e o que está no ar.</summary>
@@ -519,6 +522,8 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
             item.Property(i => i.Status).HasColumnName("status").HasMaxLength(12);
             item.Property(i => i.ContentType).HasColumnName("content_type").HasMaxLength(20);
             item.Property(i => i.CreatedAt).HasColumnName("created_at");
+            item.Property(i => i.AuthorizedAt).HasColumnName("authorized_at");
+            item.Property(i => i.Authorization).HasColumnName("authorization_text").HasMaxLength(200);
             item.HasOne<Tenant>().WithMany().HasForeignKey(i => i.TenantId);
             item.HasIndex(i => new { i.TenantId, i.Kind, i.CreatedAt });
         });

@@ -39,6 +39,10 @@ public class StudioFeeCharge
     public decimal? PaidAmount { get; set; }
     /// <summary>No modelo por dia, quantos dias foram pagos, se o tatuador corrigiu a conta.</summary>
     public int? PaidDays { get; set; }
+    /// <summary>O valor digitado pelo tatuador; substitui o calculado.</summary>
+    public decimal? CustomAmount { get; set; }
+    /// <summary>Quantas sessões o período tinha no pagamento: as que entrarem depois só são avisadas.</summary>
+    public int? PaidSessions { get; set; }
     public string? Note { get; set; }
     public DateTimeOffset? RemindedBeforeAt { get; set; }
     public DateTimeOffset? RemindedDueAt { get; set; }
@@ -80,6 +84,8 @@ public static class StudioFeeModel
             charge.Property(c => c.PaidOn).HasColumnName("paid_on");
             charge.Property(c => c.PaidAmount).HasColumnName("paid_amount").HasPrecision(12, 2);
             charge.Property(c => c.PaidDays).HasColumnName("paid_days");
+            charge.Property(c => c.CustomAmount).HasColumnName("custom_amount").HasPrecision(12, 2);
+            charge.Property(c => c.PaidSessions).HasColumnName("paid_sessions");
             charge.Property(c => c.Note).HasColumnName("note").HasMaxLength(200);
             charge.Property(c => c.RemindedBeforeAt).HasColumnName("reminded_before_at");
             charge.Property(c => c.RemindedDueAt).HasColumnName("reminded_due_at");

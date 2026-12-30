@@ -56,6 +56,10 @@ public class ShowcaseTests(BookingApp app) : IClassFixture<BookingApp>
             .EnsureSuccessStatusCode();
 
         var shown = (await visitor.GetFromJsonAsync<Showcase>($"/v1/public/{slug}/showcase", Ct))!;
+        // A declaração de uso de imagem fica gravada com a foto da galeria.
+        Assert.Equal("A pessoa tatuada autorizou o uso destas fotos.", await app.Sql(
+            $"SELECT authorization_text FROM showcase_items WHERE id = '{shown.Gallery.Single().Id}' AND authorized_at IS NOT NULL",
+            (Guid)(await app.Sql($"SELECT id FROM tenants WHERE slug = '{slug}'"))!));
         Assert.Equal(("Andorinha", 250m, "Disponivel"),
             (shown.Flashes.Single().Name, shown.Flashes.Single().Price, shown.Flashes.Single().Status));
         var bytes = await visitor.GetByteArrayAsync($"/v1/public/{slug}/showcase/{flash.Id}/photo", Ct);

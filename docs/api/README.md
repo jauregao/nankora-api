@@ -200,7 +200,7 @@ Só o dono do pedido; os três `POST` devolvem o pedido atualizado e avisam o ta
 | Rota | O que faz |
 |---|---|
 | `GET /v1/studio/showcase` | `{ flashes, gallery }` do estúdio |
-| `POST /v1/studio/showcase` | `multipart/form-data`: `kind` (`flash` ou `gallery`) e `photo`. Flash: `name`, `price`, `sizeCm`, `status` (`Disponivel`, `Reservado`, `Vendido`). Galeria: `authorized=true` |
+| `POST /v1/studio/showcase` | `multipart/form-data`: `kind` (`flash` ou `gallery`) e `photo`. Flash: `name`, `price`, `sizeCm`, `status` (`Disponivel`, `Reservado`, `Vendido`). Galeria: `authorized=true`; a data e o texto da declaração ficam gravados com a foto |
 | `PUT /v1/studio/showcase/{id}` | Muda um flash; a foto é opcional |
 | `DELETE /v1/studio/showcase/{id}` | Remove o item e a imagem |
 | `GET /v1/studio/showcase/{id}/photo` | A imagem, para o dono |
@@ -240,7 +240,8 @@ Do tatuador, só do próprio estúdio. O cliente não vê, e nada é pago ou cob
 |---|---|
 | `GET /v1/studio/fee` | `{ enabled, place, model, value, cycle, dueDay, reminder, reminderDays }`. Quem nunca configurou recebe os campos nulos |
 | `PUT /v1/studio/fee` | Grava o mesmo corpo. `model`: `day`, `month` ou `percent`; `cycle`: `week`, `fortnight` ou `month` (com `model` `month`, sempre `month`); `dueDay`: 0 (domingo) a 6 na semana e na quinzena, 1 a 31 no mês; `reminderDays`: 0 a 7. Com `enabled: false`, só desliga |
-| `GET /v1/studio/fee/statement` | `{ fee, today, due, month: { from, realized, fee, keep }, charges }`. `month` é nulo com a taxa desligada |
+| `GET /v1/studio/fee/statement` | `{ fee, today, due, month: { from, realized, fee, keep }, charges }`. `month` é nulo com a taxa desligada. Cada cobrança traz `custom` (valor digitado) e `lateSessions` (sessões que entraram depois do pagamento) |
+| `PUT /v1/studio/fee/charges/{chargeId}/amount` | `{ "amount": 150 }` substitui o valor calculado, em conta aberta ou paga. `amount` nulo volta ao cálculo (só em aberto) |
 | `POST /v1/studio/fee/charges/{id}/pay` | `{ paidOn?, amount?, note?, days? }`; `days` só no modelo por dia. `204`; `409` se já paga |
 | `DELETE /v1/studio/fee/charges/{id}/pay` | Desfaz |
 

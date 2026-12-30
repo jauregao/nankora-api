@@ -86,6 +86,18 @@ test.describe('Taxa do estúdio: caminho feliz', () => {
     await expect(page.getByText(/pago em/)).toBeVisible();
     await page.getByRole('button', { name: 'Desfazer' }).click();
     await expect(page.getByRole('button', { name: 'Marcar como pago' }).first()).toBeVisible();
+
+    // O valor digitado substitui o calculado, e dá para voltar.
+    await page.getByRole('button', { name: 'Mudar valor' }).first().click();
+    await page.getByRole('dialog').getByLabel('Valor (R$)').fill('99,90');
+    await shot('mudar valor');
+    await page.getByRole('dialog').getByRole('button', { name: 'Salvar valor' }).click();
+    await expect(page.getByText(/valor digitado por você/)).toBeVisible();
+    await expect(page.getByRole('listitem').getByText('R$ 99,90')).toBeVisible();
+    await shot('valor digitado');
+    await page.getByRole('button', { name: 'Mudar valor' }).first().click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Voltar ao valor calculado' }).click();
+    await expect(page.getByText(/valor digitado por você/)).toHaveCount(0);
     await page.setViewportSize({ width: 390, height: 844 });
     await shot('acertos no celular');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
