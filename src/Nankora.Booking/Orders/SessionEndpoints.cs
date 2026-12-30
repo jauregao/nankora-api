@@ -128,6 +128,9 @@ public static partial class SessionEndpoints
                 return Conflict("Esse horário já passou. Peça outro ao estúdio.");
             await Sessions.LockAgendaAsync(db, tenantId, ct);
             var rest = booking.BlockedUntil - booking.EndsAt;
+            var (from, to) = (booking.ProposedStartsAt!.Value, booking.ProposedEndsAt!.Value);
+            if (await db.AgendaBlocks.AnyAsync(b => b.StartsAt < to && from < b.EndsAt, ct))
+                return Conflict("O estúdio bloqueou esse horário. Fique com o atual ou peça outro.");
             var duration = booking.EndsAt - booking.StartsAt;
             booking.StartsAt = booking.ProposedStartsAt!.Value;
             booking.EndsAt = booking.StartsAt + duration;
@@ -282,6 +285,10 @@ public static partial class SessionEndpoints
         if (await db.Bookings.AnyAsync(b => b.Status != BookingStatus.Expired && b.Status != BookingStatus.Canceled
                 && b.StartsAt < end && start < b.EndsAt, ct))
             return Conflict("Há sessões nesse período. Remarque ou cancele antes de bloquear.");
+        // Horário proposto e ainda sem resposta também está ocupado.
+        if (await db.Bookings.AnyAsync(b => b.Status == BookingStatus.Confirmed && b.ProposedStartsAt < end
+                && start < b.ProposedEndsAt, ct))
+            return Conflict("Há um horário proposto nesse período, esperando o cliente. Espere a resposta ou cancele a sessão.");
 
         var block = new AgendaBlock { Id = Guid.CreateVersion7(), TenantId = tenantId, StartsAt = start, EndsAt = end, Note = note };
         db.AgendaBlocks.Add(block);

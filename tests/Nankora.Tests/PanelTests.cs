@@ -192,6 +192,20 @@ public class PanelTests(BookingApp app) : IClassFixture<BookingApp>
         var someone = app.Customer();
         Assert.DoesNotContain(free[0], await Free(someone, (await app.ApprovedOrder(someone)).Id));
 
+        // Nem o bloqueio de agenda passa por cima do que está proposto.
+        var blocked = free[0].ToString("yyyy-MM-dd");
+        Assert.Equal(HttpStatusCode.Conflict, (await Studio.PostAsJsonAsync("/v1/studio/blocks",
+            new BlockRequest(blocked, blocked, null, null, null), Ct)).StatusCode);
+        // E um bloqueio que já estivesse lá impede o aceite.
+        await app.Sql($"""
+            INSERT INTO agenda_blocks (id, tenant_id, starts_at, ends_at)
+            SELECT gen_random_uuid(), tenant_id, proposed_starts_at, proposed_ends_at FROM bookings WHERE id = '{session.Id}'
+            RETURNING id
+            """);
+        Assert.Equal(HttpStatusCode.Conflict, (await customer.PostAsJsonAsync($"/v1/orders/{order.Id}/reschedule",
+            new RescheduleAnswer(true, session.Id), Ct)).StatusCode);
+        await app.Sql("DELETE FROM agenda_blocks WHERE note IS NULL RETURNING id");
+
         var declined = await (await customer.PostAsJsonAsync($"/v1/orders/{order.Id}/reschedule", new RescheduleAnswer(false, session.Id), Ct)).OrderOf();
         Assert.Equal((session.StartsAt, null), (declined.Booking!.StartsAt, declined.Booking.ProposedStartsAt));
 

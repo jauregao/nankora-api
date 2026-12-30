@@ -10,7 +10,7 @@ namespace Nankora.Booking.Expiration;
 
 /// <summary>
 /// Tarefas com prazo: libera o horário de quem não enviou o comprovante e lembra o tatuador de quem enviou e
-/// ainda espera resposta (ADR 0015).
+/// ainda espera resposta (ADR 0015 e 0035).
 /// </summary>
 public class ExpirationService(
     IServiceScopeFactory scopes,
@@ -36,8 +36,8 @@ public class ExpirationService(
         }
     }
 
-    /// <summary>Depois disso, o tatuador já foi avisado o bastante.</summary>
-    public const int MaxReminders = 3;
+    /// <summary>Lembretes no começo; vencido o prazo de conferência, passam a ser diários (ADR 0035).</summary>
+    public const int EarlyReminders = 3;
 
     public async Task ExpireDueAsync(CancellationToken ct)
     {
@@ -100,12 +100,17 @@ public class ExpirationService(
         var db = outbox.DbContext;
         var now = clock.GetUtcNow();
         var every = configuration.GetValue("Bookings:ReminderInterval", TimeSpan.FromHours(4));
+        var window = configuration.GetValue("Bookings:ReviewWindow", TimeSpan.FromHours(72));
+        var day = TimeSpan.FromDays(1);
 
         await using var transaction = await db.BeginTenantTransactionAsync(tenantId, ct);
-        // O próximo lembrete vence em (enviados + 1) intervalos depois do envio do comprovante.
+        // Os primeiros vencem em (enviados + 1) intervalos depois do envio do comprovante. Os diários começam no
+        // fim do prazo, ou um dia antes da sessão. O horário nunca é liberado aqui: quem decide é o tatuador.
         var waiting = await db.Bookings.FromSql($"""
-            SELECT * FROM bookings WHERE status = 'EmAnalise' AND reminders_sent < {MaxReminders}
-              AND proof_submitted_at + (reminders_sent + 1) * {every} <= {now}
+            SELECT * FROM bookings WHERE status = 'EmAnalise' AND starts_at > {now} AND (
+                (reminders_sent < {EarlyReminders} AND proof_submitted_at + (reminders_sent + 1) * {every} <= {now})
+                OR (reminders_sent >= {EarlyReminders} AND LEAST(proof_submitted_at + {window}, starts_at - {day})
+                    + (reminders_sent - {EarlyReminders}) * {day} <= {now}))
             ORDER BY proof_submitted_at LIMIT 100 FOR UPDATE SKIP LOCKED
             """).ToListAsync(ct);
         if (waiting.Count == 0)
@@ -113,7 +118,13 @@ public class ExpirationService(
 
         foreach (var booking in waiting)
         {
-            booking.RemindersSent++;
+            var late = booking.ProofSubmittedAt!.Value + window;
+            if (late > booking.StartsAt - day)
+                late = booking.StartsAt - day;
+            // Depois de um tempo parado, sai um lembrete diário só, e não todos os que ficaram para trás.
+            booking.RemindersSent = booking.RemindersSent < EarlyReminders
+                ? booking.RemindersSent + 1
+                : EarlyReminders + 1 + (int)((now - late) / day);
             await outbox.PublishAsync(
                 new ProofReviewReminderDue(Guid.CreateVersion7(), now, tenantId, booking.Id,
                     booking.ProofSubmittedAt!.Value, booking.RemindersSent),

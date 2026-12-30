@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -12,6 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Nankora.Gateway;
+using Yarp.ReverseProxy.Forwarder;
 
 namespace Nankora.Tests;
 
@@ -138,6 +141,43 @@ public class GatewayTests
         }
     }
 
+    [Fact]
+    public async Task Em_producao_o_cookie_e_seguro_e_o_proxy_diz_que_e_HTTPS()
+    {
+        await using var gateway = FromAddress().WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
+        var client = gateway.CreateClient(new() { BaseAddress = new Uri("http://nankora.example") });
+        var request = new HttpRequestMessage(HttpMethod.Get, "/health");
+        request.Headers.Add("Test-Connection", "127.0.0.1");
+        request.Headers.Add("X-Forwarded-Proto", "https");
+
+        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.True(response.Headers.Contains("Strict-Transport-Security"));
+        Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
+        Assert.Equal("DENY", Assert.Single(response.Headers.GetValues("X-Frame-Options")));
+        var cookies = gateway.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>();
+        Assert.Equal(CookieSecurePolicy.Always,
+            cookies.Get(CookieAuthenticationDefaults.AuthenticationScheme).Cookie.SecurePolicy);
+        Assert.Equal(CookieSecurePolicy.Always, cookies.Get(AdminSession.Cookie).Cookie.SecurePolicy);
+    }
+
+    [Fact]
+    public async Task Com_as_chaves_guardadas_outra_copia_le_o_mesmo_cookie()
+    {
+        var keys = Directory.CreateTempSubdirectory("nankora-chaves-");
+        WebApplicationFactory<GatewayMarker> Copy() =>
+            Gateway().WithWebHostBuilder(builder => builder.UseSetting("DataProtection:KeysPath", keys.FullName));
+        static IDataProtector Protector(WebApplicationFactory<GatewayMarker> gateway) =>
+            gateway.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector("teste");
+
+        await using var first = Copy();
+        var sealedValue = Protector(first).Protect("sessão");
+        await using var second = Copy();
+
+        Assert.Equal("sessão", Protector(second).Unprotect(sealedValue));
+        keys.Delete(recursive: true);
+    }
+
     private static async Task<HttpStatusCode> Public(HttpClient client, string connection, string forwardedFor)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, "/v1/public/ana");
@@ -149,7 +189,19 @@ public class GatewayTests
     /// <summary>O servidor de teste não tem IP de conexão: cada chamada diz de onde veio.</summary>
     private static WebApplicationFactory<GatewayMarker> FromAddress() =>
         Gateway().WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.AddSingleton<IStartupFilter, ConnectionAddress>()));
+        {
+            services.AddSingleton<IStartupFilter, ConnectionAddress>();
+            services.AddSingleton<IForwarderHttpClientFactory, FakeBooking>();
+        }));
+
+    /// <summary>Responde na hora: o que se mede é o limite, e uma conexão recusada demora segundos no Windows.</summary>
+    private sealed class FakeBooking : HttpMessageHandler, IForwarderHttpClientFactory
+    {
+        public HttpMessageInvoker CreateClient(ForwarderHttpClientContext context) => new(this, disposeHandler: false);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+    }
 
     private sealed class ConnectionAddress : IStartupFilter
     {

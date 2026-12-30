@@ -2,7 +2,7 @@
 
 Back-end da Nankora. O front-end fica no repositório [nankora-web](https://github.com/jauregao/nankora-web).
 
-> **Estado atual:** a fundação, o orçamento e o formulário de liberação estão prontos: o tatuador novo preenche o estúdio, para quando quiser, e a página só vai ao ar no envio. O cliente vê a página pública do tatuador, recebe a faixa de preço e manda um pedido com fotos pela própria conta; o tatuador aprova o valor, pergunta ou recusa (ADR 0024). No pedido aprovado, o cliente escolhe um dos horários livres e manda o comprovante do sinal no mesmo envio (ADR 0026). A agenda recusa horários sobrepostos e o reenvio com `Idempotency-Key` não duplica a reserva. O tatuador confirma ou recusa, e o cliente é avisado; recusado, ele pode mandar outro. Sem resposta, o tatuador recebe até 3 lembretes, um a cada 4 horas. O Booking publica os eventos pelo outbox e o Notification envia os e-mails. Orçamento, envio do comprovante, validação e preços têm tela no nankora-web. O assistente já indexa o que cada estúdio publicou e busca os trechos de um estúdio por vez; o cliente, com conta, conversa com ele em `/pedir/<slug>/chat`, e a conversa termina num resumo da ideia, que preenche o pedido. No painel, o tatuador vê o dia e o calendário, remarca, cancela, conclui, bloqueia horários, divide um projeto em várias sessões (ADR 0027). Cliente e tatuador baixam os próprios dados e podem apagá-los, e os prazos de guarda são aplicados uma vez por dia (ADR 0028). Quem paga taxa a um estúdio pode anotá-la (por dia, por mês ou porcentagem), ver o que está a pagar e receber um lembrete por e-mail; o Nankora só faz a conta (ADR 0030, proposto). Nas configurações, o tatuador escolhe quais e-mails recebe, inclusive um resumo da agenda de manhã, e pode desligar o chat (ADR 0031). O piloto do MVP 1 é por convite: só e-mail liberado pela administração cria estúdio (ADR 0023). A área admin tem login próprio com segundo fator, visão geral, tatuadores (suspender e reativar), sistema e auditoria (ADR 0033); a cobrança fica para o MVP 2 (ADR 0034). O diagrama abaixo é a arquitetura alvo.
+> **Estado atual:** a fundação, o orçamento e o formulário de liberação estão prontos: o tatuador novo preenche o estúdio, para quando quiser, e a página só vai ao ar no envio. O cliente vê a página pública do tatuador, recebe a faixa de preço e manda um pedido com fotos pela própria conta; o tatuador aprova o valor, pergunta ou recusa (ADR 0024). No pedido aprovado, o cliente escolhe um dos horários livres e manda o comprovante do sinal no mesmo envio (ADR 0026). A agenda recusa horários sobrepostos e o reenvio com `Idempotency-Key` não duplica a reserva. O tatuador confirma ou recusa, e o cliente é avisado; recusado, ele pode mandar outro. Sem resposta, o tatuador recebe 3 lembretes, um a cada 4 horas e, passadas 72 horas, um por dia até a sessão; o horário não é liberado sozinho (ADR 0035, proposto). O Booking publica os eventos pelo outbox e o Notification envia os e-mails. Orçamento, envio do comprovante, validação e preços têm tela no nankora-web. O assistente já indexa o que cada estúdio publicou e busca os trechos de um estúdio por vez; o cliente, com conta, conversa com ele em `/pedir/<slug>/chat`, e a conversa termina num resumo da ideia, que preenche o pedido. No painel, o tatuador vê o dia e o calendário, remarca, cancela, conclui, bloqueia horários, divide um projeto em várias sessões (ADR 0027). Cliente e tatuador baixam os próprios dados e podem apagá-los, e os prazos de guarda são aplicados uma vez por dia (ADR 0028). Quem paga taxa a um estúdio pode anotá-la (por dia, por mês ou porcentagem), ver o que está a pagar e receber um lembrete por e-mail; o Nankora só faz a conta (ADR 0030, proposto). Nas configurações, o tatuador escolhe quais e-mails recebe, inclusive um resumo da agenda de manhã, e pode desligar o chat (ADR 0031). O piloto do MVP 1 é por convite: só e-mail liberado pela administração cria estúdio (ADR 0023). A área admin tem login próprio com segundo fator, visão geral, tatuadores (suspender e reativar), sistema e auditoria (ADR 0033); a cobrança fica para o MVP 2 (ADR 0034). O diagrama abaixo é a arquitetura alvo.
 
 A página do tatuador (`<slug>.<domínio>`) é montada no servidor do nankora-web, para aparecer na busca e na prévia de link ([ADR 0032](docs/adr/0032-pagina-publica-no-servidor.md), proposto).
 
@@ -193,6 +193,18 @@ Para usar pelas telas, rode o [nankora-web](https://github.com/jauregao/nankora-
 | `GET /bff/login`, `/bff/user`, `/bff/logout` | Sessão. `login?returnUrl=/caminho` volta para uma tela do front |
 
 As rotas públicas somam um limite de 30 requisições por minuto por IP. Atrás de um proxy, o IP do visitante vem de `X-Forwarded-For`, aceito só da própria máquina ou das redes em `ForwardedHeaders__KnownNetworks` (CIDR, separadas por vírgula).
+
+### Atrás de um proxy, em produção
+
+O proxy termina o TLS, mantém o `Host` original e manda `X-Forwarded-For` e `X-Forwarded-Proto`. No gateway:
+
+| Variável | Para quê |
+|---|---|
+| `ForwardedHeaders__KnownNetworks` | redes do proxy e do servidor da página, em CIDR |
+| `AllowedHosts` | domínios aceitos, separados por `;` (o padrão aceita qualquer um) |
+| `DataProtection__KeysPath` | pasta persistente das chaves dos cookies, a mesma entre as cópias |
+
+Com o ambiente `Production`, os cookies só saem por HTTPS e as respostas levam HSTS.
 
 A sessão do navegador dura o que durar a do Keycloak: o gateway renova o token de 15 minutos com o refresh token. Cai na saída, depois de 30 minutos sem uso ou em 10 horas.
 
