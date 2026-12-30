@@ -62,6 +62,7 @@ authentication
     });
 authentication.AddAdminSession(config, builder.Environment.IsDevelopment());
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHttpClient(AdminSecurity.HttpClientName);
 builder.Services.AddAuthorizationBuilder().AddPolicy(AdminSession.Policy, policy => policy
     .AddAuthenticationSchemes(AdminSession.Cookie).RequireAuthenticatedUser());
 
@@ -164,7 +165,8 @@ app.Use(async (context, next) =>
 {
     var safe = HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method)
         || HttpMethods.IsOptions(context.Request.Method);
-    if (!safe && (context.User.Identity?.IsAuthenticated == true || context.Request.Path.StartsWithSegments("/v1/admin"))
+    if (!safe && (context.User.Identity?.IsAuthenticated == true || context.Request.Path.StartsWithSegments("/v1/admin")
+        || context.Request.Path.StartsWithSegments("/bff/admin"))
         && !context.Request.Headers.ContainsKey("X-CSRF"))
     {
         context.Response.StatusCode = StatusCodes.Status403Forbidden;
@@ -216,6 +218,7 @@ app.MapGet("/bff/logout", (ClaimsPrincipal user, string? sid) =>
         : Results.BadRequest()).RequireAuthorization();
 
 app.MapAdminSession(IsLocalPath);
+app.MapAdminSecurity();
 app.MapHealthChecks("/health");
 app.MapReverseProxy();
 

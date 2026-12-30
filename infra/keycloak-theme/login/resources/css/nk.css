@@ -46,7 +46,7 @@ input:focus-visible, a:focus-visible, button:focus-visible { outline: 2px solid 
 .b.g, .nk-cadastro .b.g { margin-top: 0; background: #fff; color: #1f1f1f; }
 .b.g img { height: 18px; }
 .b.o { background: none; border: 2px solid #e8e1d3; color: #e8e1d3; }
-.b:disabled { cursor: progress; }
+.b:disabled { cursor: default; opacity: 0.55; }
 .ou { display: flex; gap: 12px; align-items: center; color: #a89f92; margin: 18px 0; }
 .ou::before, .ou::after { content: ''; flex: 1; border-top: 1px solid #332e2b; }
 .nk-cadastro .ou { margin: 14px 0 0; }
@@ -114,3 +114,34 @@ input:focus-visible, a:focus-visible, button:focus-visible { outline: 2px solid 
 .lado .logo, .topo .logo, .logo-celular { margin-bottom: 7px; }
 .passo b { flex: 0 1 auto; }
 .nk-cartao input:not([type='checkbox']):not([type='hidden']) { background: transparent; }
+
+/* Entrada do admin e segundo fator, medidas do quadro F1. */
+.nk-admin main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 20px; }
+.marca img { height: 64px; vertical-align: middle; }
+.selo { display: inline-block; margin-left: 8px; padding: 1px 8px; background: #e8e1d3; color: #0b0a0a; font-weight: 700; font-size: 13px; vertical-align: middle; }
+.nk-admin .caixa { width: 420px; max-width: 100%; margin-top: 28px; padding: 32px; background: #161414; border: 1px solid #332e2b; box-shadow: 6px 6px 0 #6e0300; }
+.nk-admin h1 { font-size: 40px; margin-bottom: 8px; }
+.nk-admin input:not([type='checkbox']):not([type='hidden']) { height: 48px; }
+.nk-admin label { margin-top: 16px; }
+.nk-admin .b { margin-top: 16px; }
+.nk-admin .alerta { margin: 14px 0; }
+.mudo { color: #a89f92; }
+.nota { color: #a89f92; font-size: 13px; margin-top: 16px; }
+.erro { color: #ff5a52; }
+.b:disabled.espera { opacity: 0.55; }
+.link { display: block; margin: 18px auto 0; border: 0; background: none; color: #e8e1d3; font: inherit; text-align: center; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.link:focus-visible, .b:focus-visible { outline: 2px solid #e8e1d3; outline-offset: 2px; }
+.codigo { position: relative; display: flex; gap: 8px; margin-top: 16px; }
+.codigo i { flex: 1; height: 52px; display: flex; align-items: center; justify-content: center; border: 1px solid #4a433f; font: normal 26px 'Pirata One', serif; }
+.codigo:focus-within i.a { outline: 2px solid #e10600; }
+.codigo input:not([type='checkbox']):not([type='hidden']) { position: absolute; inset: 0; height: 100%; border: 0; background: none; color: transparent; caret-color: transparent; outline: 0; }
+.qr { display: block; width: 180px; margin: 16px auto; background: #fff; }
+.chave { display: block; margin-top: 12px; font-family: monospace; font-size: 16px; overflow-wrap: anywhere; }
+.codigos { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; margin: 16px 0; padding: 0; list-style-position: inside; font-family: monospace; font-size: 15px; }
+.lista .b { margin-top: 16px; }
+@media (max-width: 800px) {
+  .nk-admin main { justify-content: flex-start; }
+  .nk-admin .caixa { width: 350px; padding: 22px; margin-top: 24px; }
+  .nk-admin h1 { font-size: 40px; }
+  .codigo { gap: 6px; }
+}
