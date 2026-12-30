@@ -1,0 +1,114 @@
+# Único ponto de entrada. ${DOMAIN} e ${INTERNAL_SUBNET} vêm do compose.
+
+include /etc/nginx/nankora/cloudflare.conf;
+
+# Quem abriu a conexão (antes da troca pelo IP do visitante): um container da pilha ou alguém de fora.
+# O .1 é a própria máquina, por onde o Docker pode entregar tráfego de fora.
+geo $realip_remote_addr $interno {
+    default 0;
+    ${INTERNAL_SUBNET} 1;
+    172.28.0.1/32 0;
+}
+
+# De fora, só a Cloudflare, que apresenta o certificado dela (Authenticated Origin Pulls).
+map "$interno:$ssl_client_verify" $recusado {
+    default 1;
+    "~^1:" 0;
+    "0:SUCCESS" 0;
+}
+
+# Sem a query: ela leva o código do login e o link do comprovante.
+log_format sem_query '$remote_addr "$request_method $uri" $status $body_bytes_sent ${request_time}s';
+access_log /var/log/nginx/access.log sem_query;
+
+# Os containers mudam de IP ao serem recriados; o nome é consultado de novo.
+resolver 127.0.0.11 valid=10s ipv6=off;
+
+server_tokens off;
+ssl_certificate     /certs/origin.pem;
+ssl_certificate_key /certs/origin.key;
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_client_certificate /certs/cloudflare_origin_pull_ca.pem;
+ssl_verify_client optional;
+ssl_session_cache shared:ssl:5m;
+
+# O cookie de sessão é grande (vai partido em vários).
+large_client_header_buffers 4 32k;
+proxy_buffer_size 32k;
+proxy_buffers 8 32k;
+proxy_busy_buffers_size 64k;
+
+proxy_http_version 1.1;
+proxy_set_header Connection "";
+proxy_set_header Host $host;
+proxy_set_header X-Forwarded-For $remote_addr;
+proxy_set_header X-Forwarded-Proto https;
+
+gzip on;
+gzip_types text/css application/javascript application/json image/svg+xml;
+
+# Quem chega pelo IP ou por outro nome não recebe nem o certificado.
+server {
+    listen 443 ssl default_server;
+    ssl_reject_handshake on;
+}
+
+server {
+    listen 80 default_server;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name www.${DOMAIN};
+    if ($recusado) { return 403; }
+    return 301 https://${DOMAIN}$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name auth.${DOMAIN};
+    if ($recusado) { return 403; }
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    set $keycloak http://keycloak:8080;
+
+    location /realms/    { proxy_pass $keycloak; }
+    location /resources/ { proxy_pass $keycloak; }
+
+    # API de administração: só os serviços (o Booking apaga contas por ela). O console é por túnel SSH.
+    location /admin/realms/ {
+        if ($interno = 0) { return 404; }
+        proxy_pass $keycloak;
+    }
+
+    location / { return 404; }
+}
+
+server {
+    listen 443 ssl;
+    # O domínio e a página de cada estúdio (<slug>.).
+    server_name ${DOMAIN} *.${DOMAIN};
+    if ($recusado) { return 403; }
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+
+    # Três fotos de 5 MB num pedido.
+    client_max_body_size 16m;
+
+    set $gateway http://gateway:8080;
+    set $web http://web:4000;
+
+    # O chat responde aos poucos (SSE): sem guardar a resposta até o fim.
+    location ~ ^/v1/public/[^/]+/chat$ {
+        proxy_buffering off;
+        proxy_read_timeout 300s;
+        proxy_pass $gateway;
+    }
+    location ~ ^/(v1|bff)(/|$) { proxy_pass $gateway; }
+    location ~ ^/(signin-oidc|signout-callback-oidc|signout-oidc)(-admin)?$ { proxy_pass $gateway; }
+    location / { proxy_pass $web; }
+}

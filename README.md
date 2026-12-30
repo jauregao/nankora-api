@@ -169,6 +169,10 @@ cd e2e; npm ci; npx playwright install chromium; npm test
 
 No CI eles rodam a cada pull request. O relatório, com vídeos, capturas e traces, fica como artifact da execução e é ligado num comentário do PR.
 
+### Produção
+
+A pilha da VM está em `compose.prod.yaml`; como colocar no ar, em [docs/runbooks/deploy.md](docs/runbooks/deploy.md).
+
 ## Rotas
 
 Qualquer pessoa pode se cadastrar em http://localhost:4200/register: o e-mail de confirmação chega no Mailpit. Quem tatua cria o estúdio no painel, em "Criar meu estúdio". Para o login com Google, preencha `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `GOOGLE_LOGIN_ENABLED=true` no `.env` e recrie o Keycloak.

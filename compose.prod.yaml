@@ -1,0 +1,292 @@
+name: nankora-prod
+
+# Produção numa VM (ADR 0010). Só o nginx publica porta para fora. Como subir: docs/runbooks/deploy.md.
+# docker compose -f compose.prod.yaml --env-file <arquivo> up -d --build
+
+x-log: &log
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+x-servico: &servico
+  restart: unless-stopped
+  logging: *log
+  networks: [interna]
+
+x-ambiente: &ambiente
+  ASPNETCORE_ENVIRONMENT: Production
+  ASPNETCORE_URLS: http://+:8080
+  # Só respondem na rede interna, pelo nome do container.
+  AllowedHosts: "*"
+  Auth__Authority: https://auth.${DOMAIN}/realms/nankora
+  Auth__AdminAuthority: https://auth.${DOMAIN}/realms/nankora-admin
+  # O certificado do nginx é o da Cloudflare: o pacote é montado pelo serviço "prepare".
+  SSL_CERT_FILE: /gerado/ca-bundle.crt
+  # A rede interna não usa Kerberos; sem isso o driver do banco avisa que falta a biblioteca.
+  PGGSSENCMODE: disable
+  # Vazio desliga o envio de telemetria.
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+  OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+
+x-dotnet: &dotnet
+  <<: *servico
+  mem_limit: 512m
+  volumes:
+    - gerado:/gerado:ro
+  depends_on:
+    prepare: { condition: service_completed_successfully }
+    postgres: { condition: service_healthy }
+    kafka-topics: { condition: service_completed_successfully }
+
+services:
+  # Roda e termina: gera os realms de produção e o pacote de certificados.
+  prepare:
+    image: python:3.13-alpine
+    command: ["python", "-I", "/prepare.py"]
+    environment:
+      DOMAIN: ${DOMAIN:?defina DOMAIN}
+    volumes:
+      - ./infra/prod/prepare.py:/prepare.py:ro
+      - ./infra/keycloak:/realms-dev:ro
+      - ${CERTS_DIR:?defina CERTS_DIR}/origin_ca_root.pem:/certs/origin_ca_root.pem:ro
+      - gerado:/out
+    logging: *log
+
+  nginx:
+    <<: *servico
+    image: nginx:1.29-alpine
+    mem_limit: 128m
+    # Só IPv4: por IPv6 o Docker esconderia quem está chamando.
+    ports:
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+      INTERNAL_SUBNET: 172.28.0.0/24
+      NGINX_ENVSUBST_FILTER: ^(DOMAIN|INTERNAL_SUBNET)$$
+    volumes:
+      - ./infra/nginx/nankora.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./infra/nginx/cloudflare.conf:/etc/nginx/nankora/cloudflare.conf:ro
+      - ${CERTS_DIR}:/certs:ro
+    networks:
+      interna:
+        # Os serviços alcançam o login pelo mesmo endereço do navegador, sem sair da máquina.
+        aliases: ["auth.${DOMAIN}"]
+
+  web:
+    <<: *servico
+    build: { context: "${WEB_DIR:-../nankora-web}" }
+    image: nankora/web
+    mem_limit: 384m
+    environment:
+      API_URL: http://booking:8080
+      TRUST_PROXY: 172.28.0.0/24
+
+  gateway:
+    <<: *dotnet
+    build:
+      context: .
+      dockerfile: infra/docker/dotnet.Dockerfile
+      args: { PROJECT: Nankora.Gateway }
+    image: nankora/gateway
+    environment:
+      <<: *ambiente
+      GATEWAY_CLIENT_SECRET: ${GATEWAY_CLIENT_SECRET:?}
+      ADMIN_CLIENT_SECRET: ${ADMIN_CLIENT_SECRET:?}
+      ForwardedHeaders__KnownNetworks: 172.28.0.0/24
+      DataProtection__KeysPath: /keys
+      ReverseProxy__Clusters__booking__Destinations__primary__Address: http://booking:8080/
+      ReverseProxy__Clusters__assistant__Destinations__primary__Address: http://assistant:8080/
+    volumes:
+      - gerado:/gerado:ro
+      - gateway-keys:/keys
+
+  booking:
+    <<: *dotnet
+    build:
+      context: .
+      dockerfile: infra/docker/dotnet.Dockerfile
+      args: { PROJECT: Nankora.Booking }
+    image: nankora/booking
+    environment:
+      <<: *ambiente
+      ConnectionStrings__Booking: Host=postgres;Database=nankora_booking;Username=booking_app
+      ConnectionStrings__BookingOwner: Host=postgres;Database=nankora_booking;Username=booking_owner
+      BOOKING_APP_PASSWORD: ${BOOKING_APP_PASSWORD:?}
+      BOOKING_OWNER_PASSWORD: ${BOOKING_OWNER_PASSWORD:?}
+      BOOKING_CLIENT_SECRET: ${BOOKING_CLIENT_SECRET:?}
+      Database__MigrateOnStartup: "true"
+      Database__SeedDevelopmentTenants: "false"
+      Kafka__BootstrapServers: kafka:19092
+      Storage__ServiceUrl: ${STORAGE_SERVICE_URL:?}
+      Storage__AccessKey: ${STORAGE_ACCESS_KEY:?}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:?}
+      Storage__Bucket: ${STORAGE_BUCKET:?}
+      Web__BaseUrl: https://${DOMAIN}
+      Admin__Services__Gateway: http://gateway:8080/health
+      Admin__Services__Assistant: http://assistant:8080/health
+      Admin__AssistantBaseUrl: http://assistant:8080/
+      Admin__NotificationBaseUrl: http://notification:8080/
+
+  assistant:
+    <<: *dotnet
+    build:
+      context: .
+      dockerfile: infra/docker/dotnet.Dockerfile
+      args: { PROJECT: Nankora.Assistant }
+    image: nankora/assistant
+    environment:
+      <<: *ambiente
+      ConnectionStrings__Assistant: Host=postgres;Database=nankora_assistant;Username=assistant_app
+      ASSISTANT_DB_PASSWORD: ${ASSISTANT_DB_PASSWORD:?}
+      ASSISTANT_CLIENT_SECRET: ${ASSISTANT_CLIENT_SECRET:?}
+      Booking__BaseUrl: http://booking:8080/
+      Kafka__BootstrapServers: kafka:19092
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      ASSISTANT_PROVIDER: ${ASSISTANT_PROVIDER:-gemini}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+
+  notification:
+    <<: *dotnet
+    build:
+      context: .
+      dockerfile: infra/docker/dotnet.Dockerfile
+      args: { PROJECT: Nankora.Notification }
+    image: nankora/notification
+    environment:
+      <<: *ambiente
+      ConnectionStrings__Notification: Host=postgres;Database=nankora_notification;Username=notification_app
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?}
+      NOTIFICATION_CLIENT_SECRET: ${NOTIFICATION_CLIENT_SECRET:?}
+      Booking__BaseUrl: http://booking:8080/
+      Kafka__BootstrapServers: kafka:19092
+      Web__BaseUrl: https://${DOMAIN}
+      Smtp__Host: ${SMTP_HOST:?}
+      Smtp__Port: ${SMTP_PORT:-587}
+      Smtp__User: ${SMTP_USER:-}
+      Smtp__Password: ${SMTP_PASSWORD:-}
+      Smtp__From: nao-responda@${DOMAIN}
+
+  keycloak:
+    <<: *servico
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: start --import-realm
+    mem_limit: 1536m
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?}
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?}
+      # O TLS termina no nginx.
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_PROXY_TRUSTED_ADDRESSES: 172.28.0.0/24
+      KC_HOSTNAME: https://auth.${DOMAIN}
+      KC_HOSTNAME_ADMIN: http://localhost:8081
+      GATEWAY_CLIENT_SECRET: ${GATEWAY_CLIENT_SECRET}
+      NOTIFICATION_CLIENT_SECRET: ${NOTIFICATION_CLIENT_SECRET}
+      ASSISTANT_CLIENT_SECRET: ${ASSISTANT_CLIENT_SECRET}
+      BOOKING_CLIENT_SECRET: ${BOOKING_CLIENT_SECRET}
+      ADMIN_CLIENT_SECRET: ${ADMIN_CLIENT_SECRET}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-sem-credencial}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-sem-credencial}
+      GOOGLE_LOGIN_ENABLED: ${GOOGLE_LOGIN_ENABLED:-false}
+    # Console de administração, só da própria máquina (túnel SSH).
+    ports:
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - gerado:/gerado:ro
+      - ./infra/keycloak-theme:/opt/keycloak/themes/nankora:ro
+    entrypoint:
+      - /bin/bash
+      - -c
+      - mkdir -p /opt/keycloak/data/import && cp /gerado/realms/*.json /opt/keycloak/data/import/ && exec /opt/keycloak/bin/kc.sh "$$@"
+      - --
+    depends_on:
+      prepare: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+
+  postgres:
+    <<: *servico
+    image: pgvector/pgvector:1.0.0-pg18
+    mem_limit: 1g
+    environment:
+      POSTGRES_USER: nankora
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: nankora
+      BOOKING_OWNER_PASSWORD: ${BOOKING_OWNER_PASSWORD}
+      BOOKING_APP_PASSWORD: ${BOOKING_APP_PASSWORD}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD}
+      ASSISTANT_DB_PASSWORD: ${ASSISTANT_DB_PASSWORD}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./infra/postgres/init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+      - ./infra/prod/postgres-keycloak.sh:/docker-entrypoint-initdb.d/20-keycloak.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U nankora -d nankora"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  kafka:
+    <<: *servico
+    image: apache/kafka:4.4.0
+    mem_limit: 1g
+    environment:
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:19092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:19092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:19092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+
+  kafka-topics:
+    image: apache/kafka:4.4.0
+    networks: [interna]
+    logging: *log
+    depends_on:
+      kafka: { condition: service_healthy }
+    command:
+      - bash
+      - -c
+      - |
+        for topic in booking.events studio.events; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
+            --topic "$$topic" --partitions 3 --replication-factor 1 --config retention.ms=604800000 || exit 1
+        done
+
+networks:
+  interna:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+
+volumes:
+  postgres-data:
+  kafka-data:
+  gateway-keys:
+  gerado:

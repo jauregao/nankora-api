@@ -6,6 +6,7 @@ using Nankora.ServiceDefaults;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Yarp.ReverseProxy.Transforms;
@@ -65,11 +66,16 @@ builder.Services.AddHttpClient(AdminSecurity.HttpClientName);
 builder.Services.AddAuthorizationBuilder().AddPolicy(AdminSession.Policy, policy => policy
     .AddAuthenticationSchemes(AdminSession.Cookie).RequireAuthenticatedUser());
 
+// As chaves cifram o cookie de sessão. Sem guardá-las num volume, cada deploy derrubaria quem está logado.
+if (config["DataProtection:KeysPath"] is { Length: > 0 } keys)
+    builder.Services.AddDataProtection().SetApplicationName("nankora-gateway").PersistKeysToFileSystem(new DirectoryInfo(keys));
+
 // O IP do visitante vem em X-Forwarded-For, mas só de um proxy conhecido (o da frente e o servidor da página).
 // A própria máquina já é conhecida; em produção, as redes deles vão na configuração, separadas por vírgula.
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
-    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
+    // O Proto também: o TLS termina no proxy, e sem ele o retorno do login sairia em http.
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
     foreach (var network in (config["ForwardedHeaders:KnownNetworks"] ?? "")
                  .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
