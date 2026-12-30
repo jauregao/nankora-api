@@ -25,12 +25,15 @@
       <div class="passo"><b>2</b><div>Conte como você trabalha: preços, horários, políticas e chave Pix. Dá pra salvar e continuar depois.</div></div>
       <div class="passo"><b>3</b><div>Sua página vai ao ar e os pedidos começam a chegar.</div></div>
     </aside>
-  <#else>
+  <#elseif tipo == "cartao" || tipo == "centro">
     <header class="topo"><img class="logo" src="${url.resourcesPath}/img/logo.svg" alt="Nankora"></header>
   </#if>
   <main>
+    <#if tipo == "admin">
+      <div class="marca"><img src="${url.resourcesPath}/img/logo.svg" alt="Nankora"><span class="selo">ADMIN</span></div>
+    </#if>
     <div class="caixa">
-      <img class="logo logo-celular" src="${url.resourcesPath}/img/logo.svg" alt="Nankora">
+      <#if tipo != "admin"><img class="logo logo-celular" src="${url.resourcesPath}/img/logo.svg" alt="Nankora"></#if>
       <#nested>
     </div>
   </main>

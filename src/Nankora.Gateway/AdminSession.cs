@@ -63,6 +63,8 @@ public static class AdminSession
                     // Para as ações que pedem o segundo fator de novo: o login anterior não vale.
                     if (context.Properties.Items.ContainsKey("again"))
                         context.ProtocolMessage.MaxAge = "0";
+                    if (context.Properties.Items.TryGetValue("action", out var action))
+                        context.ProtocolMessage.SetParameter("kc_action", action);
                     return Task.CompletedTask;
                 };
                 options.Events.OnTicketReceived = context =>
@@ -134,11 +136,17 @@ public static class AdminSession
 
     public static void MapAdminSession(this WebApplication app, Func<string?, bool> isLocalPath)
     {
-        app.MapGet("/bff/admin/login", (string? returnUrl, bool? again) =>
+        app.MapGet("/bff/admin/login", (string? returnUrl, bool? again, string? action) =>
         {
             var properties = new AuthenticationProperties { RedirectUri = isLocalPath(returnUrl) ? returnUrl : "/admin" };
             if (again == true)
                 properties.Items["again"] = "1";
+            // Mexer no segundo fator sempre pede o login de novo.
+            if (AdminSecurity.Action(action) is { } allowed)
+            {
+                properties.Items["action"] = allowed;
+                properties.Items["again"] = "1";
+            }
             return Results.Challenge(properties, [Oidc]);
         });
 
@@ -146,9 +154,7 @@ public static class AdminSession
         {
             name = user.FindFirstValue("name") ?? user.FindFirstValue("preferred_username"),
             email = user.FindFirstValue("email"),
-            logoutUrl = $"/bff/admin/logout?sid={user.FindFirstValue("sid")}",
-            // Passkeys, códigos e sessões são do Keycloak: a área admin só leva até lá.
-            accountUrl = $"{app.Configuration["Auth:AdminAuthority"]}/account"
+            logoutUrl = $"/bff/admin/logout?sid={user.FindFirstValue("sid")}"
         })).RequireAuthorization(Policy);
 
         app.MapGet("/bff/admin/logout", (ClaimsPrincipal user, string? sid) =>
