@@ -89,7 +89,7 @@ test.describe('Página do tatuador montada no servidor', () => {
     const response = await page.goto('http://ninguem.localhost:4200/');
 
     expect(response!.status()).toBe(404);
-    await expect(page.getByRole('alert')).toContainText('Tatuador não encontrado');
+    await expect(page.getByRole('heading', { name: 'Este estúdio não existe' })).toBeVisible();
   });
 
   test('o navegador assume a página sem buscar o estúdio de novo e sem erro', async ({ page }) => {

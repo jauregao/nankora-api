@@ -28,7 +28,8 @@ internal static class Scheduling
     }
 
     /// <summary>Um pedido da Ana já aprovado por R$ 600.</summary>
-    public static async Task<OrderView> ApprovedOrder(this BookingApp app, HttpClient customer, int minutes = 60)
+    public static async Task<OrderView> ApprovedOrder(this BookingApp app, HttpClient customer, int minutes = 60,
+        int sessions = 1)
     {
         var form = new MultipartFormDataContent
         {
@@ -42,7 +43,7 @@ internal static class Scheduling
         };
         var order = await (await customer.PostAsync("/v1/orders/ana", form, Ct)).OrderOf();
         return await (await app.ClientFor(BookingApp.Ana).PostAsJsonAsync($"/v1/studio/orders/{order.Id}/approve",
-            new Approval(600, minutes, null), Ct)).OrderOf();
+            new Approval(600, minutes, null, sessions), Ct)).OrderOf();
     }
 
     public static async Task<Availability> Availability(this HttpClient customer, Guid orderId) =>

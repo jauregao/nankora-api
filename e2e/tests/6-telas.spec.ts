@@ -96,13 +96,15 @@ test.describe('Telas: casos de borda', () => {
   test('tatuador inexistente mostra "não encontrado"', async ({ page }) => {
     await page.goto('http://ninguem.localhost:4200');
 
-    await expect(page.getByRole('alert')).toContainText('Tatuador não encontrado.');
+    await expect(page.getByRole('heading', { name: 'Este estúdio não existe' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Pedir orçamento' })).toHaveCount(0);
   });
 
-  test('endereço que não existe leva à página do tatuador, que leva ao pedido', async ({ page }) => {
+  test('endereço que não existe avisa e leva à página do tatuador, que leva ao pedido', async ({ page }) => {
     const errors = javascriptErrors(page);
     await page.goto(`${ana}/nada/aqui`);
+    await expect(page.getByRole('heading', { name: 'Página não encontrada' })).toBeVisible();
+    await page.getByRole('link', { name: 'Ver a página do estúdio' }).click();
 
     await expect(page.getByRole('link', { name: 'Pedir orçamento' }).first()).toHaveAttribute('href', 'http://localhost:4200/pedir/ana');
     expect(errors).toEqual([]);

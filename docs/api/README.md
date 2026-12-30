@@ -174,7 +174,7 @@ Do cliente, só no próprio pedido.
 
 | Rota | Para quê |
 |---|---|
-| `POST /v1/orders/{id}/reschedule` | `{ accept }`: aceita o horário proposto ou fica com o atual |
+| `POST /v1/orders/{id}/reschedule` | `{ sessionId, accept }`: aceita o horário proposto ou fica com o atual |
 
 Cada pedido traz também `sessions`, `history` (as sessões) e `released` (o prazo do comprovante passou, o horário foi liberado e o cliente ainda não marcou outro).
 
@@ -185,9 +185,9 @@ Só o dono do pedido; os três `POST` devolvem o pedido atualizado e avisam o ta
 | Rota | O que faz |
 |---|---|
 | `POST /v1/orders/{id}/decline` | `{ text }` opcional com o motivo, até 500 caracteres. Recusa o orçamento aprovado, sem sessão marcada nem feita. O pedido fica `Desistido` |
-| `POST /v1/orders/{id}/cancel` | Cancela a próxima sessão. A devolução do sinal é combinada direto com o estúdio |
-| `GET /v1/orders/{id}/move` | Dias e horários para onde a sessão confirmada pode ir |
-| `POST /v1/orders/{id}/move` | `{ startsAt }`. Vale até 48 horas antes; depois disso, só com o estúdio |
+| `POST /v1/orders/{id}/cancel` | `{ sessionId }`: cancela essa sessão; repetir responde 409. A devolução do sinal é combinada direto com o estúdio |
+| `GET /v1/orders/{id}/move?sessionId=` | Dias e horários para onde a sessão confirmada pode ir |
+| `POST /v1/orders/{id}/move` | `{ sessionId, startsAt }`. Vale até 48 horas antes; depois disso, só com o estúdio |
 
 ## Minha página
 
