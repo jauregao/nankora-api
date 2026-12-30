@@ -50,6 +50,13 @@ test.describe('Assistente: caminho feliz', () => {
     await page.getByRole('link', { name: 'Conversar sobre a ideia' }).click();
     await expect(page.getByText('não com Ana Tattoo')).toBeVisible();
 
+    await page.getByLabel('Anexar imagem de referência').setInputFiles({
+      name: 'corvo.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN8z8BQDwAEhQGAhWpKIQAAAABJRU5ErkJggg==', 'base64'),
+    });
+    await expect(page.getByRole('img', { name: 'Referência: corvo.png' })).toBeVisible();
     await page.getByLabel('Sua mensagem').fill('Quero um corvo no antebraço, 8 por 12');
     await page.getByRole('button', { name: 'Enviar' }).click();
 
@@ -58,7 +65,10 @@ test.describe('Assistente: caminho feliz', () => {
     await expect(page.getByRole('status')).toContainText('8 × 12 cm');
     await info.attach('conversa', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
 
+    await expect(page.getByRole('status')).toContainText('1 imagem');
     await page.getByRole('button', { name: 'Continuar' }).click();
+    await expect(page).toHaveURL(/\/pedir\/ana$/);
+    await expect(page.getByText('1 imagem', { exact: true }).or(page.getByRole('img', { name: 'corvo.png' }))).toBeVisible();
     await expect(page.getByLabel('O que você quer tatuar?')).toHaveValue('Um corvo em blackwork');
   });
 });

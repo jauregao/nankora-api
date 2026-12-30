@@ -284,6 +284,39 @@ test.describe('Painel: vitrine', () => {
 });
 
 test.describe('Painel: minha página', () => {
+  test('arrastar uma seção ou usar as setas muda a ordem, e ela fica salva', async ({ page: studio }) => {
+    await studio.goto('/painel/pagina');
+    await studio.getByRole('link', { name: 'Entrar' }).click();
+    await studio.locator('#username').fill('ana');
+    await studio.locator('#password').fill(env.DEV_USER_PASSWORD);
+    await studio.locator('#kc-login').click();
+    const rows = studio.locator('.controles ol li');
+    await expect(rows.first()).toBeVisible();
+    const order = async () => (await rows.locator('label').allInnerTexts()).map((text) => text.trim());
+    const saved = () => studio.waitForResponse((r) => r.request().method() === 'PUT' && r.url().includes('/page'));
+    const before = await order();
+
+    const handle = (await rows.nth(0).getByRole('button').boundingBox())!;
+    const target = (await rows.nth(2).boundingBox())!;
+    let response = saved();
+    await studio.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await studio.mouse.down();
+    await studio.mouse.move(handle.x + handle.width / 2, target.y + target.height * 0.8, { steps: 12 });
+    await studio.mouse.up();
+    await response;
+    await studio.reload();
+    await expect(rows.first()).toBeVisible();
+    expect(await order()).toEqual([before[1], before[2], before[0], ...before.slice(3)]);
+
+    const moved = studio.getByRole('button', { name: `Mover ${before[0]}:` });
+    for (let i = 0; i < 2; i++) {
+      response = saved();
+      await moved.press('ArrowUp');
+      await response;
+    }
+    expect(await order()).toEqual(before);
+  });
+
   test('o rascunho só aparece na página pública depois de publicado', async ({ browser }, info) => {
     test.setTimeout(120_000);
     const studio = await (await browser.newContext(browserOptions)).newPage();

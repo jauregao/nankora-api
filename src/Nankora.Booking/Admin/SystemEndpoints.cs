@@ -11,7 +11,7 @@ namespace Nankora.Booking.Admin;
 /// <summary><c>Up</c> nulo: não há como verificar daqui.</summary>
 public record ServiceStatus(string Name, bool? Up);
 
-public record DeadLetterQueue(string Name, int? Messages);
+public record DeadLetterQueue(string Name, int? Messages, DateTimeOffset? Oldest = null, string? Reason = null);
 
 public record AssistantUse(string Studio, int Messages);
 
@@ -39,11 +39,14 @@ public static class SystemEndpoints
     internal static async Task<IReadOnlyList<DeadLetterQueue>> QueuesAsync(HttpRequest request, BookingDbContext db,
         IConfiguration config, IHttpClientFactory clients, CancellationToken ct)
     {
-        var others = Others.Select(async other => new DeadLetterQueue(other.Name,
-            (await CallAsync<DeadLetterCount>(request, config[other.Setting], HttpMethod.Get, DeadLetters.Path, clients, ct))
-                ?.Messages)).ToList();
-        return [new("Booking", await DeadLettersAsync(db, ct)), .. await Task.WhenAll(others)];
+        var others = Others.Select(async other => Queue(other.Name,
+            await CallAsync<DeadLetterCount>(request, config[other.Setting], HttpMethod.Get, DeadLetters.Path, clients, ct)))
+            .ToList();
+        return [Queue("Booking", await SummarizeAsync(db, ct)), .. await Task.WhenAll(others)];
     }
+
+    private static DeadLetterQueue Queue(string name, DeadLetterCount? count) =>
+        new(name, count?.Messages, count?.Oldest, count?.Reason);
 
     private static async Task<IResult> ReplayAsync(string queue, HttpRequest request, BookingDbContext db,
         IMessageStore store, IConfiguration config, IHttpClientFactory clients, TimeProvider clock, CancellationToken ct)
@@ -147,19 +150,26 @@ public static class SystemEndpoints
         }
     }
 
-    internal static async Task<int?> DeadLettersAsync(BookingDbContext db, CancellationToken ct)
+    private static async Task<DeadLetterCount?> SummarizeAsync(BookingDbContext db, CancellationToken ct)
     {
         try
         {
-            return await db.Database
-                .SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM wolverine.wolverine_dead_letters WHERE replayable IS NOT TRUE")
+            var row = await db.Database
+                .SqlQuery<DeadLetterRow>($"""
+                    SELECT count(*)::int AS "Messages", min(sent_at) AS "Oldest",
+                           mode() WITHIN GROUP (ORDER BY exception_type) AS "Reason"
+                    FROM wolverine.wolverine_dead_letters WHERE replayable IS NOT TRUE
+                    """)
                 .SingleAsync(ct);
+            return new(row.Messages, row.Oldest, row.Reason);
         }
         catch (Npgsql.PostgresException e) when (e.SqlState == Npgsql.PostgresErrorCodes.UndefinedTable)
         {
             return null;
         }
     }
+
+    private record DeadLetterRow(int Messages, DateTimeOffset? Oldest, string? Reason);
 
     /// <summary>Quem responde é o Assistant, com o mesmo token; os nomes são daqui. Nulo se ele não responder.</summary>
     private static async Task<IReadOnlyList<AssistantUse>?> AssistantUseAsync(HttpRequest request, BookingDbContext db,
